@@ -77,6 +77,7 @@
         c.target = this.lapTime(c) + 2.5;
       }
       this.player = this.cars.find((c) => c.isPlayer) || null;
+      if (this.player && cfg.drive && PW.Drive) { this.player.manual = true; PW.Drive.place(this.player); }
       this.say(`Lights out at ${this.def.name}! ${this.laps} laps.`, 'flag');
       if (this.wetSwap) this.say(`Engineer: track is soaked, we've fitted ${C[this.wetSwap].name}s instead of slicks.`, 'player', this.player);
     }
@@ -113,6 +114,8 @@
         if (c.state === 'pit') { this.stepPit(c, dt); }
         else {
           const s0 = PW.mod(c.dist, L);
+          if (c.manual && c.state === 'run') PW.Drive.update(this, c, dt);
+          else {
           let mult;
           if (c.state === 'fin') mult = 0.55;
           else if (this.flag === 'vsc') mult = 1 / 1.38;
@@ -123,6 +126,7 @@
           const v = tr.speedAt(s0) * mult;
           c.speed = v;
           c.dist += v * dt;
+          }
           const s1 = PW.mod(c.dist, L);
           c.zoneHit = null;
           for (const z of tr.zones) if (crossed(s0, s1, z.s0)) c.zoneHit = z;
@@ -254,7 +258,10 @@
       c.speed = this.track.pitSpeed;
       let nd = c.dist + c.speed * dt;
       if (p.phase === 'in' && nd >= p.box) { nd = p.box; p.phase = 'stop'; }
-      else if (p.phase === 'out' && nd >= p.exit) { c.state = 'run'; c.pit = null; }
+      else if (p.phase === 'out' && nd >= p.exit) {
+        c.state = 'run'; c.pit = null;
+        if (c.manual) { c.dlat = this.track.pitSide * 6; c.psi = 0; }
+      }
       c.dist = nd;
     }
 
@@ -306,12 +313,14 @@
         const gap = a.dist - b.dist, gapT = gap / Math.max(10, b.speed);
         b.aheadGap = gap; b.aheadGapT = gapT; b.aheadId = a.id;
         if (gapT < 1.2) b.dirtyT += dt;
+        if (b.manual) continue; // the human drives their own line
 
         if (green && b.passTarget !== a.id && this.t > b.nextTry) {
           const lap1 = b.lap === 0;
-          const trig = b.zoneHit || (lap1 && b.chunkHit && this.t > 6);
+          const trig = b.zoneHit || ((lap1 || a.manual) && b.chunkHit && this.t > 6);
           if (trig && gapT < 1.0) {
-            const delta = a.target - b.target;
+            // vs a human, judge pace by how fast they are actually going
+            const delta = a.manual ? Math.max(a.lastLap || a.target, a.target) - b.target + (a.speed < b.speed * 0.97 ? 0.6 : 0) : a.target - b.target;
             let p = lap1 ? 0.1 + delta * 0.25 + b.aggr * 0.1 : 0.06 + delta * 0.5 + (drs && b.zoneHit ? 0.2 : 0) + b.aggr * 0.08;
             if (a.outLap) p += 0.25;
             p = PW.clamp(p, 0.02, 0.92);
@@ -323,6 +332,10 @@
           }
         }
         const minGap = sc ? 16 : 6.5;
+        if (a.manual) { // only blocked if the human is actually on our line
+          const bl = PW.Drive.lineLat(this.track, b.dist) + (b.passTarget >= 0 ? 3.2 : 0);
+          if (Math.abs((a.dlat || 0) - bl) > 2.3 || Math.abs(a.dlat || 0) > 7.6) continue;
+        }
         if (gap < minGap) {
           if (green && b.passTarget === a.id && b.dist < b.passUntil) continue;
           b.dist = a.dist - minGap;
@@ -352,6 +365,7 @@
           this.say(c.isPlayer ? 'PUNCTURE! Bring it home slowly, box this lap!' : `${c.code} has a puncture!`, c.isPlayer ? 'player' : 'dnf', c);
           continue;
         }
+        if (c.manual) continue; // your crashes are your own
         if (this.rnd() < pl * per) this.retire(c, 'Accident', true);
         else if (this.rnd() < 0.0006 * per) this.retire(c, MECH[Math.floor(this.rnd() * MECH.length)], false);
       }

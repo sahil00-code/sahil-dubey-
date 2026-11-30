@@ -1,0 +1,157 @@
+// PITWALL — Driver mode: you drive your car. Track-relative vehicle model
+// (arc length s, lateral offset lat, heading error psi) on the same spline the
+// AI uses, so tyres, fuel, weather and pit strategy all feed into grip & power.
+(function (PW) {
+  const D = (PW.Drive = {
+    active: false, assist: 'medium', keys: {}, touch: {},
+    input: { thr: 0, brk: 0, steer: 0, hasSteer: false },
+    hud: { off: false, drs: false, tow: false, spun: false, impact: 0, wall: false },
+  });
+  const WB = 3.6; // wheelbase (m)
+
+  window.addEventListener('keydown', (e) => {
+    D.keys[e.code] = true;
+    if (D.active && /^Arrow/.test(e.code) && e.target.tagName !== 'INPUT') e.preventDefault();
+  });
+  window.addEventListener('keyup', (e) => { D.keys[e.code] = false; });
+  window.addEventListener('blur', () => { D.keys = {}; D.touch = {}; });
+
+  // Racing line the AI follows (inside at apexes); shared with the 3D view.
+  D.lineLat = (tr, s) => {
+    const k = tr.kap[Math.floor(PW.mod(s + 10, tr.L) / tr.ds) % tr.K];
+    return Math.sign(k) * Math.min(1, Math.abs(k) * 140) * 4;
+  };
+
+  D.readInput = function (dt) {
+    const k = D.keys, t = D.touch, I = D.input;
+    let thr = k.ArrowUp || k.KeyW || t.gas ? 1 : 0;
+    let brk = k.ArrowDown || k.KeyS || t.brake ? 1 : 0;
+    let st = (k.ArrowRight || k.KeyD || t.right ? 1 : 0) - (k.ArrowLeft || k.KeyA || t.left ? 1 : 0);
+    let analog = false;
+    try {
+      const pads = navigator.getGamepads ? [...navigator.getGamepads()] : [];
+      const gp = pads.find((g) => g && g.connected);
+      if (gp) {
+        const ax = gp.axes[0] || 0;
+        if (Math.abs(ax) > 0.08) { st = ax; analog = true; }
+        const rt = gp.buttons[7] ? gp.buttons[7].value : 0, lt = gp.buttons[6] ? gp.buttons[6].value : 0;
+        if (rt > 0.05) thr = Math.max(thr, rt);
+        if (lt > 0.05) brk = Math.max(brk, lt);
+        if (gp.buttons[0] && gp.buttons[0].pressed) thr = 1;
+        if (gp.buttons[1] && gp.buttons[1].pressed) brk = 1;
+      }
+    } catch (e) { /* gamepad API unavailable */ }
+    I.thr += (thr - I.thr) * Math.min(1, dt * 10);
+    I.brk += (brk - I.brk) * Math.min(1, dt * 14);
+    if (analog) I.steer = st;
+    else {
+      const rate = Math.sign(st) !== Math.sign(I.steer) ? 5 : 2.6; // quick return to centre
+      I.steer += PW.clamp(st - I.steer, -dt * rate, dt * rate);
+    }
+    I.hasSteer = Math.abs(st) > 0.05;
+  };
+
+  D.place = function (c) {
+    c.dlat = c.grid % 2 ? 2.6 : -2.6; c.psi = 0; c.speed = 0;
+  };
+
+  D.recover = function (race, c) {
+    if (!c || c.state !== 'run') return;
+    c.dlat = D.lineLat(race.track, c.dist); c.psi = 0; c.speed = 8;
+    D.hud.spun = false;
+    race.say('Car recovered to the track. Lost some time there.', 'player', c);
+  };
+
+  D.update = function (race, c, dt) {
+    const tr = race.track, L = tr.L, R = race.R, I = D.input, H = D.hud;
+    D.readInput(dt);
+    const s0 = PW.mod(c.dist, L);
+    const k = tr.kap[Math.floor(s0 / tr.ds) % tr.K];
+    let lat = c.dlat || 0, psi = c.psi || 0, v = c.speed || 0;
+    // The same lap-time model the AI uses decides how much grip & power you have.
+    const kf = PW.clamp(R.refLap / c.target, 0.55, 1.04);
+    const off = Math.abs(lat) > 7.6;
+    const grip = race.def.grip * kf * kf * (off ? 0.55 : 1);
+    let thr = I.thr, brk = I.brk;
+
+    // DRS + slipstream
+    const ss = s0;
+    const inZone = tr.zones.some((z) => ss > z.s0 && ss < z.s1);
+    H.drs = race.flag === 'green' && race.leaderLap >= 2 && inZone && c.aheadGapT < 1.0;
+    H.tow = race.flag === 'green' && c.aheadGapT < 0.9 && c.aheadGap > 7 && Math.abs(k) < 1 / 400;
+    const vmax = 92 * kf * (H.drs ? 1.035 : 1) * (H.tow ? 1.02 : 1);
+
+    // assists
+    const assistCost = D.assist === 'full' ? 0.965 : D.assist === 'medium' ? 0.985 : 1; // assists are safe, not fast
+    const profV = tr.speedAt(s0 + v * 0.12) * kf * assistCost * (1 - Math.abs(lat) * 0.004);
+    if (D.assist !== 'off' && v > profV + 1.2) { brk = Math.max(brk, PW.clamp((v - profV) / 4, 0.1, 1)); thr = 0; }
+    let cap = Infinity;
+    if (race.flag === 'vsc') cap = tr.speedAt(s0) / 1.38;
+    else if (race.flag === 'sc') cap = tr.speedAt(s0) / (c.aheadGap > 45 ? 1.12 : 1.42);
+    if (v > cap) { thr = 0; brk = Math.max(brk, 0.35); }
+
+    // steering (angle in rad), speed-sensitive for keyboards
+    const steerMax = 0.3 / (1 + v / 28);
+    let ang = I.steer * steerMax;
+    const kAhead = tr.kap[Math.floor(PW.mod(s0 + Math.max(6, v * 0.35), L) / tr.ds) % tr.K];
+    if (D.assist === 'full') {
+      const want = D.lineLat(tr, s0 + v * 0.6);
+      const auto = PW.clamp(Math.atan(WB * kAhead) - psi * 1.4 - (lat - want) * 0.035, -0.35, 0.35);
+      ang = I.hasSteer ? ang * 0.75 + auto * 0.25 : auto;
+    } else if (D.assist === 'medium' && !I.hasSteer) {
+      ang += Math.atan(WB * kAhead) * 0.55 - psi * 0.5;
+    }
+    let yaw = (v * Math.tan(ang)) / WB;
+    const aLat = Math.abs(v * yaw);
+    if (aLat > grip && v > 1) {
+      yaw = (Math.sign(yaw) * grip) / v;
+      v -= (aLat - grip) * 0.06 * dt; // understeer scrub
+    }
+
+    // longitudinal
+    let acc = thr * (16 * (1 - v / vmax) + 1) * kf * kf - brk * 42 * (off ? 0.55 : 1) - (1 - thr) * (0.0006 * v * v + 0.4);
+    if (off) acc -= 3 + v * 0.07;
+    if (c.fuel <= 0) acc -= 1.2;
+    v = Math.max(0, v + acc * dt);
+
+    // kinematics in track coordinates
+    const sdot = (v * Math.cos(psi)) / Math.max(0.2, 1 - k * lat);
+    lat += v * Math.sin(psi) * dt;
+    psi += (yaw - k * sdot) * dt;
+    while (psi > Math.PI) psi -= 2 * Math.PI;
+    while (psi < -Math.PI) psi += 2 * Math.PI;
+    c.dist += sdot * dt;
+
+    // barriers (pit wall separates the pit lane on the pit straight)
+    const sNow = PW.mod(c.dist, L), into = PW.mod(sNow - tr.pitIn, L);
+    const pitRun = into < tr.pitLen;
+    const wallPit = pitRun ? 13.8 : 16.3;
+    H.wall = false;
+    if (lat * tr.pitSide > wallPit || lat * -tr.pitSide > 16.3) {
+      const lim = lat * tr.pitSide > 0 ? wallPit : 16.3;
+      lat = Math.sign(lat) * lim;
+      if (v > 12) { H.impact = Math.min(1, v / 60); race.say(v > 40 ? 'Big hit on the barrier! Car is damaged… keep going.' : 'Touched the wall.', 'player', c); }
+      v *= 0.5; psi = -psi * 0.3; H.wall = true;
+    }
+
+    // contact with other cars
+    for (const o of race.cars) {
+      if (o === c || o.state !== 'run') continue;
+      const ds = PW.mod(o.dist - c.dist + L / 2, L) - L / 2;
+      if (Math.abs(ds) > 5.4) continue;
+      const vm = PW.View3D && PW.View3D.cars && PW.View3D.cars.get(o.id);
+      const olat = vm ? vm.lat : D.lineLat(tr, o.dist);
+      const dl = lat - olat;
+      if (Math.abs(dl) < 1.95) {
+        if (ds > 0) { c.dist += ds - 5.4; v = Math.min(v, (o.speed || 0) * 0.96); }
+        lat += Math.sign(dl || 1) * (1.95 - Math.abs(dl)) * 0.6;
+        if (Math.abs(ds) < 5 && v > 10) H.impact = Math.max(H.impact, 0.35);
+      }
+    }
+
+    c.dlat = lat; c.psi = psi; c.speed = v;
+    H.off = Math.abs(lat) > 7.6;
+    H.spun = Math.abs(psi) > 1.7;
+    H.impact = Math.max(0, H.impact - dt * 2);
+  };
+})(window.PW);

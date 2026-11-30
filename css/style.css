@@ -190,6 +190,25 @@ body.theater .grid { grid-template-columns: minmax(0, 1fr) 370px; grid-template-
 body.theater .tower, body.theater .chart, body.theater .radio { display: none; }
 .webgl-missing .viewbar #camTabs, .webgl-missing #viewTabs { display: none; }
 
+/* ---------- driver mode ---------- */
+.modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.mcard { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; text-align: left; display: flex; flex-direction: column; gap: 4px; }
+.mcard b { font-size: 17px; font-weight: 900; }
+.mcard span { color: #aab3c2; font-size: 13px; line-height: 1.4; }
+.mcard.on { border-color: var(--accent2); box-shadow: 0 0 0 1px var(--accent2), 0 8px 24px rgba(225, 6, 0, 0.18); }
+.drive-msg { position: absolute; top: 38%; left: 50%; transform: translate(-50%, -50%); z-index: 3; font-weight: 900; font-size: 22px; letter-spacing: 2px; font-style: italic; padding: 8px 20px; border-radius: 8px; background: rgba(8, 10, 15, 0.75); text-shadow: 0 2px 8px #000; pointer-events: none; text-align: center; }
+.drive-msg.warn { color: var(--yellow); } .drive-msg.bad { color: #ff5a5a; } .drive-msg.info { color: #fff; font-size: 17px; }
+.hud-pos #hudTime { margin-top: 2px; color: var(--text); font-size: 11px; letter-spacing: 0; }
+.touchpad { position: absolute; inset: auto 0 0 0; z-index: 3; display: flex; justify-content: space-between; padding: 0 12px 12px; pointer-events: none; }
+.touchpad > div { display: flex; gap: 10px; pointer-events: auto; }
+.touchpad button { width: 70px; height: 70px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); background: rgba(8, 10, 15, 0.55); color: #fff; font-size: 22px; font-weight: 900; touch-action: none; user-select: none; -webkit-user-select: none; }
+.touchpad button.gas { background: rgba(47, 209, 97, 0.35); font-size: 13px; }
+.touchpad button.brk { background: rgba(225, 6, 0, 0.35); font-size: 12px; }
+.touchpad button.down { transform: scale(0.93); border-color: #fff; }
+body.touch-drive .hud { bottom: auto; top: 92px; transform: scale(0.78); transform-origin: right top; }
+@media (max-width: 1180px) { body.touch-drive .trackwrap { height: 78svh; } body.touch-drive .focus-tag { display: none; } }
+body.drive #speedCtl button:not([data-speed="0"]):not([data-speed="1"]) { display: none; }
+
 /* ---------- car panel ---------- */
 #carPanel { padding-bottom: 12px; }
 #carPanel > *:not(.ph) { margin-left: 12px; margin-right: 12px; }
@@ -334,6 +353,8 @@ kbd { background: var(--panel2); border: 1px solid var(--line2); border-bottom-w
   .topbar { flex-wrap: wrap; height: auto; padding: 8px 16px; gap: 10px 14px; }
   .speed { margin-left: 0; }
   .circuits { grid-template-columns: 1fr; }
+  .modes { grid-template-columns: 1fr; }
+  .touchpad button { width: 62px; height: 62px; }
   .teams { grid-template-columns: repeat(2, 1fr); }
   .setup-row { grid-template-columns: 1fr; gap: 0; }
   .setup-hero { flex-direction: column; align-items: flex-start; gap: 8px; }

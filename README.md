@@ -7,10 +7,16 @@ while you manage tyres, fuel, rain and safety cars in real time. Its main featur
 Carlo engine that plays out about 1,000 possible futures of the race from the current moment. It tells you which call
 gives you the best expected finish, along with the full spread of finishing positions.
 
+![Driver mode](docs/driver.png)
 ![TV camera](docs/race.png)
 ![Onboard](docs/onboard.png)
 ![Helicopter](docs/heli.png)
 ![Night race](docs/night.png)
+
+## Two ways to race
+
+- **Driver mode:** drive the car yourself with the keyboard (arrows or WASD), a gamepad, or on-screen touch pedals. The car uses a track-relative vehicle model with grip limits, understeer, grass, barriers, car-to-car contact, slipstream and automatic DRS. Grip and power come from the same lap-time model the AI uses, so worn tyres, fuel load, rain and the wrong compound all change how the car handles. Assists: **Full** (auto-steer and brakes), **Medium** (brake assist) or **Off**. Assists are safer but slightly slower, so a clean lap with assists off is the fastest. A racing line on the track (green, yellow, red) and 150/100/50 m boards help you find braking points. `R` recovers the car after a spin.
+- **Strategist mode:** the original pit-wall game, where you call stops, tyres and pace while the AI drives.
 
 ## Cinematic broadcast mode
 
@@ -49,6 +55,8 @@ Then go to http://localhost:8000.
 
 | Key | Action |
 | --- | --- |
+| `↑` `↓` `←` `→` / `W` `A` `S` `D` | Drive (Driver mode) |
+| `R` | Recover after a spin |
 | `Space` | Pause / resume |
 | `B` | Box this lap (or cancel) |
 | `1` `2` `3` | Push / Balanced / Conserve |

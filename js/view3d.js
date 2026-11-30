@@ -3,7 +3,7 @@
 // and runs a TV director with trackside, chase, onboard and helicopter cameras.
 (function (PW) {
   const T = window.THREE;
-  const V = (PW.View3D = { ok: !!T, mode: 'director', focusId: null });
+  const V = (PW.View3D = { ok: !!T, mode: 'director', focusId: null, event() {}, resize() {} });
   if (!T) return;
 
   const TOD = {
@@ -237,6 +237,45 @@
         i0 = -1;
       }
     }
+    // driver aids: racing line (green → red where you brake) and distance boards
+    if (race.cfg.drive) {
+      if (race.cfg.assist !== 'off') {
+        const pos = [], col = [], idx = [];
+        const cBrake = new T.Color(0xff2a1f), cLift = new T.Color(0xffd23f), cGo = new T.Color(0x2fd161);
+        let n = 0;
+        for (let i = 0; i <= tr.K; i += 2) {
+          const k = i % tr.K, s = k * tr.ds, ll = PW.Drive.lineLat(tr, s);
+          const A = P(s, ll - 0.45), B = P(s, ll + 0.45);
+          const dv = tr.v[(k + 12) % tr.K] - tr.v[k];
+          const c = dv < -1.5 ? cBrake : dv < -0.3 ? cLift : cGo;
+          pos.push(A.x, 0.075, A.z, B.x, 0.075, B.z); col.push(c.r, c.g, c.b, c.r, c.g, c.b);
+          if (n > 0) { const j = 2 * n; idx.push(j - 2, j - 1, j, j - 1, j + 1, j); }
+          n++;
+        }
+        const g2 = new T.BufferGeometry();
+        g2.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+        g2.setAttribute('color', new T.Float32BufferAttribute(col, 3));
+        g2.setIndex(idx);
+        scene.add(new T.Mesh(g2, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, side: T.DoubleSide, depthWrite: false })));
+      }
+      const boardTex = {};
+      const bt = (n) => boardTex[n] || (boardTex[n] = canvasTex(64, 96, (g) => {
+        g.fillStyle = '#f4f4f4'; g.fillRect(0, 0, 64, 96); g.fillStyle = '#111'; g.fillRect(4, 4, 56, 88);
+        g.fillStyle = '#fff'; g.font = '900 30px Arial'; g.textAlign = 'center'; g.fillText(String(n), 32, 60);
+      }));
+      for (const cn of tr.corners) {
+        if (cn.minV > 0.8 * tr.vmax) continue;
+        let i = cn.i, guard = 0;
+        while (tr.v[(i - 1 + tr.K) % tr.K] > tr.v[i] + 0.01 && guard++ < 400) i = (i - 1 + tr.K) % tr.K;
+        const bp = i * tr.ds;
+        [[150, -100], [100, -50], [50, 0]].forEach(([n, off]) => {
+          const q = P(bp + off, -Math.sign(cn.dir || 1) * 10.5);
+          const bm = new T.Mesh(new T.PlaneGeometry(1.1, 1.6), new T.MeshBasicMaterial({ map: bt(n), side: T.DoubleSide }));
+          bm.position.set(q.x, 1.2, q.z); bm.rotation.y = -q.h - Math.PI / 2; scene.add(bm);
+        });
+      }
+    }
+
     // start line + grid boxes
     const st = new T.Mesh(new T.PlaneGeometry(1.6, 14), new T.MeshBasicMaterial({ map: checkerTex() }));
     const p0 = P(0, 0); st.position.set(p0.x, 0.09, p0.z); st.rotation.set(-Math.PI / 2, 0, -p0.h); scene.add(st);
@@ -420,11 +459,12 @@
         if (c.passTarget >= 0) target = m.passSide = target > 0.5 ? -3.2 : 3.2;
         if (c.lap === 0 && race.t < 14) target = (c.grid % 2 ? 2.6 : -2.6) * Math.max(0, 1 - race.t / 9) + target * Math.min(1, race.t / 9);
       }
+      const manual = c.manual && c.state === 'run';
       const k1 = c.state === 'pit' ? 1 : Math.min(1, simDt * 1.6);
-      m.lat += (target - m.lat) * k1;
+      if (manual) m.lat = c.dlat; else m.lat += (target - m.lat) * k1;
       const q = V.P(s, m.lat);
       m.g.position.set(q.x, 0, q.z);
-      let yaw = q.h;
+      let yaw = q.h + (manual ? c.psi : 0);
       if (c.state === 'dnf') yaw += 0.9;
       m.yaw = yaw;
       m.g.rotation.y = -yaw;
@@ -498,9 +538,12 @@
       const ease = (a) => Math.min(1, dtReal * a);
       if (cam === 'chase') {
         V.camera.fov += (58 + kmh * 0.04 - V.camera.fov) * ease(3);
-        const want = p.clone().addScaledVector(fw, -10.5).setY(3.4);
-        V.camPos.lerp(want, ease(5));
-        V.camLook.lerp(p.clone().addScaledVector(fw, 8).setY(1.0), ease(8));
+        const drv = focus.manual;
+        const want = p.clone().addScaledVector(fw, drv ? -8.5 : -10.5).setY(drv ? 2.9 : 3.4);
+        V.camPos.lerp(want, ease(drv ? 9 : 5));
+        V.camLook.lerp(p.clone().addScaledVector(fw, 8).setY(1.0), ease(drv ? 14 : 8));
+        const sh = drv && PW.Drive ? PW.Drive.hud.impact * 0.5 + (PW.Drive.hud.off ? 0.06 : 0) : 0;
+        if (sh) V.camPos.add(new T.Vector3((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh));
       } else if (cam === 'onboard') {
         V.camera.fov = 74;
         const sh = Math.min(1, kmh / 300) * 0.02;

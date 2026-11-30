@@ -56,7 +56,7 @@
       <canvas id="minimap"></canvas>
       <div class="focus-tag" id="focusTag"></div>
       <div class="hud" id="hud">
-        <div class="hud-pos"><b id="hudPos">P–</b><small id="hudLap">LAP –</small></div>
+        <div class="hud-pos"><b id="hudPos">P–</b><small id="hudLap">LAP –</small><small class="mono" id="hudTime"></small></div>
         <div class="hud-main">
           <div class="rpm" id="hudRpm"></div>
           <div class="hud-row">
@@ -68,6 +68,11 @@
         <div class="hud-side"><span class="drs" id="hudDrs">DRS</span><span class="tyre-ico" id="hudTyre">M</span><small id="hudWear">0%</small></div>
       </div>
       <div class="lowerthird" id="lowerThird"></div>
+      <div class="drive-msg hidden" id="driveMsg"></div>
+      <div class="touchpad hidden" id="touchpad">
+        <div class="tp-l"><button data-t="left" aria-label="Steer left">◀</button><button data-t="right" aria-label="Steer right">▶</button></div>
+        <div class="tp-r"><button data-t="brake" class="brk" aria-label="Brake">BRAKE</button><button data-t="gas" class="gas" aria-label="Throttle">GAS</button></div>
+      </div>
       <div class="radiobubble hidden" id="radioBubble"></div>
       <div class="lights hidden" id="lights">
         <div class="pods"><div class="pod"><i></i><i></i></div><div class="pod"><i></i><i></i></div><div class="pod"><i></i><i></i></div><div class="pod"><i></i><i></i></div><div class="pod"><i></i><i></i></div></div>
@@ -164,6 +169,13 @@
           Manage tyres, fuel, rain and safety cars while the Strategy Oracle simulates the future.</p>
       </div>
       <div class="setup-sec">
+        <h3>How do you want to race?</h3>
+        <div class="modes" id="modePick">
+          <button class="mcard" data-v="drive"><b>🏎 Driver</b><span>Drive the car yourself: throttle, brakes, steering. Your tyres, fuel and the rain change how it handles.</span></button>
+          <button class="mcard" data-v="strategist"><b>🎧 Strategist</b><span>Run the race from the pit wall. Call stops, tyres and pace while the driver drives.</span></button>
+        </div>
+      </div>
+      <div class="setup-sec">
         <h3>Circuit</h3>
         <div class="circuits" id="circuitPick"></div>
       </div>
@@ -190,6 +202,12 @@
             <button data-v="day" class="on">Day</button><button data-v="golden">Golden hour</button><button data-v="night">Night</button>
           </div>
         </div>
+        <div class="setup-sec" id="assistSec">
+          <h3>Driving assists</h3>
+          <div class="seg" id="assistPick">
+            <button data-v="full">Full (auto-steer)</button><button data-v="medium" class="on">Medium (brakes)</button><button data-v="off">Off</button>
+          </div>
+        </div>
         <div class="setup-sec">
           <h3>Starting tyre</h3>
           <div class="seg compounds" id="tyrePick">
@@ -198,7 +216,7 @@
         </div>
       </div>
       <div class="setup-foot">
-        <div class="muted keys">Keys: <kbd>Space</kbd> pause · <kbd>B</kbd> box · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> mode · <kbd>O</kbd> oracle · <kbd>C</kbd> camera · <kbd>T</kbd> theatre · <kbd>M</kbd> sound</div>
+        <div class="muted keys" id="driveKeys">Drive: <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>R</kbd> recover · gamepad supported<br>Keys: <kbd>Space</kbd> pause · <kbd>B</kbd> box · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> mode · <kbd>O</kbd> oracle · <kbd>C</kbd> camera · <kbd>T</kbd> theatre · <kbd>M</kbd> sound</div>
         <button class="primary" id="startBtn">Lights out ▸</button>
       </div>
     </div>
@@ -215,6 +233,7 @@
   <script src="js/model.js"></script>
   <script src="js/sim.js"></script>
   <script src="js/oracle.js"></script>
+  <script src="js/drive.js"></script>
   <script src="js/view3d.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/ui.js"></script>

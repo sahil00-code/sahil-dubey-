@@ -18,7 +18,7 @@
 
     // ======================= setup =======================
     init() {
-      this.sel = { circuit: 'porto', team: 'nov', laps: 25, weather: 'mixed', tyre: 'M', tod: 'day' };
+      this.sel = { circuit: 'porto', team: 'nov', laps: 25, weather: 'mixed', tyre: 'M', tod: 'day', mode: 'drive', assist: 'medium' };
       this.view = PW.View3D.ok ? '3d' : 'map';
       this.ltQ = []; this.ltBusy = false;
       this.buildSetup();
@@ -68,7 +68,8 @@
       const seg = (id, key, num) => $(id).querySelectorAll('button').forEach((b) => {
         b.onclick = () => { this.sel[key] = num ? +b.dataset.v : b.dataset.v; this.refreshSetup(); };
       });
-      seg('lapsPick', 'laps', true); seg('wxPick', 'weather'); seg('tyrePick', 'tyre'); seg('todPick', 'tod');
+      seg('lapsPick', 'laps', true); seg('wxPick', 'weather'); seg('tyrePick', 'tyre'); seg('todPick', 'tod'); seg('assistPick', 'assist');
+      document.querySelectorAll('#modePick .mcard').forEach((b) => (b.onclick = () => { this.sel.mode = b.dataset.v; this.refreshSetup(); }));
       $('startBtn').onclick = () => this.start({ ...this.sel, autoEngineer: false });
       this.refreshSetup();
       requestAnimationFrame(() => this.drawPreviews());
@@ -79,7 +80,10 @@
       document.querySelectorAll('#circuitPick .ccard').forEach((b) => b.classList.toggle('on', b.dataset.id === s.circuit));
       document.querySelectorAll('#teamPick .tcard').forEach((b) => b.classList.toggle('on', b.dataset.id === s.team));
       const mark = (id, v) => $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v == v));
-      mark('lapsPick', s.laps); mark('wxPick', s.weather); mark('tyrePick', s.tyre); mark('todPick', s.tod);
+      mark('lapsPick', s.laps); mark('wxPick', s.weather); mark('tyrePick', s.tyre); mark('todPick', s.tod); mark('assistPick', s.assist);
+      document.querySelectorAll('#modePick .mcard').forEach((b) => b.classList.toggle('on', b.dataset.v === s.mode));
+      $('assistSec').classList.toggle('hidden', s.mode !== 'drive');
+      $('driveKeys').classList.toggle('hidden', false);
     },
 
     drawPreviews() {
@@ -112,7 +116,14 @@
 
     // ======================= race lifecycle =======================
     start(cfg) {
+      cfg = { ...cfg, drive: cfg.mode === 'drive' };
       this.cfg = cfg;
+      PW.Drive.active = cfg.drive; PW.Drive.assist = cfg.assist || 'medium'; PW.Drive.keys = {}; PW.Drive.touch = {};
+      document.body.classList.toggle('drive', cfg.drive);
+      const coarse = window.matchMedia && matchMedia('(pointer: coarse)').matches;
+      $('touchpad').classList.toggle('hidden', !(cfg.drive && coarse));
+      document.body.classList.toggle('touch-drive', cfg.drive && coarse);
+      if (cfg.drive) this.speed = 1;
       const race = (this.race = new PW.Race(cfg));
       $('setupModal').classList.add('hidden');
       $('resultModal').classList.add('hidden');
@@ -147,7 +158,7 @@
 
     setSpeed(v) {
       if (v === 0) this.paused = !this.paused;
-      else { this.speed = v; this.paused = false; }
+      else { this.speed = this.cfg && this.cfg.drive ? 1 : v; this.paused = false; }
       this.syncSpeed();
     },
 
@@ -191,12 +202,43 @@
         setTimeout(() => $('lights').classList.add('hidden'), 1400);
         const V = PW.View3D;
         if (V.ok && V.scene) { V.shot = 'live'; V.dir.mode = 'chase'; V.dir.t = 0; V.dir.next = 7; V.focusId = this.race.player.id; }
+        if (this.cfg.drive) { if (V.ok) this.setCam('chase'); this.flashDrive('GO! GO! GO!  Hold ↑ / W', 'info', 2600); }
       }
+    },
+
+    flashDrive(text, cls, ms) {
+      const el = $('driveMsg');
+      el.textContent = text; el.className = 'drive-msg ' + cls;
+      clearTimeout(this.dmT);
+      this.dmFlash = ms ? performance.now() + ms : 0;
+      if (ms) this.dmT = setTimeout(() => { el.classList.add('hidden'); this.dmFlash = 0; }, ms);
+    },
+
+    driveStatus() {
+      const P = this.race.player, H = PW.Drive.hud;
+      if (!this.cfg.drive || !P || this.dmFlash > performance.now()) return;
+      const el = $('driveMsg');
+      let t = '', cls = 'warn';
+      if (P.state === 'pit') { t = P.pit && P.pit.phase === 'stop' ? 'PIT STOP' : 'PIT LANE · 80 km/h limiter'; cls = 'info'; }
+      else if (P.state === 'run') {
+        if (H.spun) { t = 'SPUN! Press R to recover'; cls = 'bad'; }
+        else if (H.off) t = 'OFF TRACK';
+        else if (this.race.flag === 'sc') { t = 'SAFETY CAR · no overtaking'; }
+        else if (this.race.flag === 'vsc') { t = 'VSC · speed limited'; }
+        else if (P.pitCall && PW.mod(P.dist, this.race.track.L) > this.race.track.pitIn - 400 && PW.mod(P.dist, this.race.track.L) < this.race.track.pitIn) { t = 'BOX THIS LAP · pit entry is automatic'; cls = 'info'; }
+      }
+      if (t) { el.textContent = t; el.className = 'drive-msg ' + cls; } else el.classList.add('hidden');
     },
 
     setView(v) {
       if (v === '3d' && !PW.View3D.ok) v = 'map';
       this.view = v;
+      document.querySelectorAll('#touchpad button').forEach((b) => {
+        const on = (v) => (e) => { e.preventDefault(); PW.Drive.touch[b.dataset.t] = v; b.classList.toggle('down', v); };
+        b.addEventListener('pointerdown', on(true)); b.addEventListener('pointerup', on(false));
+        b.addEventListener('pointerleave', on(false)); b.addEventListener('pointercancel', on(false));
+        b.addEventListener('contextmenu', (e) => e.preventDefault());
+      });
       document.querySelectorAll('#viewTabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
       $('trackwrap').classList.toggle('map-mode', v === 'map');
       $('view3d').classList.toggle('hidden', v === 'map');
@@ -229,7 +271,9 @@
         $('hudRpm').querySelectorAll('i').forEach((el, i) => el.classList.toggle('on', i < lit));
         $('hudThr').style.width = tel.thr * 100 + '%';
         $('hudBrk').style.width = tel.brk * 100 + '%';
-        $('hudDrs').classList.toggle('on', !!res.drs);
+        $('hudDrs').classList.toggle('on', f.manual ? PW.Drive.hud.drs : !!res.drs);
+        $('hudTime').textContent = f.state === 'run' || f.state === 'pit' ? PW.fmtLap(Math.max(0, race.t - f.lapStart)).replace(/\d$/, '') : '';
+        this.driveStatus();
         const ht = $('hudTyre'); ht.className = 'tyre-ico ' + f.compound; ht.textContent = f.compound;
         $('hudWear').textContent = Math.round(f.wear) + '%';
         const camName = { tv: 'TV camera', chase: 'Chase cam', onboard: 'Onboard', heli: 'Helicopter', grid: 'Starting grid' }[res.cam] || '';
@@ -316,6 +360,12 @@
         this.renderPanels();
       }));
       $('boxBtn').onclick = () => this.toggleBox();
+      document.querySelectorAll('#touchpad button').forEach((b) => {
+        const on = (v) => (e) => { e.preventDefault(); PW.Drive.touch[b.dataset.t] = v; b.classList.toggle('down', v); };
+        b.addEventListener('pointerdown', on(true)); b.addEventListener('pointerup', on(false));
+        b.addEventListener('pointerleave', on(false)); b.addEventListener('pointercancel', on(false));
+        b.addEventListener('contextmenu', (e) => e.preventDefault());
+      });
       document.querySelectorAll('#viewTabs button').forEach((b) => (b.onclick = () => this.setView(b.dataset.v)));
       document.querySelectorAll('#camTabs button').forEach((b) => (b.onclick = () => this.setCam(b.dataset.c)));
       $('soundBtn').onclick = () => { PW.Audio.init(); PW.Audio.setMuted(!PW.Audio.muted); $('soundBtn').textContent = PW.Audio.muted ? '🔇' : '🔊'; };
@@ -354,6 +404,7 @@
         else if (e.key === '3') this.setMode('save');
         else if (e.key === 'o' || e.key === 'O') this.runOracle();
         else if (e.key === 't' || e.key === 'T') $('theaterBtn').click();
+        else if ((e.key === 'r' || e.key === 'R') && this.cfg && this.cfg.drive) PW.Drive.recover(this.race, this.race.player);
         else if (e.key === 'm' || e.key === 'M') $('soundBtn').click();
         else if ((e.key === 'c' || e.key === 'C') && PW.View3D.ok) {
           const cams = ['director', 'tv', 'chase', 'onboard', 'heli'];
