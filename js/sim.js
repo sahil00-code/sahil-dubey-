@@ -59,7 +59,10 @@
         if (w0 > 0.1) tyre = w0 > 0.75 ? 'W' : 'I';
         else if (c.grid <= 10) tyre = r() < 0.6 ? 'M' : 'S';
         else tyre = ['H', 'H', 'M', 'S'][Math.floor(r() * 4)];
-        if (c.isPlayer && cfg.tyre) tyre = cfg.tyre;
+        if (c.isPlayer && cfg.tyre) {
+          tyre = cfg.tyre;
+          if (w0 > 0.1 && C[tyre].slick) { tyre = w0 > 0.75 ? 'W' : 'I'; this.wetSwap = tyre; }
+        }
         Object.assign(c, {
           dist: -((c.grid - 1) * 8 + 4), prevDist: 0, lap: 0, lapStart: 0, lastLap: null, best: null,
           compound: tyre, wear: 0, tyreAge: 0, fuel: this.R.fuelPerLap * this.laps + 0.8, mode: 'std',
@@ -75,6 +78,7 @@
       }
       this.player = this.cars.find((c) => c.isPlayer) || null;
       this.say(`Lights out at ${this.def.name}! ${this.laps} laps.`, 'flag');
+      if (this.wetSwap) this.say(`Engineer: track is soaked, we've fitted ${C[this.wetSwap].name}s instead of slicks.`, 'player', this.player);
     }
 
     lapTime(c) { return PW.lapTime(c, this.R, this.wx.w, this.rnd); }

@@ -38,10 +38,41 @@
       <div class="tower-body"><table id="tower"></table></div>
     </section>
 
-    <section class="panel trackwrap">
-      <canvas id="trackCanvas"></canvas>
+    <section class="panel trackwrap" id="trackwrap">
+      <canvas id="view3d"></canvas>
+      <canvas id="trackCanvas" class="hidden"></canvas>
+      <div class="viewbar">
+        <div class="seg small" id="viewTabs"><button data-v="3d" class="on">Broadcast</button><button data-v="map">Map</button></div>
+        <div class="seg small" id="camTabs">
+          <button data-c="director" class="on" title="Auto TV director">Director</button><button data-c="tv">TV</button><button data-c="chase">Chase</button><button data-c="onboard">Onboard</button><button data-c="heli">Heli</button>
+        </div>
+        <div class="vb-right">
+          <button class="ghost small" id="soundBtn" title="Sound on/off (M)">🔊</button>
+          <button class="ghost small" id="theaterBtn" title="Theatre mode (T)">⛶</button>
+        </div>
+      </div>
       <div class="banner hidden" id="banner"></div>
       <div class="track-meta" id="trackMeta"></div>
+      <canvas id="minimap"></canvas>
+      <div class="focus-tag" id="focusTag"></div>
+      <div class="hud" id="hud">
+        <div class="hud-pos"><b id="hudPos">P–</b><small id="hudLap">LAP –</small></div>
+        <div class="hud-main">
+          <div class="rpm" id="hudRpm"></div>
+          <div class="hud-row">
+            <div class="gear" id="hudGear">N</div>
+            <div class="spd"><b id="hudSpd">0</b><small>km/h</small></div>
+          </div>
+          <div class="pedals"><div class="ped thr"><i id="hudThr"></i></div><div class="ped brk"><i id="hudBrk"></i></div></div>
+        </div>
+        <div class="hud-side"><span class="drs" id="hudDrs">DRS</span><span class="tyre-ico" id="hudTyre">M</span><small id="hudWear">0%</small></div>
+      </div>
+      <div class="lowerthird" id="lowerThird"></div>
+      <div class="radiobubble hidden" id="radioBubble"></div>
+      <div class="lights hidden" id="lights">
+        <div class="pods"><div class="pod"><i></i><i></i></div><div class="pod"><i></i><i></i></div><div class="pod"><i></i><i></i></div><div class="pod"><i></i><i></i></div><div class="pod"><i></i><i></i></div></div>
+        <div class="lights-txt" id="lightsTxt"></div>
+      </div>
     </section>
 
     <aside class="console">
@@ -154,6 +185,12 @@
           </div>
         </div>
         <div class="setup-sec">
+          <h3>Time of day</h3>
+          <div class="seg" id="todPick">
+            <button data-v="day" class="on">Day</button><button data-v="golden">Golden hour</button><button data-v="night">Night</button>
+          </div>
+        </div>
+        <div class="setup-sec">
           <h3>Starting tyre</h3>
           <div class="seg compounds" id="tyrePick">
             <button data-v="S"><i class="tyre-ico S">S</i></button><button data-v="M" class="on"><i class="tyre-ico M">M</i></button><button data-v="H"><i class="tyre-ico H">H</i></button><button data-v="I"><i class="tyre-ico I">I</i></button><button data-v="W"><i class="tyre-ico W">W</i></button>
@@ -161,7 +198,7 @@
         </div>
       </div>
       <div class="setup-foot">
-        <div class="muted keys">Keys: <kbd>Space</kbd> pause · <kbd>B</kbd> box · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> mode · <kbd>O</kbd> run oracle</div>
+        <div class="muted keys">Keys: <kbd>Space</kbd> pause · <kbd>B</kbd> box · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> mode · <kbd>O</kbd> oracle · <kbd>C</kbd> camera · <kbd>T</kbd> theatre · <kbd>M</kbd> sound</div>
         <button class="primary" id="startBtn">Lights out ▸</button>
       </div>
     </div>
@@ -172,11 +209,14 @@
     <div class="modal-card results" id="resultCard"></div>
   </div>
 
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="js/data.js"></script>
   <script src="js/track.js"></script>
   <script src="js/model.js"></script>
   <script src="js/sim.js"></script>
   <script src="js/oracle.js"></script>
+  <script src="js/view3d.js"></script>
+  <script src="js/audio.js"></script>
   <script src="js/ui.js"></script>
 </body>
 </html>

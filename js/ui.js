@@ -18,11 +18,15 @@
 
     // ======================= setup =======================
     init() {
-      this.sel = { circuit: 'porto', team: 'nov', laps: 25, weather: 'mixed', tyre: 'M' };
+      this.sel = { circuit: 'porto', team: 'nov', laps: 25, weather: 'mixed', tyre: 'M', tod: 'day' };
+      this.view = PW.View3D.ok ? '3d' : 'map';
+      this.ltQ = []; this.ltBusy = false;
       this.buildSetup();
       this.bindControls();
       const ro = new ResizeObserver(() => this.layout());
-      ['trackCanvas', 'chartCanvas', 'wxCanvas'].forEach((id) => ro.observe($(id)));
+      ['trackCanvas', 'chartCanvas', 'wxCanvas', 'view3d'].forEach((id) => ro.observe($(id)));
+      $('hudRpm').innerHTML = Array.from({ length: 15 }, (_, i) => `<i class="${i < 5 ? 'g' : i < 10 ? 'r' : 'b'}"></i>`).join('');
+      if (!PW.View3D.ok) { $('trackwrap').classList.add('map-mode', 'webgl-missing'); $('view3d').classList.add('hidden'); $('trackCanvas').classList.remove('hidden'); }
       let last = performance.now();
       const loop = (ts) => {
         const dt = Math.min(0.1, (ts - last) / 1000);
@@ -64,7 +68,7 @@
       const seg = (id, key, num) => $(id).querySelectorAll('button').forEach((b) => {
         b.onclick = () => { this.sel[key] = num ? +b.dataset.v : b.dataset.v; this.refreshSetup(); };
       });
-      seg('lapsPick', 'laps', true); seg('wxPick', 'weather'); seg('tyrePick', 'tyre');
+      seg('lapsPick', 'laps', true); seg('wxPick', 'weather'); seg('tyrePick', 'tyre'); seg('todPick', 'tod');
       $('startBtn').onclick = () => this.start({ ...this.sel, autoEngineer: false });
       this.refreshSetup();
       requestAnimationFrame(() => this.drawPreviews());
@@ -75,7 +79,7 @@
       document.querySelectorAll('#circuitPick .ccard').forEach((b) => b.classList.toggle('on', b.dataset.id === s.circuit));
       document.querySelectorAll('#teamPick .tcard').forEach((b) => b.classList.toggle('on', b.dataset.id === s.team));
       const mark = (id, v) => $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v == v));
-      mark('lapsPick', s.laps); mark('wxPick', s.weather); mark('tyrePick', s.tyre);
+      mark('lapsPick', s.laps); mark('wxPick', s.weather); mark('tyrePick', s.tyre); mark('todPick', s.tod);
     },
 
     drawPreviews() {
@@ -120,7 +124,17 @@
       race.onRadio = (m) => this.pushRadio(m);
       race.onPlayerLap = () => { if ($('oracleAuto').checked) this.runOracle(); };
       race.onFlag = () => { if ($('oracleAuto').checked) this.runOracle(); };
-      race.onFinish = () => setTimeout(() => this.showResults(), 1200);
+      race.onFinish = () => { PW.Audio.cheer(4, 0.4); setTimeout(() => { if (race === this.race) this.showResults(); }, 6500); };
+      PW.Audio.init();
+      this.ltQ = []; $('lowerThird').innerHTML = ''; $('radioBubble').classList.add('hidden');
+      if (PW.View3D.ok) {
+        try { PW.View3D.init($('view3d')); PW.View3D.build(race, cfg.tod || 'day'); }
+        catch (e) { console.error(e); PW.View3D.ok = false; this.setView('map'); }
+      }
+      this.startSeq = { t: 0, lit: 0, out: 5.2 + Math.random() * 1.8 };
+      $('lights').classList.remove('hidden');
+      $('lights').querySelectorAll('.pod').forEach((p) => p.classList.remove('on'));
+      $('lightsTxt').textContent = 'FORMATION COMPLETE';
       $('autoEng').checked = race.autoEngineer;
       const P = race.player;
       $('cpDriver').innerHTML = `<span style="color:${P.color}">■</span> ${esc(P.name)} · ${esc(P.team.name)}`;
@@ -147,19 +161,153 @@
     frame(dt, ts) {
       const race = this.race;
       if (!race) return;
-      if (!this.paused && !race.over) {
-        let sim = dt * this.speed;
+      let simDt = 0;
+      if (this.startSeq) this.stepLights(dt);
+      else if (!this.paused && !race.over) {
+        let sim = (simDt = dt * this.speed);
         while (sim > 1e-6) { const h = Math.min(0.05, sim); race.step(h); sim -= h; }
       }
-      this.drawTrack(dt, ts);
+      if (this.view === 'map') this.drawTrack(dt, ts);
+      else this.render3d(dt, simDt, ts);
       if (ts - this.lastPanel > 180) { this.lastPanel = ts; this.renderPanels(); }
       if (ts - this.lastChart > 500) { this.lastChart = ts; this.drawChart(); this.drawWeather(); }
+    },
+
+    stepLights(dt) {
+      const q = this.startSeq;
+      q.t += dt;
+      const want = Math.min(5, Math.max(0, Math.floor((q.t - 0.8) / 0.9) + 1));
+      if (q.t > 0.8 && want > q.lit) {
+        q.lit = want;
+        $('lights').querySelectorAll('.pod').forEach((p, i) => p.classList.toggle('on', i < q.lit));
+        $('lightsTxt').textContent = '';
+        PW.Audio.beep(520, 0.22, 0.22);
+      }
+      if (q.t >= q.out) {
+        this.startSeq = null;
+        $('lights').querySelectorAll('.pod').forEach((p) => p.classList.remove('on'));
+        $('lightsTxt').textContent = 'LIGHTS OUT AND AWAY WE GO!';
+        PW.Audio.beep(1040, 0.35, 0.25); PW.Audio.cheer(3, 0.25);
+        setTimeout(() => $('lights').classList.add('hidden'), 1400);
+        const V = PW.View3D;
+        if (V.ok && V.scene) { V.shot = 'live'; V.dir.mode = 'chase'; V.dir.t = 0; V.dir.next = 7; V.focusId = this.race.player.id; }
+      }
+    },
+
+    setView(v) {
+      if (v === '3d' && !PW.View3D.ok) v = 'map';
+      this.view = v;
+      document.querySelectorAll('#viewTabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
+      $('trackwrap').classList.toggle('map-mode', v === 'map');
+      $('view3d').classList.toggle('hidden', v === 'map');
+      $('trackCanvas').classList.toggle('hidden', v !== 'map');
+      if (v === 'map') PW.Audio.update(8000, 0, 1, 0);
+      requestAnimationFrame(() => this.layout());
+    },
+
+    setCam(c) {
+      PW.View3D.mode = c;
+      if (PW.View3D.spot !== undefined) PW.View3D.spot = null;
+      document.querySelectorAll('#camTabs button').forEach((b) => b.classList.toggle('on', b.dataset.c === c));
+    },
+
+    render3d(dt, simDt, ts) {
+      const V = PW.View3D, race = this.race;
+      if (!V.ok || !V.scene) return;
+      const res = V.render(dt, simDt, ts, this.paused || !!this.startSeq);
+      if (!res || !res.focus) return;
+      const f = res.focus, tel = res.tel;
+      // HUD
+      if (ts - (this.lastHud || 0) > 60) {
+        this.lastHud = ts;
+        const order = race.order(), pos = order.indexOf(f) + 1;
+        $('hudPos').textContent = f.state === 'dnf' ? 'OUT' : 'P' + pos;
+        $('hudLap').textContent = `LAP ${Math.min(race.laps, f.lap + 1)}/${race.laps}`;
+        $('hudSpd').textContent = Math.round(tel.kmh);
+        $('hudGear').textContent = tel.gear;
+        const lit = Math.round(PW.clamp((tel.rpm - 6500) / 5500, 0, 1) * 15);
+        $('hudRpm').querySelectorAll('i').forEach((el, i) => el.classList.toggle('on', i < lit));
+        $('hudThr').style.width = tel.thr * 100 + '%';
+        $('hudBrk').style.width = tel.brk * 100 + '%';
+        $('hudDrs').classList.toggle('on', !!res.drs);
+        const ht = $('hudTyre'); ht.className = 'tyre-ico ' + f.compound; ht.textContent = f.compound;
+        $('hudWear').textContent = Math.round(f.wear) + '%';
+        const camName = { tv: 'TV camera', chase: 'Chase cam', onboard: 'Onboard', heli: 'Helicopter', grid: 'Starting grid' }[res.cam] || '';
+        const key = f.id + res.cam;
+        if (this.focusKey !== key) {
+          this.focusKey = key;
+          $('focusTag').innerHTML = `<span class="c" style="background:${f.color}"></span><span class="t"><small>${camName}</small><b>${esc(f.name)}</b><small>${esc(f.team.name)}</small></span>`;
+          this.renderPanels();
+        }
+        this.drawMinimap(f);
+      }
+      // sound
+      if (!this.startSeq || this.startSeq.lit > 0) {
+        const d = res.camDist, prev = this.prevCamDist ?? d;
+        this.prevCamDist = d;
+        const vr = dt > 0 ? PW.clamp((d - prev) / dt, -200, 200) : 0;
+        let vol, dop = 1;
+        if (res.cam === 'onboard') vol = 1;
+        else if (res.cam === 'chase') vol = 0.8;
+        else if (res.cam === 'grid') vol = 0.7;
+        else { vol = PW.clamp(45 / Math.max(1, d), 0.05, 0.9); dop = PW.clamp(340 / (340 + vr), 0.75, 1.3); }
+        if (this.paused || race.over) vol = 0;
+        if (this.speed > 8) vol *= 0.35;
+        const rpm = this.startSeq ? 9000 + Math.sin(ts / 90) * 1500 + this.startSeq.lit * 300 : tel.rpm;
+        const wind = PW.clamp(tel.kmh / 320, 0, 1) * (res.cam === 'onboard' ? 1 : 0.3) + race.wx.rain * 0.7;
+        PW.Audio.update(rpm, vol, dop, this.paused ? 0 : wind);
+      }
+    },
+
+    drawMinimap(f) {
+      const s = this.sizeCanvas($('minimap'));
+      if (!s) return;
+      const { g, w, h } = s, tr = this.race.track;
+      if (!this.mini || this.mini.w !== w || this.mini.tr !== tr) {
+        const X = this.fit(tr, w, h, 10), path = new Path2D();
+        for (let i = 0; i <= tr.K; i += 4) { const k = i % tr.K, p = X(tr.x[k], tr.y[k]); i ? path.lineTo(p[0], p[1]) : path.moveTo(p[0], p[1]); }
+        path.closePath();
+        this.mini = { w, tr, X, path };
+      }
+      const { X, path } = this.mini;
+      g.clearRect(0, 0, w, h);
+      g.lineJoin = 'round'; g.strokeStyle = '#3a4254'; g.lineWidth = 4; g.stroke(path);
+      g.strokeStyle = '#0d1118'; g.lineWidth = 2; g.stroke(path);
+      for (const c of this.race.cars) {
+        if (c.state === 'dnf') continue;
+        const p = tr.posAt(c.dist), q = X(p.x, p.y);
+        g.fillStyle = c.color; g.beginPath(); g.arc(q[0], q[1], c === f || c.isPlayer ? 3.6 : 2.4, 0, 7); g.fill();
+        if (c === f) { g.strokeStyle = '#fff'; g.lineWidth = 1.5; g.beginPath(); g.arc(q[0], q[1], 6, 0, 7); g.stroke(); }
+      }
+    },
+
+    lowerThird(key, text, color, keyColor) {
+      this.ltQ.push({ key, text, color, keyColor });
+      if (this.ltQ.length > 3) this.ltQ.splice(0, this.ltQ.length - 3);
+      if (!this.ltBusy) this.nextLowerThird();
+    },
+    nextLowerThird() {
+      const it = this.ltQ.shift(), box = $('lowerThird');
+      if (!it) { this.ltBusy = false; return; }
+      this.ltBusy = true;
+      box.innerHTML = `<div class="lt"><span class="c" style="background:${it.color || '#e10600'}"></span><span class="k" style="background:${it.keyColor || '#e10600'}">${esc(it.key)}</span><span class="x">${esc(it.text)}</span></div>`;
+      setTimeout(() => { const el = box.firstChild; if (el) el.classList.add('out'); }, 3300);
+      setTimeout(() => this.nextLowerThird(), 3650);
+    },
+    teamRadio(text, car) {
+      const b = $('radioBubble');
+      b.innerHTML = `<small>TEAM RADIO · ${esc(car ? car.code : 'PIT WALL')} <span class="wave"><i></i><i></i><i></i><i></i></span></small><div>${esc(text)}</div>`;
+      b.classList.remove('hidden');
+      b.style.animation = 'none'; void b.offsetWidth; b.style.animation = '';
+      clearTimeout(this.rbT);
+      this.rbT = setTimeout(() => b.classList.add('hidden'), 4200);
+      PW.Audio.beep(1500, 0.06, 0.08);
     },
 
     // ======================= controls =======================
     bindControls() {
       document.querySelectorAll('#speedCtl button').forEach((b) => (b.onclick = () => this.setSpeed(+b.dataset.speed)));
-      $('newRaceBtn').onclick = () => { this.paused = true; this.syncSpeed(); $('setupModal').classList.remove('hidden'); this.drawPreviews(); };
+      $('newRaceBtn').onclick = () => { this.paused = true; this.syncSpeed(); PW.Audio.update(8000, 0, 1, 0); $('setupModal').classList.remove('hidden'); this.drawPreviews(); };
       document.querySelectorAll('#modeSeg button').forEach((b) => (b.onclick = () => this.setMode(b.dataset.mode)));
       document.querySelectorAll('#pitSeg button').forEach((b) => (b.onclick = () => {
         this.pitChoice = b.dataset.c;
@@ -168,6 +316,19 @@
         this.renderPanels();
       }));
       $('boxBtn').onclick = () => this.toggleBox();
+      document.querySelectorAll('#viewTabs button').forEach((b) => (b.onclick = () => this.setView(b.dataset.v)));
+      document.querySelectorAll('#camTabs button').forEach((b) => (b.onclick = () => this.setCam(b.dataset.c)));
+      $('soundBtn').onclick = () => { PW.Audio.init(); PW.Audio.setMuted(!PW.Audio.muted); $('soundBtn').textContent = PW.Audio.muted ? '🔇' : '🔊'; };
+      $('theaterBtn').onclick = () => { document.body.classList.toggle('theater'); requestAnimationFrame(() => { this.layout(); PW.View3D.resize && PW.View3D.resize(); }); };
+      $('tower').onclick = (e) => {
+        const tr = e.target.closest('tr');
+        if (!tr || !this.race || !PW.View3D.ok) return;
+        const id = +tr.dataset.id;
+        PW.View3D.focusId = id;
+        if (PW.View3D.mode === 'director') this.setCam('tv');
+        if (this.view !== '3d') this.setView('3d');
+        this.renderPanels();
+      };
       $('autoEng').onchange = (e) => {
         if (!this.race) return;
         this.race.autoEngineer = e.target.checked;
@@ -192,6 +353,12 @@
         else if (e.key === '2') this.setMode('std');
         else if (e.key === '3') this.setMode('save');
         else if (e.key === 'o' || e.key === 'O') this.runOracle();
+        else if (e.key === 't' || e.key === 'T') $('theaterBtn').click();
+        else if (e.key === 'm' || e.key === 'M') $('soundBtn').click();
+        else if ((e.key === 'c' || e.key === 'C') && PW.View3D.ok) {
+          const cams = ['director', 'tv', 'chase', 'onboard', 'heli'];
+          this.setCam(cams[(cams.indexOf(PW.View3D.mode) + 1) % cams.length]);
+        }
       });
     },
 
@@ -310,12 +477,13 @@
         else {
           const lt = race.gapToLeader(c);
           if (lt.txt.includes('LAP')) gap = lt.txt;
-          else { const iv = race.interval(c, ahead); gap = iv == null ? '—' : '+' + iv.toFixed(3); }
+          else { const iv = race.interval(c, ahead); gap = iv == null ? '—' : '+' + Math.max(0, iv).toFixed(3); }
         }
         const chg = c.state === 'dnf' ? '' : c.grid - (i + 1);
         const chgTxt = chg > 0 ? `<span class="up">▲${chg}</span>` : chg < 0 ? `<span class="down">▼${-chg}</span>` : '';
         const isFast = race.fastest && race.fastest.car === c;
-        html += `<tr class="${c.isPlayer ? 'me' : ''} ${c.state === 'dnf' ? 'out' : ''}">
+        const foc = this.view === '3d' && PW.View3D.focusId === c.id;
+        html += `<tr data-id="${c.id}" class="${c.isPlayer ? 'me' : ''} ${c.state === 'dnf' ? 'out' : ''} ${foc ? 'focus' : ''}">
           <td class="p">${i + 1}</td><td class="bar"><i style="background:${c.color}"></i></td>
           <td class="code ${isFast ? 'purple' : ''}">${c.code} ${c.state === 'pit' ? '<span class="inpit">PIT</span>' : ''}${c.state === 'fin' ? ' 🏁' : ''}</td>
           <td class="gap">${gap}</td>
@@ -383,6 +551,17 @@
       li.innerHTML = `<span class="l">L${m.lap}</span>${m.kind === 'player' ? '📻 ' : ''}${esc(m.text)}`;
       ul.prepend(li);
       while (ul.children.length > 90) ul.lastChild.remove();
+      if (!this.race || this.race.radio[0] === m) return;
+      const c = m.car, V = PW.View3D;
+      if (m.kind === 'player') {
+        if (/Great move|got past us/.test(m.text)) { this.lowerThird('OVERTAKE', m.text.replace(/^Great move! /, `${c.code}: `), c.color); V.event('ot', c); }
+        else this.teamRadio(m.text, c || this.race.player);
+      } else if (m.kind === 'ot') { this.lowerThird('OVERTAKE', m.text, c && c.color); V.event('ot', c); }
+      else if (m.kind === 'pit') { const pp = +(m.text.match(/P(\d+)/) || [0, 99])[1]; if (pp <= 6) this.lowerThird('PIT STOP', m.text, c && c.color, '#3a4254'); }
+      else if (m.kind === 'purple') this.lowerThird('FASTEST LAP', m.text, '#b06bff', '#7b3fd1');
+      else if (m.kind === 'dnf') { this.lowerThird('RETIRED', m.text, c && c.color, '#8a1010'); V.event('dnf', c); }
+      else if (m.kind === 'flag') this.lowerThird('RACE CONTROL', m.text, '#ffd23f', '#b38b00');
+      else if (m.kind === 'wx') this.lowerThird('WEATHER', m.text, '#3b8bff', '#1f5fc4');
     },
 
     // ======================= canvases =======================
@@ -397,13 +576,14 @@
 
     layout() {
       if (!this.race) return;
+      PW.View3D.ok && PW.View3D.resize && PW.View3D.resize();
+      this.drawChart(); this.drawWeather();
       const cv = $('trackCanvas'), s = this.sizeCanvas(cv);
       if (!s) return;
       const tr = this.race.track;
       this.X = this.fit(tr, s.w, s.h, Math.max(40, Math.min(s.w, s.h) * 0.08));
       this.tw = s.w; this.th = s.h;
       this.buildTrackBg(s.w, s.h);
-      this.drawChart(); this.drawWeather();
     },
 
     buildTrackBg(w, h) {
