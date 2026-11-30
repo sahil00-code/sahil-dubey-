@@ -1,193 +1,133 @@
-// PITWALL — cinematic 3D broadcast view (Three.js r128).
-// Builds the circuit from the same spline the sim uses, renders the 20 cars,
-// and runs a TV director with trackside, chase, onboard and helicopter cameras.
+// PITWALL — cinematic 3D view (Three.js r128).
+// HDR sky + image-based lighting, post-processing, detailed cars, per-circuit
+// scenery, particles, lens rain, TV director and cockpit/onboard/heli cameras.
 (function (PW) {
-  const T = window.THREE;
-  const V = (PW.View3D = { ok: !!T, mode: 'director', focusId: null, event() {}, resize() {} });
+  const T = window.THREE, Gx = PW.Gfx;
+  const V = (PW.View3D = {
+    ok: !!T, mode: 'director', focusId: null, quality: 'high',
+    event() {}, resize() {}, setStartLights() {}, setQuality() {},
+  });
   if (!T) return;
 
   const TOD = {
-    day:    { sky: [0x5aa0e6, 0xcfe3f2], fog: 0xc4d6e4, sun: 0xfff4e0, sunI: 2.4, hemi: 0.75, sunDir: [0.45, 0.8, 0.3], exp: 1.0, poles: false },
-    golden: { sky: [0x3b4f86, 0xffb56b], fog: 0xe0a476, sun: 0xffb36b, sunI: 2.6, hemi: 0.55, sunDir: [-0.8, 0.28, 0.35], exp: 1.05, poles: false },
-    night:  { sky: [0x03060f, 0x101a33], fog: 0x0a1020, sun: 0xdfe8ff, sunI: 1.5, hemi: 0.55, sunDir: [0.2, 0.9, 0.25], exp: 1.15, poles: true },
+    day:    { top: 0x2a64b8, hor: 0xc9ddef, ground: 0x46523f, sun: 0xfff1dc, sunI: 2.6, hemi: 0.38, sunDir: [0.45, 0.72, 0.3], fog: 0xbfd2e3, exposure: 0.82, tint: [1, 1, 1], night: 0, sunSize: 0.0005, cloud: 0xffffff },
+    golden: { top: 0x27386e, hor: 0xffa35a, ground: 0x45362c, sun: 0xffa45c, sunI: 2.9, hemi: 0.3, sunDir: [-0.85, 0.17, 0.35], fog: 0xd8935f, exposure: 0.9, tint: [1.05, 0.98, 0.9], night: 0, sunSize: 0.0012, cloud: 0xffc8a0 },
+    night:  { top: 0x02040b, hor: 0x0e1832, ground: 0x05070a, sun: 0xdfe6ff, sunI: 1.6, hemi: 0.4, sunDir: [0.25, 0.85, -0.35], fog: 0x070b16, exposure: 1.1, tint: [0.96, 0.99, 1.06], night: 1, sunSize: 0.0003, cloud: 0x2a3550 },
   };
-
-  // ---------- canvas textures ----------
-  function canvasTex(w, h, draw, repeat) {
-    const c = document.createElement('canvas');
-    c.width = w; c.height = h;
-    draw(c.getContext('2d'), w, h);
-    const t = new T.CanvasTexture(c);
-    t.encoding = T.sRGBEncoding;
-    if (repeat) { t.wrapS = t.wrapT = T.RepeatWrapping; }
-    t.anisotropy = 8;
-    return t;
-  }
+  const THEME = {
+    porto:  { grass: ['#5f8f3c', '#3e6b28'], trees: 'round', leaf: [0x3f7a33, 0x5a8f3a, 0x2f6a2a], sea: true, city: true, hills: 0x6f8aa3, snow: false },
+    kalt:   { grass: ['#557f3b', '#34592a'], trees: 'pine', leaf: [0x23472a, 0x2e5a33, 0x1c3d24], sea: false, city: false, hills: 0x7d8ea3, snow: true },
+    sakura: { grass: ['#6c9b47', '#4a7b33'], trees: 'cherry', leaf: [0xf2a7c3, 0xf7c4d6, 0xe98fb3, 0x4f8a3a], sea: false, city: false, hills: 0x6e8a78, snow: false, torii: true },
+  };
+  const QUALITY = {
+    low:   { post: false, pr: 1, shadows: false, msaa: 0, detail: 35, particles: 0.4, clouds: false },
+    high:  { post: true, pr: 1.25, shadows: 2048, msaa: 4, detail: 90, particles: 1, clouds: true },
+    ultra: { post: true, pr: 2, shadows: 4096, msaa: 4, detail: 160, particles: 1, clouds: true },
+  };
   const rnd = PW.rng(1234);
-  const asphaltTex = () => canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = '#3a3d42'; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 9000; i++) { const v = 40 + rnd() * 50 | 0; g.fillStyle = `rgb(${v},${v},${v + 4})`; g.fillRect(rnd() * w, rnd() * h, 1.5, 1.5); }
-    g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(0, h * 0.3, w, h * 0.12); g.fillRect(0, h * 0.58, w, h * 0.12); // rubbered-in racing line
-  }, true);
-  const grassTex = () => canvasTex(512, 512, (g, w, h) => {
-    for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#3f7a2e' : '#4a8a35'; g.fillRect(0, (i * h) / 8, w, h / 8); }
-    for (let i = 0; i < 12000; i++) { g.fillStyle = `rgba(${20 + rnd() * 40},${60 + rnd() * 70},${20 + rnd() * 30},0.5)`; g.fillRect(rnd() * w, rnd() * h, 2, 2); }
-  }, true);
-  const kerbTex = () => canvasTex(64, 16, (g) => { g.fillStyle = '#d8141a'; g.fillRect(0, 0, 32, 16); g.fillStyle = '#f4f4f4'; g.fillRect(32, 0, 32, 16); }, true);
-  const crowdTex = () => canvasTex(512, 128, (g, w, h) => {
-    g.fillStyle = '#1b1f27'; g.fillRect(0, 0, w, h);
-    const cols = ['#e10600', '#ffd23f', '#ffffff', '#19d3c5', '#ff7a1a', '#3b6bff', '#b06bff', '#2ecc71'];
-    for (let y = 2; y < h; y += 5) for (let x = 1; x < w; x += 4) { if (rnd() < 0.85) { g.fillStyle = cols[(rnd() * cols.length) | 0]; g.fillRect(x, y, 3, 3); } }
-  }, true);
-  const adTex = () => canvasTex(1024, 64, (g, w, h) => {
-    const ads = [['PITWALL', '#e10600', '#fff'], ['VELOCE OIL', '#0b1b3a', '#ffd23f'], ['NOVA TELECOM', '#ffffff', '#3b6bff'], ['APEX TYRES', '#ffd23f', '#111'], ['KESTREL AIR', '#123b2a', '#fff'], ['ORBIT WATCHES', '#111', '#f2f2f2']];
-    const sw = w / ads.length;
-    ads.forEach(([t, bg, fg], i) => { g.fillStyle = bg; g.fillRect(i * sw, 0, sw, h); g.fillStyle = fg; g.font = '900 34px Titillium Web, Arial'; g.textAlign = 'center'; g.fillText(t, i * sw + sw / 2, 45); });
-  }, true);
-  const checkerTex = () => canvasTex(64, 16, (g) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 4; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#f4f4f4'; g.fillRect(x * 4, y * 4, 4, 4); } });
 
-  // ---------- shared car geometry ----------
-  let CG = null;
-  function carGeoms() {
-    if (CG) return CG;
-    const nose = new T.CylinderGeometry(0.1, 0.3, 1.5, 4, 1); nose.rotateY(Math.PI / 4); nose.rotateZ(Math.PI / 2); nose.scale(1, 0.75, 1);
-    const wheel = new T.CylinderGeometry(0.36, 0.36, 0.38, 22); wheel.rotateX(Math.PI / 2);
-    const wheelR = new T.CylinderGeometry(0.37, 0.37, 0.44, 22); wheelR.rotateX(Math.PI / 2);
-    const rim = new T.CylinderGeometry(0.22, 0.22, 0.41, 12); rim.rotateX(Math.PI / 2);
-    const rimR = new T.CylinderGeometry(0.22, 0.22, 0.47, 12); rimR.rotateX(Math.PI / 2);
-    const halo = new T.TorusGeometry(0.34, 0.035, 6, 18, Math.PI); halo.rotateX(Math.PI / 2); halo.rotateZ(-Math.PI / 2);
-    const spray = new T.ConeGeometry(1.4, 7, 10, 1, true); spray.rotateZ(-Math.PI / 2); spray.translate(-3.5, 0, 0);
-    CG = {
-      floor: new T.BoxGeometry(4.6, 0.06, 1.45), tub: new T.BoxGeometry(2.3, 0.42, 0.64), nose,
-      pod: new T.BoxGeometry(1.7, 0.42, 1.4), cover: new T.BoxGeometry(1.9, 0.46, 0.5), airbox: new T.BoxGeometry(0.42, 0.34, 0.3),
-      helmet: new T.SphereGeometry(0.17, 12, 10), halo,
-      fwing: new T.BoxGeometry(0.55, 0.04, 1.95), fplate: new T.BoxGeometry(0.55, 0.24, 0.03), fflap: new T.BoxGeometry(0.26, 0.03, 1.85),
-      rwing: new T.BoxGeometry(0.45, 0.05, 1.05), rflap: new T.BoxGeometry(0.3, 0.04, 1.02), rplate: new T.BoxGeometry(0.62, 0.52, 0.03), pylon: new T.BoxGeometry(0.12, 0.5, 0.06),
-      light: new T.BoxGeometry(0.05, 0.09, 0.14), arm: new T.BoxGeometry(0.05, 0.03, 0.75),
-      wheel, wheelR, rim, rimR, ring: new T.TorusGeometry(0.29, 0.026, 6, 28), spray,
-    };
-    return CG;
-  }
-
-  function makeCar(color, helmetColor) {
-    const G = carGeoms(), g = new T.Group(), body = new T.Group();
-    g.add(body);
-    const paint = new T.MeshStandardMaterial({ color, metalness: 0.5, roughness: 0.3 });
-    const carbon = new T.MeshStandardMaterial({ color: 0x17191e, metalness: 0.35, roughness: 0.5 });
-    const rubber = new T.MeshStandardMaterial({ color: 0x141414, roughness: 0.85 });
-    const rimM = new T.MeshStandardMaterial({ color: 0x2c2f35, metalness: 0.8, roughness: 0.35 });
-    const ringM = new T.MeshBasicMaterial({ color: 0xffd23f });
-    const lightM = new T.MeshBasicMaterial({ color: 0x330000 });
-    const helm = new T.MeshStandardMaterial({ color: helmetColor, metalness: 0.2, roughness: 0.25 });
-    const add = (geo, mat, x, y, z, parent = body, rz = 0) => {
-      const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.z = rz; m.castShadow = true; parent.add(m); return m;
-    };
-    add(G.floor, carbon, -0.15, 0.1, 0);
-    add(G.tub, paint, 0.55, 0.4, 0);
-    add(G.nose, paint, 2.3, 0.32, 0);
-    add(G.pod, paint, -0.35, 0.36, 0);
-    add(G.cover, paint, -1.35, 0.58, 0, body, -0.12);
-    add(G.airbox, carbon, -0.3, 0.92, 0);
-    add(G.helmet, helm, 0.25, 0.8, 0);
-    add(G.halo, carbon, 0.38, 0.88, 0);
-    add(G.fwing, carbon, 2.85, 0.1, 0);
-    add(G.fflap, paint, 2.75, 0.19, 0, body, 0.25);
-    add(G.fplate, paint, 2.85, 0.18, 0.97); add(G.fplate, paint, 2.85, 0.18, -0.97);
-    add(G.rwing, paint, -2.4, 0.95, 0);
-    const flap = add(G.rflap, carbon, -2.28, 1.07, 0);
-    add(G.rplate, carbon, -2.38, 0.85, 0.53); add(G.rplate, carbon, -2.38, 0.85, -0.53);
-    add(G.pylon, carbon, -2.2, 0.62, 0);
-    add(G.light, lightM, -2.5, 0.52, 0);
-    const wheels = [];
-    [[1.78, 0.82, false], [1.78, -0.82, false], [-1.55, 0.8, true], [-1.55, -0.8, true]].forEach(([x, z, rear]) => {
-      const w = new T.Group(); w.position.set(x, 0.36, z); g.add(w);
-      const t = new T.Mesh(rear ? G.wheelR : G.wheel, rubber); t.castShadow = true; w.add(t);
-      w.add(new T.Mesh(rear ? G.rimR : G.rim, rimM));
-      const ring = new T.Mesh(G.ring, ringM); ring.position.z = Math.sign(z) * (rear ? 0.225 : 0.195); w.add(ring);
-      wheels.push(w);
-      const arm = add(G.arm, carbon, x * 0.85, 0.36, z * 0.55, g); arm.castShadow = false;
-    });
-    const sprayM = new T.MeshBasicMaterial({ color: 0xdfe6ee, transparent: true, opacity: 0, depthWrite: false });
-    const spray = new T.Mesh(G.spray, sprayM); spray.position.y = 0.45; g.add(spray);
-    return { g, body, wheels, ringM, lightM, flap, spray, sprayM };
-  }
-
-  function makeSC() {
-    const g = new T.Group();
-    const paint = new T.MeshStandardMaterial({ color: 0xb8bec8, metalness: 0.8, roughness: 0.25 });
-    const glass = new T.MeshStandardMaterial({ color: 0x0c1118, metalness: 0.6, roughness: 0.1 });
-    const b = new T.Mesh(new T.BoxGeometry(4.5, 0.6, 1.9), paint); b.position.y = 0.55; b.castShadow = true; g.add(b);
-    const c = new T.Mesh(new T.BoxGeometry(2.2, 0.5, 1.6), glass); c.position.set(-0.3, 1.05, 0); g.add(c);
-    const la = new T.MeshBasicMaterial({ color: 0xff8800 }), lb = new T.MeshBasicMaterial({ color: 0x00a2ff });
-    const l1 = new T.Mesh(new T.BoxGeometry(0.25, 0.14, 0.6), la); l1.position.set(-0.3, 1.38, 0.35); g.add(l1);
-    const l2 = new T.Mesh(new T.BoxGeometry(0.25, 0.14, 0.6), lb); l2.position.set(-0.3, 1.38, -0.35); g.add(l2);
-    g.userData = { la, lb };
-    return g;
-  }
-
-  // ============ build ============
-  V.init = function (canvas) {
+  // ================= renderer =================
+  V.init = function (canvas, lensCanvas) {
     if (V.renderer) return;
     const r = (V.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
-    r.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));
-    r.shadowMap.enabled = true; r.shadowMap.type = T.PCFSoftShadowMap;
-    r.outputEncoding = T.sRGBEncoding; r.toneMapping = T.ACESFilmicToneMapping;
-    V.camera = new T.PerspectiveCamera(55, 1, 0.1, 9000);
+    r.shadowMap.type = T.PCFSoftShadowMap;
+    V.camera = new T.PerspectiveCamera(55, 1, 0.08, 12000);
     V.canvas = canvas;
+    V.lens = lensCanvas ? new Gx.Lens(lensCanvas) : null;
+    V.pmrem = new T.PMREMGenerator(r);
+    let q = 'high';
+    try { q = localStorage.getItem('pitwall.quality') || (/Mobi|Android/i.test(navigator.userAgent) ? 'low' : 'high'); } catch (e) { /* storage blocked */ }
+    V.applyQuality(q, true);
+  };
+
+  V.applyQuality = function (q) {
+    const Q = QUALITY[q] || QUALITY.high, r = V.renderer;
+    V.quality = QUALITY[q] ? q : 'high'; V.Q = Q;
+    try { localStorage.setItem('pitwall.quality', V.quality); } catch (e) { /* storage blocked */ }
+    r.setPixelRatio(Math.min(Q.pr, window.devicePixelRatio || 1));
+    if (V.post) { V.post.dispose(); V.post = null; }
+    if (Q.post) {
+      try { V.post = new Gx.Post(r, Q.msaa); } catch (e) { V.post = null; }
+    }
+    r.toneMapping = V.post ? T.NoToneMapping : T.ACESFilmicToneMapping;
+    r.outputEncoding = V.post ? T.LinearEncoding : T.sRGBEncoding;
+    r.shadowMap.enabled = !!Q.shadows;
+    if (V.sun) {
+      V.sun.castShadow = !!Q.shadows;
+      if (Q.shadows) { V.sun.shadow.mapSize.set(Q.shadows, Q.shadows); if (V.sun.shadow.map) { V.sun.shadow.map.dispose(); V.sun.shadow.map = null; } }
+    }
+    if (V.scene) {
+      V.scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true)); });
+      if (V.clouds) V.clouds.visible = Q.clouds;
+    }
+    V.resize();
+  };
+  V.setQuality = V.applyQuality;
+
+  V.resize = function () {
+    if (!V.renderer) return;
+    const c = V.canvas, w = c.clientWidth, h = c.clientHeight;
+    if (!w || !h) return;
+    V.renderer.setSize(w, h, false);
+    V.camera.aspect = w / h; V.camera.updateProjectionMatrix();
+    const pr = V.renderer.getPixelRatio();
+    if (V.post) V.post.setSize(Math.round(w * pr), Math.round(h * pr));
+    if (V.smoke) { V.smoke.mat.uniforms.scale.value = h * pr * 0.9; V.sparks.mat.uniforms.scale.value = h * pr * 0.9; }
   };
 
   function disposeScene(s) {
     if (!s) return;
-    s.traverse((o) => {
-      if (o.geometry && !Object.values(CG || {}).includes(o.geometry)) o.geometry.dispose();
-      if (o.material) [].concat(o.material).forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); });
-    });
+    s.traverse((o) => { if ((o.isMesh || o.isPoints || o.isLine) && o.geometry && !o.userData.shared) o.geometry.dispose(); });
   }
 
+  // ================= build =================
   V.build = function (race, tod = 'day') {
     disposeScene(V.scene);
-    const L = TOD[tod] || TOD.day;
-    V.race = race; V.tod = L; V.todName = tod;
+    const L = TOD[tod] || TOD.day, TH = THEME[race.def.id] || THEME.porto;
+    V.race = race; V.tod = L; V.todName = tod; V.theme = TH;
     const tr = race.track, scene = (V.scene = new T.Scene());
     const b = tr.bbox, cx = (b.minx + b.maxx) / 2, cy = (b.miny + b.maxy) / 2;
-    V.cx = cx; V.cy = cy;
     const P = (V.P = (s, lat) => { const p = tr.posAt(s); return { x: p.x - cx + p.nx * lat, z: p.y - cy + p.ny * lat, h: p.h, nx: p.nx, nz: p.ny }; });
-    V.renderer.toneMappingExposure = L.exp;
+    const night = L.night > 0;
 
-    // sky dome + fog
-    const skyG = new T.SphereGeometry(5000, 24, 12);
-    const cols = [], top = new T.Color(L.sky[0]), hor = new T.Color(L.sky[1]);
-    const pa = skyG.attributes.position;
-    for (let i = 0; i < pa.count; i++) { const t = PW.clamp(pa.getY(i) / 5000, 0, 1) ** 0.6; const c = hor.clone().lerp(top, t); cols.push(c.r, c.g, c.b); }
-    skyG.setAttribute('color', new T.Float32BufferAttribute(cols, 3));
-    V.skyMat = new T.MeshBasicMaterial({ vertexColors: true, side: T.BackSide, fog: false });
-    scene.add(new T.Mesh(skyG, V.skyMat));
-    scene.fog = new T.Fog(L.fog, 400, 3200);
+    // ---- sky + image based lighting ----
+    V.skyMat = Gx.skyMaterial({ top: L.top, hor: L.hor, ground: L.ground, sunDir: L.sunDir, sunCol: L.sun, sunSize: L.sunSize, night: L.night });
+    V.sky = new T.Mesh(new T.SphereGeometry(100, 48, 24), V.skyMat);
+    V.sky.renderOrder = -10; V.sky.frustumCulled = false;
+    scene.add(V.sky);
+    V.envScene = new T.Scene();
+    V.envSky = new T.Mesh(new T.SphereGeometry(50, 48, 24), V.skyMat);
+    V.envScene.add(V.envSky);
+    V.overcastEnv = -1;
+    V.refreshEnv(0);
+    scene.fog = new T.Fog(L.fog, 600, 4200);
     V.baseFog = new T.Color(L.fog);
 
-    // lights
-    V.hemi = new T.HemisphereLight(L.sky[1], 0x3a5a2a, L.hemi); scene.add(V.hemi);
+    // ---- lights ----
+    V.hemi = new T.HemisphereLight(L.hor, 0x3a4a2a, L.hemi); scene.add(V.hemi);
     const sun = (V.sun = new T.DirectionalLight(L.sun, L.sunI));
-    sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-    const sc = sun.shadow.camera; sc.left = sc.bottom = -70; sc.right = sc.top = 70; sc.near = 1; sc.far = 600;
-    sun.shadow.bias = -0.0004;
+    sun.castShadow = !!V.Q.shadows;
+    if (V.Q.shadows) sun.shadow.mapSize.set(V.Q.shadows, V.Q.shadows);
+    const scam = sun.shadow.camera; scam.left = scam.bottom = -60; scam.right = scam.top = 60; scam.near = 1; scam.far = 500;
+    sun.shadow.bias = -0.0003; sun.shadow.normalBias = 0.02;
     V.sunDir = new T.Vector3(...L.sunDir).normalize();
     scene.add(sun); scene.add(sun.target);
 
-    // ground
-    const gw = b.maxx - b.minx + 2600, gh = b.maxy - b.miny + 2600;
-    const gt = grassTex(); gt.repeat.set(gw / 60, gh / 60);
-    const ground = new T.Mesh(new T.PlaneGeometry(gw, gh), new T.MeshStandardMaterial({ map: gt, roughness: 1, color: tod === 'night' ? 0x6f8a6a : 0xffffff }));
+    // ---- ground ----
+    const gw = b.maxx - b.minx + 3400, gh = b.maxy - b.miny + 3400;
+    const gr = Gx.grass(TH.grass[0], TH.grass[1]);
+    gr.map.repeat.set(gw / 50, gh / 50); gr.normal.repeat.set(gw / 50, gh / 50);
+    const ground = new T.Mesh(new T.PlaneGeometry(gw, gh), new T.MeshStandardMaterial({ map: gr.map, normalMap: gr.normal, normalScale: new T.Vector2(0.6, 0.6), roughness: 0.95, envMapIntensity: 0.5, color: night ? 0x8a9a88 : 0xffffff }));
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 
-    // ribbons
-    const ribbon = (s0, s1, step, la, lb, y, mat, uLen = 20, vRep = 1) => {
+    // ---- geometry helpers ----
+    const ribbon = (s0, s1, step, la, lb, ya, yb, mat, uLen = 20, opts = {}) => {
       const pos = [], uv = [], nor = [], idx = [];
       let n = 0;
       for (let s = s0; ; s += step) {
         const ss = Math.min(s, s1);
         const A = P(ss, typeof la === 'function' ? la(ss) : la), B = P(ss, typeof lb === 'function' ? lb(ss) : lb);
-        pos.push(A.x, y, A.z, B.x, y, B.z); uv.push(ss / uLen, 0, ss / uLen, vRep); nor.push(0, 1, 0, 0, 1, 0);
+        pos.push(A.x, ya, A.z, B.x, yb, B.z); uv.push(ss / uLen, 0, ss / uLen, 1); nor.push(0, 1, 0, 0, 1, 0);
         if (n > 0) { const i = 2 * n; idx.push(i - 2, i - 1, i, i - 1, i + 1, i); }
         n++;
         if (ss >= s1) break;
@@ -197,15 +137,15 @@
       geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
       geo.setAttribute('normal', new T.Float32BufferAttribute(nor, 3));
       geo.setIndex(idx);
-      const m = new T.Mesh(geo, mat); m.receiveShadow = true; scene.add(m);
+      const m = new T.Mesh(geo, mat); m.receiveShadow = opts.receive !== false; if (opts.order) m.renderOrder = opts.order; scene.add(m);
       return m;
     };
-    const wall = (s0, s1, step, lat, h, mat, uLen) => {
+    const wall = (s0, s1, step, lat, y0, h, mat, uLen) => {
       const pos = [], uv = [], idx = [];
       let n = 0;
       for (let s = s0; ; s += step) {
         const ss = Math.min(s, s1), A = P(ss, typeof lat === 'function' ? lat(ss) : lat);
-        pos.push(A.x, 0, A.z, A.x, h, A.z); uv.push(ss / uLen, 0, ss / uLen, 1);
+        pos.push(A.x, y0, A.z, A.x, y0 + h, A.z); uv.push(ss / uLen, 0, ss / uLen, 1);
         if (n > 0) { const i = 2 * n; idx.push(i - 2, i, i - 1, i - 1, i, i + 1); }
         n++;
         if (ss >= s1) break;
@@ -214,205 +154,428 @@
       geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
       geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
       geo.setIndex(idx); geo.computeVertexNormals();
-      const m = new T.Mesh(geo, mat); m.castShadow = false; m.receiveShadow = true; scene.add(m);
+      const m = new T.Mesh(geo, mat); m.receiveShadow = true; scene.add(m);
       return m;
     };
-    const Lm = tr.L;
-    ribbon(0, Lm, 6, -15, 15, 0.02, new T.MeshStandardMaterial({ color: 0x8c8574, roughness: 1, side: T.DoubleSide }), 20);
-    const at = asphaltTex();
-    V.trackMat = new T.MeshStandardMaterial({ map: at, roughness: 0.9, metalness: 0.0, side: T.DoubleSide });
-    ribbon(0, Lm, 4, -7, 7, 0.05, V.trackMat, 18);
-    const lineM = new T.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.7, side: T.DoubleSide });
-    ribbon(0, Lm, 6, 6.6, 6.85, 0.07, lineM); ribbon(0, Lm, 6, -6.85, -6.6, 0.07, lineM);
+    const Lm = tr.L, ps = tr.pitSide, pIn = tr.pitIn, pLen = tr.pitLen;
+    const m4 = new T.Matrix4(), qn = new T.Quaternion(), v3 = new T.Vector3(), s3 = new T.Vector3(), col = new T.Color();
+    const yawQ = (h) => qn.setFromAxisAngle(new T.Vector3(0, 1, 0), -h);
+    const lineLat = PW.Drive ? PW.Drive.lineLat : () => 0;
 
-    // kerbs on both sides of corners
-    const kt = kerbTex(), kerbM = new T.MeshStandardMaterial({ map: kt, roughness: 0.6, side: T.DoubleSide });
+    // ---- run-off: paved strip everywhere, gravel / painted areas at corners ----
+    const asph = Gx.asphalt();
+    const paveM = new T.MeshStandardMaterial({ map: asph.map, normalMap: asph.normal, roughnessMap: asph.rough, color: 0x9a9da3, roughness: 1, side: T.DoubleSide });
+    ribbon(0, Lm, 6, 8.6, 10.4, 0.03, 0.03, paveM, 14); ribbon(0, Lm, 6, -10.4, -8.6, 0.03, 0.03, paveM, 14);
+    const gravelM = new T.MeshStandardMaterial({ map: Gx.gravel(), roughness: 1, side: T.DoubleSide, envMapIntensity: 0.4 });
+    const stripeT = Gx.tex(64, 64, (g) => { const c = ['#2f5fa6', '#8f9bab', '#b8202e', '#8f9bab']; for (let i = 0; i < 4; i++) { g.fillStyle = c[i]; g.fillRect(i * 16, 0, 16, 64); } });
+    const paintM = new T.MeshStandardMaterial({ map: stripeT, roughness: 0.7, side: T.DoubleSide });
+    const turfM = new T.MeshStandardMaterial({ color: 0x1f6a3c, roughness: 0.95, side: T.DoubleSide });
+    tr.corners.forEach((cn, i) => {
+      const out = -Math.sign(cn.dir || 1), slow = cn.minV < 0.55 * tr.vmax, y = 0.036 + (i % 5) * 0.002;
+      ribbon(cn.s - 120, cn.s + 80, 4, out > 0 ? 10.2 : -16.2, out > 0 ? 16.2 : -10.2, y, y, slow ? gravelM : paintM, slow ? 12 : 28);
+      ribbon(cn.s - 70, cn.s + 40, 4, out > 0 ? -12 : 8.8, out > 0 ? -8.8 : 12, y, y, turfM, 10);
+      cn.slow = slow; cn.out = out;
+    });
+
+    // ---- racing surface ----
+    V.trackMat = new T.MeshStandardMaterial({ map: asph.map, normalMap: asph.normal, roughnessMap: asph.rough, normalScale: new T.Vector2(0.7, 0.7), roughness: 1, side: T.DoubleSide });
+    ribbon(0, Lm, 3, -7.2, 7.2, 0.05, 0.05, V.trackMat, 14);
+    const rubM = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.2, depthWrite: false, side: T.DoubleSide });
+    ribbon(0, Lm, 4, (s) => lineLat(tr, s) - 1.3, (s) => lineLat(tr, s) + 1.3, 0.056, 0.056, rubM, 20, { receive: false, order: 1 });
+    const skidM = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false, side: T.DoubleSide });
+    for (let i = 0; i < tr.K; i += 12) {
+      if (tr.v[(i + 10) % tr.K] < tr.v[i] - 1.5) {
+        for (let k = 0; k < 3; k++) {
+          const s = i * tr.ds + rnd() * 20, off = (rnd() - 0.5) * 2.2, len = 15 + rnd() * 35;
+          [-0.8, 0.8].forEach((wd) => ribbon(s, s + len, 3, (x) => lineLat(tr, x) + off + wd - 0.11, (x) => lineLat(tr, x) + off + wd + 0.11, 0.057, 0.057, skidM, 20, { receive: false, order: 2 }));
+        }
+      }
+    }
+    const lineM = new T.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.6, side: T.DoubleSide });
+    ribbon(0, Lm, 6, 6.95, 7.2, 0.058, 0.058, lineM); ribbon(0, Lm, 6, -7.2, -6.95, 0.058, 0.058, lineM);
+    const kerbT = Gx.tex(64, 16, (g) => { g.fillStyle = '#d8141a'; g.fillRect(0, 0, 32, 16); g.fillStyle = '#f4f4f4'; g.fillRect(32, 0, 32, 16); });
+    const kerbM = new T.MeshStandardMaterial({ map: kerbT, roughness: 0.55, side: T.DoubleSide });
     let i0 = -1;
     for (let i = 0; i <= tr.K; i++) {
       const on = i < tr.K && Math.abs(tr.kap[i]) > 1 / 150;
       if (on && i0 < 0) i0 = i;
       if (!on && i0 >= 0) {
         const s0 = i0 * tr.ds - 15, s1 = i * tr.ds + 15;
-        ribbon(s0, s1, 2, 7, 8.7, 0.08, kerbM, 3); ribbon(s0, s1, 2, -8.7, -7, 0.08, kerbM, 3);
+        ribbon(s0, s1, 1.5, 7.2, 8.8, 0.06, 0.14, kerbM, 3); ribbon(s0, s1, 1.5, -8.8, -7.2, 0.14, 0.06, kerbM, 3);
         i0 = -1;
       }
     }
-    // driver aids: racing line (green → red where you brake) and distance boards
+
+    // ---- driver aids (driver mode) ----
     if (race.cfg.drive) {
       if (race.cfg.assist !== 'off') {
-        const pos = [], col = [], idx = [];
-        const cBrake = new T.Color(0xff2a1f), cLift = new T.Color(0xffd23f), cGo = new T.Color(0x2fd161);
+        const pos = [], cols = [], idx = [];
+        const cB = new T.Color(0xff2a1f), cY = new T.Color(0xffd23f), cG = new T.Color(0x2fd161);
         let n = 0;
         for (let i = 0; i <= tr.K; i += 2) {
-          const k = i % tr.K, s = k * tr.ds, ll = PW.Drive.lineLat(tr, s);
-          const A = P(s, ll - 0.45), B = P(s, ll + 0.45);
-          const dv = tr.v[(k + 12) % tr.K] - tr.v[k];
-          const c = dv < -1.5 ? cBrake : dv < -0.3 ? cLift : cGo;
-          pos.push(A.x, 0.075, A.z, B.x, 0.075, B.z); col.push(c.r, c.g, c.b, c.r, c.g, c.b);
+          const k = i % tr.K, s = k * tr.ds, ll = lineLat(tr, s);
+          const A = P(s, ll - 0.4), B = P(s, ll + 0.4), dv = tr.v[(k + 12) % tr.K] - tr.v[k];
+          const c = dv < -1.5 ? cB : dv < -0.3 ? cY : cG;
+          pos.push(A.x, 0.065, A.z, B.x, 0.065, B.z); cols.push(c.r, c.g, c.b, c.r, c.g, c.b);
           if (n > 0) { const j = 2 * n; idx.push(j - 2, j - 1, j, j - 1, j + 1, j); }
           n++;
         }
         const g2 = new T.BufferGeometry();
-        g2.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
-        g2.setAttribute('color', new T.Float32BufferAttribute(col, 3));
-        g2.setIndex(idx);
-        scene.add(new T.Mesh(g2, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, side: T.DoubleSide, depthWrite: false })));
+        g2.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g2.setAttribute('color', new T.Float32BufferAttribute(cols, 3)); g2.setIndex(idx);
+        const lm = new T.Mesh(g2, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, side: T.DoubleSide, depthWrite: false }));
+        lm.renderOrder = 3; scene.add(lm);
       }
-      const boardTex = {};
-      const bt = (n) => boardTex[n] || (boardTex[n] = canvasTex(64, 96, (g) => {
+      const bt = {};
+      const btex = (n) => bt[n] || (bt[n] = Gx.tex(64, 96, (g) => {
         g.fillStyle = '#f4f4f4'; g.fillRect(0, 0, 64, 96); g.fillStyle = '#111'; g.fillRect(4, 4, 56, 88);
         g.fillStyle = '#fff'; g.font = '900 30px Arial'; g.textAlign = 'center'; g.fillText(String(n), 32, 60);
-      }));
+      }, { repeat: false }));
+      const postG = new T.BoxGeometry(0.08, 1.4, 0.08), postM = new T.MeshStandardMaterial({ color: 0x777777 });
       for (const cn of tr.corners) {
         if (cn.minV > 0.8 * tr.vmax) continue;
         let i = cn.i, guard = 0;
         while (tr.v[(i - 1 + tr.K) % tr.K] > tr.v[i] + 0.01 && guard++ < 400) i = (i - 1 + tr.K) % tr.K;
         const bp = i * tr.ds;
         [[150, -100], [100, -50], [50, 0]].forEach(([n, off]) => {
-          const q = P(bp + off, -Math.sign(cn.dir || 1) * 10.5);
-          const bm = new T.Mesh(new T.PlaneGeometry(1.1, 1.6), new T.MeshBasicMaterial({ map: bt(n), side: T.DoubleSide }));
-          bm.position.set(q.x, 1.2, q.z); bm.rotation.y = -q.h - Math.PI / 2; scene.add(bm);
+          const q = P(bp + off, -Math.sign(cn.dir || 1) * 11);
+          const bm = new T.Mesh(new T.PlaneGeometry(1.1, 1.6), new T.MeshStandardMaterial({ map: btex(n), side: T.DoubleSide, roughness: 0.6 }));
+          bm.position.set(q.x, 1.9, q.z); bm.rotation.y = -q.h - Math.PI / 2; scene.add(bm);
+          const pm = new T.Mesh(postG, postM); pm.position.set(q.x, 0.7, q.z); scene.add(pm);
         });
       }
     }
 
-    // start line + grid boxes
-    const st = new T.Mesh(new T.PlaneGeometry(1.6, 14), new T.MeshBasicMaterial({ map: checkerTex() }));
-    const p0 = P(0, 0); st.position.set(p0.x, 0.09, p0.z); st.rotation.set(-Math.PI / 2, 0, -p0.h); scene.add(st);
-    for (let gidx = 0; gidx < race.cars.length; gidx++) {
-      const s = -((gidx) * 8 + 4) - 2.6, lat = gidx % 2 ? 2.6 : -2.6, q = P(s, lat);
-      const m = new T.Mesh(new T.PlaneGeometry(0.25, 2.4), lineM); m.position.set(q.x, 0.085, q.z); m.rotation.set(-Math.PI / 2, 0, -q.h); scene.add(m);
+    // ---- start line, grid, gantry with working lights ----
+    const chk = Gx.tex(64, 16, (g) => { for (let x = 0; x < 16; x++) for (let y = 0; y < 4; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#f4f4f4'; g.fillRect(x * 4, y * 4, 4, 4); } }, { repeat: false });
+    const st = new T.Mesh(new T.PlaneGeometry(1.6, 14.4), new T.MeshStandardMaterial({ map: chk, roughness: 0.7 }));
+    const p0 = P(0, 0); st.position.set(p0.x, 0.062, p0.z); st.rotation.set(-Math.PI / 2, 0, -p0.h); scene.add(st);
+    for (let gi = 0; gi < race.cars.length; gi++) {
+      const q = P(-(gi * 8 + 4) - 2.6, gi % 2 ? 2.6 : -2.6);
+      const m = new T.Mesh(new T.PlaneGeometry(0.25, 2.4), lineM); m.position.set(q.x, 0.062, q.z); m.rotation.set(-Math.PI / 2, 0, -q.h); scene.add(m);
+    }
+    const steel = new T.MeshStandardMaterial({ color: 0x3a3f47, metalness: 0.7, roughness: 0.35 });
+    const gant = new T.Group(); const gq = P(18, 0); gant.position.set(gq.x, 0, gq.z); gant.rotation.y = -gq.h; scene.add(gant);
+    [-10, 10].forEach((z) => { const pl = new T.Mesh(new T.BoxGeometry(0.6, 8, 0.6), steel); pl.position.set(0, 4, z); pl.castShadow = true; gant.add(pl); });
+    const beam = new T.Mesh(new T.BoxGeometry(1.2, 1.4, 20.6), steel); beam.position.set(0, 7.6, 0); beam.castShadow = true; gant.add(beam);
+    const sponsor = Gx.tex(512, 64, (g) => { g.fillStyle = '#e10600'; g.fillRect(0, 0, 512, 64); g.fillStyle = '#fff'; g.font = '900 italic 44px Titillium Web, Arial'; g.textAlign = 'center'; g.fillText('PITWALL  GRAND PRIX', 256, 48); }, { repeat: false });
+    const sp = new T.Mesh(new T.PlaneGeometry(20, 1.3), new T.MeshStandardMaterial({ map: sponsor, roughness: 0.5 }));
+    sp.position.set(-0.61, 7.6, 0); sp.rotation.y = -Math.PI / 2; gant.add(sp);
+    V.startLights = [];
+    for (let k = 0; k < 5; k++) {
+      const pod = new T.Mesh(new T.BoxGeometry(0.5, 1.5, 0.75), new T.MeshStandardMaterial({ color: 0x0a0b0d, roughness: 0.5 }));
+      pod.position.set(-0.65, 6.2, (k - 2) * 1.0); gant.add(pod);
+      const lm = new T.MeshBasicMaterial({ color: 0x1a0202 });
+      [0.3, -0.3].forEach((y) => { const l = new T.Mesh(new T.CircleGeometry(0.2, 16), lm); l.position.set(-0.91, 6.2 + y, (k - 2) * 1.0); l.rotation.y = -Math.PI / 2; gant.add(l); });
+      V.startLights.push(lm);
     }
 
-    // pit lane, pit wall, garages
-    const ps = tr.pitSide, pIn = tr.pitIn, pLen = tr.pitLen;
+    // ---- pit lane, pit building ----
     const ramp = (s) => { const into = s - (pIn - 60); return Math.min(1, into / 60, (pLen + 120 - into) / 60); };
     V.pitLat = 22;
-    ribbon(pIn - 60, pIn + pLen + 60, 3, (s) => ps * (22 * ramp(s) - 4), (s) => ps * (22 * ramp(s) + 4), 0.045, new T.MeshStandardMaterial({ map: at, color: 0x9aa0a8, roughness: 0.9, side: T.DoubleSide }), 18);
-    const concrete = new T.MeshStandardMaterial({ color: 0xbfc3c9, roughness: 0.9, side: T.DoubleSide });
-    wall(pIn + 10, pIn + pLen - 10, 4, ps * 14.5, 1.1, concrete, 10);
-    const garM = new T.MeshStandardMaterial({ color: 0xd9dde3, roughness: 0.6 });
-    const nG = PW.TEAMS.length;
+    ribbon(pIn - 60, pIn + pLen + 60, 3, (s) => ps * (22 * ramp(s) - 4), (s) => ps * (22 * ramp(s) + 4), 0.045, 0.045, new T.MeshStandardMaterial({ map: asph.map, normalMap: asph.normal, color: 0xb0b4ba, roughness: 0.9, side: T.DoubleSide }), 14);
+    ribbon(pIn - 20, pIn + pLen + 20, 4, ps * 25.8, ps * 26.1, 0.05, 0.05, lineM);
+    const concrete = new T.MeshStandardMaterial({ color: 0xc4c8ce, roughness: 0.85, side: T.DoubleSide });
+    wall(pIn + 10, pIn + pLen - 10, 4, ps * 14.5, 0, 1.1, concrete, 10);
+    const nG = PW.TEAMS.length, gW = (pLen * 0.62) / nG;
+    const glass = new T.MeshStandardMaterial({ color: 0x1a2a3a, metalness: 0.95, roughness: 0.05 });
+    const facade = new T.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.5 });
+    const pb = P(pIn + pLen * 0.5, ps * 40);
+    const bld = new T.Mesh(new T.BoxGeometry(pLen * 0.72, 9, 16), facade); bld.position.set(pb.x, 4.5, pb.z); bld.rotation.y = -pb.h; bld.castShadow = bld.receiveShadow = true; scene.add(bld);
+    const upf = new T.Mesh(new T.BoxGeometry(pLen * 0.72, 4.5, 15), glass); upf.position.set(pb.x, 11.2, pb.z); upf.rotation.y = -pb.h; upf.castShadow = true; scene.add(upf);
+    const roof = new T.Mesh(new T.BoxGeometry(pLen * 0.75, 0.5, 18), facade); roof.position.set(pb.x, 13.7, pb.z); roof.rotation.y = -pb.h; scene.add(roof);
     for (let gi = 0; gi < nG; gi++) {
-      const s = pIn + pLen * 0.25 + (gi * pLen * 0.5) / nG, q = P(s, ps * 34);
-      const box = new T.Mesh(new T.BoxGeometry(pLen * 0.5 / nG - 2, 7, 14), garM);
-      box.position.set(q.x, 3.5, q.z); box.rotation.y = -q.h; box.castShadow = true; box.receiveShadow = true; scene.add(box);
-      const stripe = new T.Mesh(new T.BoxGeometry(pLen * 0.5 / nG - 2.2, 1.2, 14.2), new T.MeshStandardMaterial({ color: PW.TEAMS[gi].color, emissive: PW.TEAMS[gi].color, emissiveIntensity: 0.25 }));
-      stripe.position.set(q.x, 6.2, q.z); stripe.rotation.y = -q.h; scene.add(stripe);
+      const s = pIn + pLen * 0.19 + gi * gW + gW / 2, q = P(s, ps * 31.9);
+      const door = new T.Mesh(new T.PlaneGeometry(gW - 1.2, 5.2), new T.MeshStandardMaterial({ color: 0x111316, emissive: night ? 0xfff2dd : 0x000000, emissiveIntensity: night ? 0.6 : 0, roughness: 0.6, side: T.DoubleSide }));
+      door.position.set(q.x, 2.7, q.z); door.rotation.y = -q.h + Math.PI / 2; scene.add(door);
+      const band = new T.Mesh(new T.PlaneGeometry(gW - 0.4, 1.1), new T.MeshStandardMaterial({ color: PW.TEAMS[gi].color, emissive: PW.TEAMS[gi].color, emissiveIntensity: night ? 0.7 : 0.15, roughness: 0.5, side: T.DoubleSide }));
+      band.position.set(q.x, 6.4, q.z); band.rotation.y = door.rotation.y; scene.add(band);
+      const bx = P(s, ps * 24);
+      const box = new T.Mesh(new T.PlaneGeometry(gW * 0.6, 4), new T.MeshStandardMaterial({ color: PW.TEAMS[gi].color, roughness: 0.6, transparent: true, opacity: 0.35 }));
+      box.position.set(bx.x, 0.06, bx.z); box.rotation.set(-Math.PI / 2, 0, -bx.h); scene.add(box);
     }
 
-    // barriers with advertising, skipped where the pit lane runs
-    const adMap = adTex();
-    const adM = new T.MeshStandardMaterial({ map: adMap, roughness: 0.6, side: T.FrontSide, emissive: 0xffffff, emissiveMap: adMap, emissiveIntensity: tod === 'night' ? 0.35 : 0.0 });
-    const adMb = new T.MeshStandardMaterial({ map: adMap, roughness: 0.6, side: T.BackSide, emissive: 0xffffff, emissiveMap: adMap, emissiveIntensity: tod === 'night' ? 0.35 : 0.0 });
-    const backM = new T.MeshStandardMaterial({ color: 0x2a2f38, roughness: 0.9 });
-    const backMb = new T.MeshStandardMaterial({ color: 0x2a2f38, roughness: 0.9, side: T.BackSide });
-    // ads face the racing surface; the far side of each barrier is plain
-    const sideOut = -ps; // which normal side the outer barrier is on
-    wall(0, Lm, 5, sideOut * 17, 1.2, sideOut > 0 ? adMb : adM, 120); wall(0, Lm, 5, sideOut * 17, 1.2, sideOut > 0 ? backM : backMb, 120);
-    wall(pIn + pLen + 70, Lm + pIn - 70, 5, ps * 17, 1.2, ps > 0 ? adMb : adM, 120); wall(pIn + pLen + 70, Lm + pIn - 70, 5, ps * 17, 1.2, ps > 0 ? backM : backMb, 120);
-
-    // grandstands opposite the pit
-    const cT = crowdTex(), standM = new T.MeshStandardMaterial({ map: cT, roughness: 0.9 }), roofM = new T.MeshStandardMaterial({ color: 0xe8ebef, roughness: 0.5 });
-    const standAt = [pIn + 80, pIn + 200, pIn + 320, pIn + 440, tr.zones[0] ? tr.zones[0].s0 + 120 : Lm * 0.3, tr.zones[1] ? tr.zones[1].s0 + 120 : Lm * 0.6];
-    standAt.forEach((s) => {
-      const q = P(s, -ps * 34), len = 100;
-      const g = new T.Group(); g.position.set(q.x, 0, q.z); g.rotation.y = -q.h; scene.add(g);
-      for (let row = 0; row < 6; row++) {
-        const step = new T.Mesh(new T.BoxGeometry(len, 1.4 + row * 1.4, 2.4), standM);
-        step.position.set(0, (1.4 + row * 1.4) / 2, -ps * (row * 2.4));
-        step.castShadow = true; step.receiveShadow = true; g.add(step);
+    // ---- barriers with ads + catch fences, tyre walls ----
+    const adT = Gx.tex(1024, 64, (g, w, h) => {
+      const ads = [['PITWALL', '#e10600', '#fff'], ['VELOCE OIL', '#0b1b3a', '#ffd23f'], ['NOVA TELECOM', '#ffffff', '#3b6bff'], ['APEX TYRES', '#ffd23f', '#111'], ['KESTREL AIR', '#123b2a', '#fff'], ['ORBIT WATCHES', '#111', '#f2f2f2']];
+      const sw = w / ads.length;
+      ads.forEach(([t, bg, fg], i) => { g.fillStyle = bg; g.fillRect(i * sw, 0, sw, h); g.fillStyle = fg; g.font = '900 italic 34px Titillium Web, Arial'; g.textAlign = 'center'; g.fillText(t, i * sw + sw / 2, 45); });
+    });
+    const adMat = (side) => new T.MeshStandardMaterial({ map: adT, roughness: 0.55, side, emissive: 0xffffff, emissiveMap: adT, emissiveIntensity: night ? 0.45 : 0.04 });
+    const backF = new T.MeshStandardMaterial({ color: 0xa6abb2, roughness: 0.9 });
+    const backB = new T.MeshStandardMaterial({ color: 0xa6abb2, roughness: 0.9, side: T.BackSide });
+    const fenceT = Gx.tex(64, 64, (g) => {
+      g.clearRect(0, 0, 64, 64); g.strokeStyle = 'rgba(200,205,210,0.95)'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(64, 64); g.moveTo(64, 0); g.lineTo(0, 64); g.stroke();
+    });
+    const fenceM = new T.MeshStandardMaterial({ map: fenceT, transparent: true, alphaTest: 0.35, side: T.DoubleSide, metalness: 0.6, roughness: 0.4 });
+    const barrier = (s0, s1, lat) => {
+      // ads face the racing surface; the far side of the wall is plain concrete
+      const faceIsBack = lat > 0;
+      wall(s0, s1, 5, lat, 0, 1.2, adMat(faceIsBack ? T.BackSide : T.FrontSide), 120);
+      wall(s0, s1, 5, lat, 0, 1.2, faceIsBack ? backF : backB, 120);
+      const fence = wall(s0, s1, 5, lat + Math.sign(lat) * 0.3, 1.2, 3.2, fenceM, 1.6);
+      const fu = fence.geometry.attributes.uv; for (let i = 0; i < fu.count; i++) fu.setY(i, fu.getY(i) * 2); fu.needsUpdate = true;
+    };
+    barrier(0, Lm, -ps * 17);
+    barrier(pIn + pLen + 70, Lm + pIn - 70, ps * 17);
+    const postN = Math.floor(Lm / 8);
+    const posts = new T.InstancedMesh(new T.CylinderGeometry(0.06, 0.06, 4.4, 5), steel, postN * 2);
+    let pn = 0;
+    for (let i = 0; i < postN; i++) {
+      const s = i * 8;
+      [-ps * 17.3, ps * 17.3].forEach((lat) => {
+        if (lat === ps * 17.3 && PW.mod(s - (pIn - 70), Lm) < pLen + 140) return;
+        const q = P(s, lat); m4.compose(v3.set(q.x, 2.2, q.z), qn.identity(), s3.set(1, 1, 1)); posts.setMatrixAt(pn++, m4);
+      });
+    }
+    posts.count = pn; scene.add(posts);
+    const tw = new T.InstancedMesh(new T.CylinderGeometry(0.33, 0.33, 0.26, 12), new T.MeshStandardMaterial({ roughness: 0.85 }), 6000);
+    let tn = 0;
+    for (const cn of tr.corners) {
+      if (!cn.slow) continue;
+      for (let s = cn.s - 70; s < cn.s + 60 && tn < 5990; s += 0.66) {
+        for (let row = 0; row < 3; row++) {
+          const q = P(s, cn.out * 16.4); m4.compose(v3.set(q.x, 0.13 + row * 0.27, q.z), qn.identity(), s3.set(1, 1, 1));
+          tw.setMatrixAt(tn, m4); tw.setColorAt(tn, col.set(row === 1 ? (Math.floor(s / 2) % 2 ? 0xd8141a : 0xf0f0f0) : 0x141414)); tn++;
+        }
       }
-      const roof = new T.Mesh(new T.BoxGeometry(len + 4, 0.4, 18), roofM); roof.position.set(0, 13, -ps * 6); roof.castShadow = true; g.add(roof);
+    }
+    tw.count = tn; tw.castShadow = true; scene.add(tw);
+
+    // ---- grandstands ----
+    const crowdT = Gx.tex(512, 256, (g, w, h) => {
+      g.fillStyle = '#20242c'; g.fillRect(0, 0, w, h);
+      const cs = ['#e10600', '#ffd23f', '#f2f2f2', '#19d3c5', '#ff7a1a', '#3b6bff', '#b06bff', '#2ecc71'];
+      for (let y = 4; y < h; y += 9) for (let x = 2; x < w; x += 6) {
+        if (rnd() < 0.88) { g.fillStyle = cs[(rnd() * cs.length) | 0]; g.fillRect(x, y, 4, 5); g.fillStyle = rnd() < 0.5 ? '#f4c7a1' : '#8a5a3c'; g.fillRect(x + 0.5, y - 3, 3, 3); }
+      }
+    });
+    crowdT.repeat.set(4, 1);
+    const standM = new T.MeshStandardMaterial({ map: crowdT, roughness: 0.9 }), roofM = new T.MeshStandardMaterial({ color: 0xe8ebef, roughness: 0.4, metalness: 0.3 });
+    const stands = [pIn + 60, pIn + 180, pIn + 300, pIn + 420].map((s) => [s, -ps * 33]);
+    tr.zones.forEach((z) => stands.push([z.s0 + 120, ps * 33]));
+    tr.corners.filter((c) => c.slow).slice(0, 3).forEach((c) => stands.push([c.s, c.out * 35]));
+    stands.forEach(([s, lat]) => {
+      const q = P(s, lat), len = 110, away = Math.sign(lat);
+      const g = new T.Group(); g.position.set(q.x, 0, q.z); g.rotation.y = -q.h; scene.add(g);
+      for (let row = 0; row < 7; row++) {
+        const st2 = new T.Mesh(new T.BoxGeometry(len, 1.3 + row * 1.3, 2.4), standM);
+        st2.position.set(0, (1.3 + row * 1.3) / 2, away * row * 2.4); st2.castShadow = true; st2.receiveShadow = true; g.add(st2);
+      }
+      const rf = new T.Mesh(new T.BoxGeometry(len + 4, 0.4, 20), roofM); rf.position.set(0, 15, away * 7); rf.castShadow = true; g.add(rf);
+      for (let k = -2; k <= 2; k++) { const pl = new T.Mesh(new T.BoxGeometry(0.4, 15, 0.4), steel); pl.position.set((k * len) / 4.4, 7.5, away * 16); g.add(pl); }
     });
 
-    // trees, light poles and distant hills
+    // ---- bridge over the main straight ----
+    if (tr.zones[0]) {
+      const q = P(tr.zones[0].s0 + tr.zones[0].len * 0.55, 0);
+      const br = new T.Group(); br.position.set(q.x, 0, q.z); br.rotation.y = -q.h; scene.add(br);
+      const deck = new T.Mesh(new T.BoxGeometry(3, 1.6, 40), facade); deck.position.y = 8; deck.castShadow = true; br.add(deck);
+      const brT = Gx.tex(512, 64, (g) => { g.fillStyle = '#0b1b3a'; g.fillRect(0, 0, 512, 64); g.fillStyle = '#ffd23f'; g.font = '900 italic 42px Titillium Web, Arial'; g.textAlign = 'center'; g.fillText('VELOCE OIL', 256, 47); }, { repeat: false });
+      [-1, 1].forEach((sd) => {
+        const pnl = new T.Mesh(new T.PlaneGeometry(36, 1.5), new T.MeshStandardMaterial({ map: brT, emissive: 0xffffff, emissiveMap: brT, emissiveIntensity: night ? 0.5 : 0.03 }));
+        pnl.position.set(sd * 1.52, 8, 0); pnl.rotation.y = (sd * Math.PI) / 2; br.add(pnl);
+      });
+      [-19, 19].forEach((z) => { const t = new T.Mesh(new T.BoxGeometry(3, 8, 3), facade); t.position.set(0, 4, z); t.castShadow = true; br.add(t); });
+    }
+
+    // ---- floodlight towers, marshal posts ----
+    const poleN = Math.floor(Lm / 110);
+    const poleI = new T.InstancedMesh(new T.CylinderGeometry(0.3, 0.4, 24, 6), steel, poleN);
+    const headI = new T.InstancedMesh(new T.BoxGeometry(3.2, 1.2, 1.4), new T.MeshBasicMaterial({ color: night ? new T.Color(14, 13, 11) : new T.Color(0x50555e) }), poleN);
+    for (let i = 0; i < poleN; i++) {
+      const q = P(i * 110, (i % 2 ? 1 : -1) * 22);
+      m4.compose(v3.set(q.x, 12, q.z), qn.identity(), s3.set(1, 1, 1)); poleI.setMatrixAt(i, m4);
+      m4.compose(v3.set(q.x, 24, q.z), yawQ(q.h), s3.set(1, 1, 1)); headI.setMatrixAt(i, m4);
+    }
+    scene.add(poleI); scene.add(headI);
+    const mpI = new T.InstancedMesh(new T.BoxGeometry(2, 2.4, 2), new T.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.6 }), 64);
+    let mn = 0;
+    for (let s = 200; s < Lm && mn < 64; s += 380) { const q = P(s, (mn % 2 ? 1 : -1) * 19.5); m4.compose(v3.set(q.x, 1.2, q.z), yawQ(q.h), s3.set(1, 1, 1)); mpI.setMatrixAt(mn++, m4); }
+    mpI.count = mn; scene.add(mpI);
+
+    // ---- scenery (kept off the circuit with an occupancy grid) ----
     const occ = new Set(), cell = 30;
     for (let i = 0; i < tr.K; i += 4) {
       const q = P(i * tr.ds, 0), gx = Math.floor(q.x / cell), gz = Math.floor(q.z / cell);
       for (let a = -3; a <= 3; a++) for (let c = -3; c <= 3; c++) occ.add((gx + a) + ',' + (gz + c));
     }
-    const treeN = 900, cone = new T.ConeGeometry(4, 12, 7), trunk = new T.CylinderGeometry(0.5, 0.7, 3, 5);
-    const leaf = new T.MeshStandardMaterial({ color: tod === 'golden' ? 0x3f6b33 : 0x2f5d2a, roughness: 0.9, flatShading: true });
-    const bark = new T.MeshStandardMaterial({ color: 0x4a3426, roughness: 1 });
-    const tl = new T.InstancedMesh(cone, leaf, treeN), tk = new T.InstancedMesh(trunk, bark, treeN);
+    const free = (x, z) => !occ.has(Math.floor(x / cell) + ',' + Math.floor(z / cell));
+    const seaZ = b.maxy - cy + 260;
+
+    const treeN = 1400, pine = TH.trees === 'pine';
+    const leafG = pine ? new T.ConeGeometry(3.6, 12, 8) : new T.IcosahedronGeometry(4.2, 1);
+    const leafM = new T.MeshStandardMaterial({ roughness: 0.85, flatShading: TH.trees !== 'cherry', envMapIntensity: 0.6 });
+    const tl = new T.InstancedMesh(leafG, leafM, treeN), tk = new T.InstancedMesh(new T.CylinderGeometry(0.35, 0.55, 4, 6), new T.MeshStandardMaterial({ color: 0x4a3426, roughness: 1 }), treeN);
+    const tl2 = pine ? new T.InstancedMesh(new T.ConeGeometry(2.8, 8, 8), leafM, treeN) : null;
     tl.castShadow = true;
-    const m4 = new T.Matrix4(), qn = new T.Quaternion(), sv = new T.Vector3();
     let n = 0, tries = 0;
-    while (n < treeN && tries < 20000) {
+    while (n < treeN && tries < 40000) {
       tries++;
-      const x = (rnd() - 0.5) * (gw - 400), z = (rnd() - 0.5) * (gh - 400);
-      if (occ.has(Math.floor(x / cell) + ',' + Math.floor(z / cell))) continue;
-      const k = 0.7 + rnd() * 1.1;
-      sv.set(k, k * (0.8 + rnd() * 0.5), k);
-      m4.compose(new T.Vector3(x, 6 * sv.y + 2.5, z), qn, sv); tl.setMatrixAt(n, m4);
-      m4.compose(new T.Vector3(x, 1.5, z), qn, new T.Vector3(k, k, k)); tk.setMatrixAt(n, m4);
+      const x = (rnd() - 0.5) * (gw - 600), z = (rnd() - 0.5) * (gh - 600);
+      if (!free(x, z) || (TH.sea && z > seaZ - 40)) continue;
+      const k = 0.7 + rnd() * 1.0, hs = k * (0.85 + rnd() * 0.4), c = TH.leaf[(rnd() * TH.leaf.length) | 0];
+      if (pine) {
+        m4.compose(v3.set(x, 6 * hs + 3, z), qn.identity(), s3.set(k, hs, k)); tl.setMatrixAt(n, m4);
+        m4.compose(v3.set(x, 12 * hs + 3, z), qn.identity(), s3.set(k, hs, k)); tl2.setMatrixAt(n, m4); tl2.setColorAt(n, col.set(c).offsetHSL(0, 0, 0.03));
+      } else {
+        m4.compose(v3.set(x, 5.5 * hs + 2, z), qn.setFromEuler(new T.Euler(rnd(), rnd() * 6, 0)), s3.set(k * 1.1, hs * 0.95, k)); tl.setMatrixAt(n, m4);
+      }
+      tl.setColorAt(n, col.set(c).offsetHSL((rnd() - 0.5) * 0.03, 0, (rnd() - 0.5) * 0.08));
+      m4.compose(v3.set(x, 2 * hs, z), qn.identity(), s3.set(k, hs, k)); tk.setMatrixAt(n, m4);
       n++;
     }
     tl.count = tk.count = n;
+    if (tl2) { tl2.count = n; tl2.castShadow = true; scene.add(tl2); }
     scene.add(tl); scene.add(tk);
 
-    const poleN = Math.floor(Lm / 90), pole = new T.CylinderGeometry(0.25, 0.3, 18, 6), head = new T.BoxGeometry(2.4, 0.6, 1.2);
-    const poleI = new T.InstancedMesh(pole, new T.MeshStandardMaterial({ color: 0x9098a3, metalness: 0.6, roughness: 0.4 }), poleN);
-    const headI = new T.InstancedMesh(head, new T.MeshBasicMaterial({ color: L.poles ? 0xfff6dd : 0x50555e }), poleN);
-    for (let i = 0; i < poleN; i++) {
-      const q = P(i * 90, (i % 2 ? 1 : -1) * 21);
-      m4.compose(new T.Vector3(q.x, 9, q.z), qn, new T.Vector3(1, 1, 1)); poleI.setMatrixAt(i, m4);
-      m4.compose(new T.Vector3(q.x, 18, q.z), qn, new T.Vector3(1, 1, 1)); headI.setMatrixAt(i, m4);
-    }
-    scene.add(poleI); scene.add(headI);
-
-    const hillM = new T.MeshStandardMaterial({ color: tod === 'night' ? 0x0c1424 : tod === 'golden' ? 0x6b5a6e : 0x6f8aa3, roughness: 1, flatShading: true });
-    for (let i = 0; i < 34; i++) {
-      const a = (i / 34) * Math.PI * 2 + rnd() * 0.1, rr = Math.max(gw, gh) * 0.55 + rnd() * 600;
-      const hgt = 150 + rnd() * 380;
-      const hill = new T.Mesh(new T.ConeGeometry(250 + rnd() * 350, hgt, 6), hillM);
+    const hillM = new T.MeshStandardMaterial({ color: night ? 0x0c1322 : TH.hills, roughness: 1, flatShading: true });
+    const snowM = new T.MeshStandardMaterial({ color: night ? 0x5a6478 : 0xf4f7fb, roughness: 0.7, flatShading: true });
+    const R0 = Math.max(gw, gh) * 0.55;
+    for (let i = 0; i < 44; i++) {
+      const a = (i / 44) * Math.PI * 2 + rnd() * 0.1, rr = R0 + rnd() * 900;
+      if (TH.sea && Math.sin(a) > 0.25) continue;
+      const hgt = (TH.snow ? 450 : 160) + rnd() * (TH.snow ? 700 : 380), rad = 280 + rnd() * 420;
+      const hill = new T.Mesh(new T.ConeGeometry(rad, hgt, 7), hillM);
       hill.position.set(Math.cos(a) * rr, hgt / 2 - 10, Math.sin(a) * rr); scene.add(hill);
+      if (TH.snow) { const cap = new T.Mesh(new T.ConeGeometry(rad * 0.36, hgt * 0.36, 7), snowM); cap.position.set(hill.position.x, hgt - hgt * 0.18 - 10, hill.position.z); scene.add(cap); }
     }
 
-    // cars
-    V.cars = new Map();
-    for (const c of race.cars) {
-      const m = makeCar(new T.Color(c.color), c.isPlayer ? 0xffffff : new T.Color(c.color).offsetHSL(0.08, 0, 0.15));
-      scene.add(m.g);
-      V.cars.set(c.id, { ...m, lat: c.grid % 2 ? 2.6 : -2.6, yaw: 0, spin: 0, comp: null, v: 0, acc: 0, passSide: 3 });
+    V.water = null;
+    if (TH.sea) {
+      const wn = Gx.noise(256, 8, 4, 77);
+      const wNorm = Gx.tex(256, 256, (g) => {
+        const img = g.createImageData(256, 256), d = img.data;
+        for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+          const i = y * 256 + x, l = wn[y * 256 + ((x + 255) % 256)], r = wn[y * 256 + ((x + 1) % 256)], u = wn[((y + 255) % 256) * 256 + x], dd = wn[((y + 1) % 256) * 256 + x];
+          const nx = (l - r) * 3, ny = (u - dd) * 3, len = Math.hypot(nx, ny, 1);
+          d[i * 4] = ((nx / len) * 0.5 + 0.5) * 255; d[i * 4 + 1] = ((ny / len) * 0.5 + 0.5) * 255; d[i * 4 + 2] = ((1 / len) * 0.5 + 0.5) * 255; d[i * 4 + 3] = 255;
+        }
+        g.putImageData(img, 0, 0);
+      }, { srgb: false });
+      wNorm.repeat.set(60, 30);
+      const water = new T.Mesh(new T.PlaneGeometry(gw * 2, 6000), new T.MeshStandardMaterial({ color: night ? 0x031524 : 0x0e4f73, roughness: 0.08, metalness: 0.2, normalMap: wNorm, normalScale: new T.Vector2(0.35, 0.35) }));
+      water.rotation.x = -Math.PI / 2; water.position.set(0, 0.08, seaZ + 3000); scene.add(water);
+      V.water = wNorm;
+      const sand = new T.Mesh(new T.PlaneGeometry(gw * 2, 60), new T.MeshStandardMaterial({ color: 0xd9c89a, roughness: 1 }));
+      sand.rotation.x = -Math.PI / 2; sand.position.set(0, 0.07, seaZ - 20); scene.add(sand);
     }
+    if (TH.city) {
+      const winT = Gx.tex(64, 128, (g) => {
+        g.fillStyle = '#3c4654'; g.fillRect(0, 0, 64, 128);
+        for (let y = 4; y < 128; y += 10) for (let x = 4; x < 64; x += 10) { g.fillStyle = rnd() < (night ? 0.55 : 0.2) ? '#ffe7a8' : '#1b2430'; g.fillRect(x, y, 6, 6); }
+      });
+      const bM = new T.MeshStandardMaterial({ map: winT, emissive: 0xffffff, emissiveMap: winT, emissiveIntensity: night ? 1.4 : 0.0, roughness: 0.5, metalness: 0.3 });
+      const city = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), bM, 240);
+      let cn = 0;
+      for (let i = 0; i < 2000 && cn < 240; i++) {
+        const x = (rnd() - 0.5) * gw * 0.9, z = -(R0 * 0.55 + rnd() * 900);
+        if (!free(x, z)) continue;
+        const h = 20 + rnd() ** 2 * 140, w = 18 + rnd() * 30;
+        m4.compose(v3.set(x, h / 2, z), qn.identity(), s3.set(w, h, w * (0.7 + rnd() * 0.6))); city.setMatrixAt(cn, m4);
+        city.setColorAt(cn, col.setHSL(0.58, 0.08, 0.55 + rnd() * 0.35)); cn++;
+      }
+      city.count = cn; scene.add(city);
+    }
+    if (TH.torii) {
+      const red = new T.MeshStandardMaterial({ color: 0xd0261b, roughness: 0.5 });
+      const q = P(Lm * 0.5, -ps * 60), g = new T.Group(); g.position.set(q.x, 0, q.z); g.rotation.y = -q.h; scene.add(g);
+      [-6, 6].forEach((z) => { const pl = new T.Mesh(new T.CylinderGeometry(0.6, 0.7, 14, 12), red); pl.position.set(0, 7, z); pl.castShadow = true; g.add(pl); });
+      const top = new T.Mesh(new T.BoxGeometry(1.6, 1.2, 19), new T.MeshStandardMaterial({ color: 0x1a1a1a })); top.position.y = 14.4; g.add(top);
+      const top2 = new T.Mesh(new T.BoxGeometry(1.2, 0.8, 15), red); top2.position.y = 12; g.add(top2);
+    }
+
+    V.clouds = new T.Group();
+    const cT = Gx.cloud();
+    for (let i = 0; i < 26; i++) {
+      const s = new T.Sprite(new T.SpriteMaterial({ map: cT, color: L.cloud, transparent: true, depthWrite: false, fog: false, opacity: 0.85 }));
+      const a = rnd() * Math.PI * 2, rr = 2200 + rnd() * 2600;
+      s.position.set(Math.cos(a) * rr, 500 + rnd() * 700, Math.sin(a) * rr); s.scale.set(1400 + rnd() * 1200, 500 + rnd() * 300, 1);
+      V.clouds.add(s);
+    }
+    V.clouds.visible = V.Q.clouds;
+    scene.add(V.clouds);
+
+    // ---- cars ----
+    V.cars = new Map();
+    const blobM = new T.MeshBasicMaterial({ map: Gx.soft('rgba(0,0,0,0.65)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false });
+    const blobG = new T.PlaneGeometry(6.6, 2.6).rotateX(-Math.PI / 2);
+    race.cars.forEach((c, idx) => {
+      const m = PW.Car3D.make(c, idx);
+      const blob = new T.Mesh(blobG, blobM); blob.position.y = 0.07; blob.renderOrder = 4; blob.userData.shared = true; m.root.add(blob);
+      m.root.traverse((o) => { if (o !== blob && o.isMesh) o.userData.shared = true; });
+      scene.add(m.root);
+      V.cars.set(c.id, { ...m, lat: c.grid % 2 ? 2.6 : -2.6, yaw: 0, spin: 0, v: 0, acc: 0, heat: 0, steer: 0, passSide: 3 });
+    });
+    V.wheel = V.wheel || PW.Car3D.makeWheel();
+    V.wheel.g.visible = false;
+    V.wheel.g.traverse((o) => { if (o.isMesh) o.userData.shared = true; });
     V.sc = makeSC(); V.sc.visible = false; scene.add(V.sc);
 
-    // rain
-    const RN = 2200, rp = new Float32Array(RN * 6);
+    // ---- particles, rain ----
+    V.smoke = new Gx.Particles(Math.max(300, Math.round(1600 * V.Q.particles)), false, Gx.soft('rgba(255,255,255,0.9)', 'rgba(255,255,255,0)'));
+    V.sparks = new Gx.Particles(500, true, Gx.soft('rgba(255,255,255,1)', 'rgba(255,200,120,0)'));
+    scene.add(V.smoke.points); scene.add(V.sparks.points);
+    const RN = 2600, rp = new Float32Array(RN * 6);
     V.rainGeo = new T.BufferGeometry(); V.rainGeo.setAttribute('position', new T.BufferAttribute(rp, 3));
     V.rainM = new T.LineBasicMaterial({ color: 0xaecbff, transparent: true, opacity: 0 });
     V.rain = new T.LineSegments(V.rainGeo, V.rainM); V.rain.frustumCulled = false; scene.add(V.rain);
     V.rainSeed = [];
     for (let i = 0; i < RN; i++) V.rainSeed.push([(rnd() - 0.5) * 160, rnd() * 60, (rnd() - 0.5) * 160]);
 
-    // tv camera spots
+    // ---- TV camera positions ----
     V.spots = [];
-    for (let s = 0, i = 0; s < Lm; s += 210, i++) {
+    for (let s = 0, i = 0; s < Lm; s += 200, i++) {
       const k = tr.kap[Math.floor(s / tr.ds) % tr.K];
       const side = Math.abs(k) > 1 / 400 ? -Math.sign(k) : (i % 2 ? 1 : -1);
-      const q = P(s, side * (26 + rnd() * 22));
-      V.spots.push({ s, x: q.x, y: 6 + rnd() * 10, z: q.z });
+      const q = P(s, side * (24 + rnd() * 20));
+      V.spots.push({ s, x: q.x, y: 5 + rnd() * 9, z: q.z });
     }
     V.spot = null;
     V.focusId = race.player ? race.player.id : 0;
     V.dir = { t: 0, next: 4, mode: 'tv' };
     V.camPos = new T.Vector3(0, 200, 0); V.camLook = new T.Vector3();
-    V.heliA = 0;
+    V.heliA = 0; V.gridT = 0;
     V.shot = 'grid';
+    V.setStartLights(0);
     V.resize();
   };
 
-  V.resize = function () {
-    if (!V.renderer) return;
-    const c = V.canvas, w = c.clientWidth, h = c.clientHeight;
-    if (!w || !h) return;
-    V.renderer.setSize(w, h, false);
-    V.camera.aspect = w / h; V.camera.updateProjectionMatrix();
+  V.refreshEnv = function (overcast) {
+    if (Math.abs(overcast - V.overcastEnv) < 0.12) return;
+    V.overcastEnv = overcast;
+    V.skyMat.uniforms.overcast.value = overcast;
+    const r = V.renderer, tm = r.toneMapping, oe = r.outputEncoding;
+    r.toneMapping = T.NoToneMapping; r.outputEncoding = T.LinearEncoding;
+    V.skyMat.uniforms.disc.value = 0; // the sun itself comes from the directional light
+    const rt = V.pmrem.fromScene(V.envScene, 0.02);
+    V.skyMat.uniforms.disc.value = 1;
+    r.toneMapping = tm; r.outputEncoding = oe;
+    if (V.envRT) V.envRT.dispose();
+    V.envRT = rt;
+    V.scene.environment = rt.texture;
   };
 
-  // ============ per-frame ============
+  V.setStartLights = function (n) {
+    if (!V.startLights) return;
+    const k = V.post ? 30 : 1;
+    V.startLights.forEach((m, i) => (i < n ? m.color.setRGB(k, k * 0.02, k * 0.01) : m.color.setHex(0x1a0202)));
+  };
+
+  function makeSC() {
+    const g = new T.Group();
+    const paint = new T.MeshPhysicalMaterial({ color: 0xb8bec8, metalness: 0.7, roughness: 0.25, clearcoat: 1 });
+    const glass = new T.MeshStandardMaterial({ color: 0x0c1118, metalness: 0.8, roughness: 0.05 });
+    const b = new T.Mesh(new T.BoxGeometry(4.5, 0.6, 1.9), paint); b.position.y = 0.55; b.castShadow = true; g.add(b);
+    const c = new T.Mesh(new T.BoxGeometry(2.2, 0.5, 1.6), glass); c.position.set(-0.3, 1.05, 0); g.add(c);
+    const la = new T.MeshBasicMaterial({ color: 0xff8800 }), lb = new T.MeshBasicMaterial({ color: 0x00a2ff });
+    const l1 = new T.Mesh(new T.BoxGeometry(0.25, 0.14, 0.6), la); l1.position.set(-0.3, 1.38, 0.35); g.add(l1);
+    const l2 = new T.Mesh(new T.BoxGeometry(0.25, 0.14, 0.6), lb); l2.position.set(-0.3, 1.38, -0.35); g.add(l2);
+    g.userData = { la, lb };
+    return g;
+  }
+
+  // ================= per frame =================
   const GEARS = [0, 90, 125, 160, 195, 230, 262, 295];
   V.telemetry = function (c, d) {
     const kmh = (c.speed || 0) * 3.6;
@@ -435,86 +598,115 @@
     if (type === 'ot' || type === 'dnf') { V.focusId = car.id; V.dir.mode = 'tv'; V.spot = null; V.dir.t = 0; V.dir.next = 6; }
   };
 
+  const tmpV = new T.Vector3(), tmpV2 = new T.Vector3(), tmpC = new T.Color();
   V.render = function (dtReal, simDt, ts, paused) {
     const race = V.race;
     if (!race || !V.scene) return null;
     const tr = race.track, L = tr.L, w = race.wx.w, rain = race.wx.rain;
     const green = race.flag === 'green', drsOn = green && race.leaderLap >= 2;
+    const hdr = V.post ? 1 : 0, camP = V.camera.position, detailD = V.Q.detail, pDt = paused ? 0 : dtReal;
 
-    // ---- cars ----
     for (const c of race.cars) {
       const m = V.cars.get(c.id);
-      if (c.state === 'dnf' && race.t - c.dnfT > 150) { m.g.visible = false; continue; }
-      m.g.visible = true;
+      if (c.state === 'dnf' && race.t - c.dnfT > 150) { m.root.visible = false; continue; }
+      m.root.visible = true;
       const s = c.dist;
       let target = 0;
       if (c.state === 'pit') {
         const into = PW.mod(PW.mod(s, L) - (tr.pitIn - 60), L);
         target = tr.pitSide * V.pitLat * Math.max(0, Math.min(1, into / 60, (tr.pitLen + 120 - into) / 60));
-      } else if (c.state === 'dnf') {
-        target = -tr.pitSide * 12;
-      } else {
-        const k = tr.kap[Math.floor(PW.mod(s + 10, L) / tr.ds) % tr.K];
-        target = Math.sign(k) * Math.min(1, Math.abs(k) * 140) * 4;
+      } else if (c.state === 'dnf') target = -tr.pitSide * 12;
+      else {
+        target = PW.Drive ? PW.Drive.lineLat(tr, s) : 0;
         if (c.passTarget >= 0) target = m.passSide = target > 0.5 ? -3.2 : 3.2;
         if (c.lap === 0 && race.t < 14) target = (c.grid % 2 ? 2.6 : -2.6) * Math.max(0, 1 - race.t / 9) + target * Math.min(1, race.t / 9);
       }
       const manual = c.manual && c.state === 'run';
-      const k1 = c.state === 'pit' ? 1 : Math.min(1, simDt * 1.6);
-      if (manual) m.lat = c.dlat; else m.lat += (target - m.lat) * k1;
+      if (manual) m.lat = c.dlat; else m.lat += (target - m.lat) * (c.state === 'pit' ? 1 : Math.min(1, simDt * 1.6));
       const q = V.P(s, m.lat);
-      m.g.position.set(q.x, 0, q.z);
-      let yaw = q.h + (manual ? c.psi : 0);
-      if (c.state === 'dnf') yaw += 0.9;
-      m.yaw = yaw;
-      m.g.rotation.y = -yaw;
-      // dynamics feel
-      const v = c.speed || 0;
-      const acc = simDt > 0 ? (v - m.v) / simDt : 0;
-      m.acc += (acc - m.acc) * Math.min(1, dtReal * 8);
-      m.v = v;
+      m.root.position.set(q.x, 0, q.z);
+      const yaw = q.h + (manual ? c.psi : 0) + (c.state === 'dnf' ? 0.9 : 0);
+      m.yaw = yaw; m.root.rotation.y = -yaw;
+      const v = c.speed || 0, acc = simDt > 0 ? (v - m.v) / simDt : 0;
+      m.acc += (acc - m.acc) * Math.min(1, dtReal * 8); m.v = v;
       const k = tr.kap[Math.floor(PW.mod(s, L) / tr.ds) % tr.K];
-      m.body.rotation.x = PW.clamp(k * v * v * 0.0009, -0.04, 0.04);
-      m.body.rotation.z = PW.clamp(-m.acc * 0.0012, -0.03, 0.03);
+      m.body.rotation.x = PW.clamp(k * v * v * 0.0008, -0.035, 0.035);
+      m.body.rotation.z = PW.clamp(-m.acc * 0.0011, -0.025, 0.025);
       m.thr = m.acc > -3 ? Math.min(1, 0.55 + m.acc / 20) : 0;
       m.brk = m.acc < -6 ? Math.min(1, -m.acc / 40) : 0;
-      m.spin += (v * simDt) / 0.36;
-      for (const wh of m.wheels) wh.rotation.z = -m.spin;
-      if (m.comp !== c.compound) { m.ringM.color.set(PW.COMPOUNDS[c.compound].color); m.comp = c.compound; }
-      const inZone = tr.zones.some((z) => { const ss = PW.mod(s, L); return ss > z.s0 && ss < z.s1; });
-      m.drs = drsOn && inZone && c.state === 'run' && c.aheadGapT < 1.0;
-      m.flap.rotation.z = m.drs ? 0.55 : 0;
-      const blink = w > 0.25 || c.state === 'pit' ? (Math.floor(ts / 160) % 2 ? 0xff1a1a : 0x330000) : 0x330000;
-      m.lightM.color.setHex(blink);
-      m.sprayM.opacity = w > 0.15 ? PW.clamp((v / 80) * w * 0.35, 0, 0.32) : 0;
-      m.spray.scale.set(PW.clamp(v / 70, 0.2, 1.3), 1, 1);
-    }
+      m.spin += (v * simDt) / 0.365;
+      const steer = manual ? (PW.Drive.input.steer * 0.3) / (1 + v / 28) : Math.atan(3.6 * k);
+      m.steer += (steer - m.steer) * Math.min(1, dtReal * 10);
+      for (const wh of m.wheels) { wh.w.rotation.z = -m.spin; if (wh.front) wh.pivot.rotation.y = -m.steer; }
+      m.setCompound(c.compound);
+      const ss = PW.mod(s, L), inZone = tr.zones.some((z) => ss > z.s0 && ss < z.s1);
+      m.drs = manual ? PW.Drive.hud.drs : drsOn && inZone && c.state === 'run' && c.aheadGapT < 1.0;
+      m.flap.rotation.z = m.drs ? 0.6 : 0;
+      m.heat = PW.clamp(m.heat + (m.brk > 0.5 && v > 30 ? dtReal * 2.2 : -dtReal * 0.6), 0, 1);
+      for (const d of m.discs) d.emissiveIntensity = m.heat * (hdr ? 4 : 1);
+      const blink = (w > 0.25 || c.state === 'pit' || race.flag !== 'green') && Math.floor(ts / 160) % 2;
+      m.lightM.color.setRGB(blink ? (hdr ? 20 : 1) : 0.15, blink ? (hdr ? 0.4 : 0.05) : 0, 0);
+      const dCam = camP.distanceTo(m.root.position);
+      const near = dCam < detailD;
+      if (m.near !== near) { m.near = near; m.detail.visible = near; for (const wh of m.wheels) wh.fine.visible = near; }
+      const inside = V.activeCam === 'cockpit' && c.id === V.focusId;
+      m.helm.visible = !inside; if (m.visor) m.visor.visible = !inside;
 
-    // ---- safety car ----
+      // particles near the camera
+      if (dCam < 220 && pDt > 0 && c.state !== 'fin') {
+        const cy = Math.cos(yaw), sy = Math.sin(yaw);
+        const toW = (lx, lz) => [q.x + lx * cy - lz * sy, q.z + lx * sy + lz * cy];
+        if (w > 0.12 && v > 15) { // rooster-tail spray
+          const nE = Math.min(4, (v / 25) * w * 3 * V.Q.particles * pDt * 30);
+          for (let i = 0; i < nE; i++) {
+            const [x, z] = toW(-1.8, rnd() < 0.5 ? 0.8 : -0.8);
+            V.smoke.emit(x, 0.5, z, -cy * v * 0.25 + (rnd() - 0.5) * 3, 1.5 + rnd() * 2, -sy * v * 0.25 + (rnd() - 0.5) * 3, 0.9 + rnd() * 0.6, 1.2, 4.5, 0.18 * w + 0.05, 0.75, 0.78, 0.82, 0.94, 0);
+          }
+        }
+        if (m.brk > 0.9 && v > 45 && rnd() < 0.25 * (c.wear > 70 ? 2 : 1)) { // lock-up smoke
+          const [x, z] = toW(1.8, rnd() < 0.5 ? 0.84 : -0.84);
+          V.smoke.emit(x, 0.3, z, -cy * 6, 0.8, -sy * 6, 1.2, 0.6, 3.5, 0.45, 0.9, 0.9, 0.92, 0.96, -0.4);
+        }
+        if ((manual && PW.Drive.hud.off) || (c.state === 'dnf' && race.t - c.dnfT < 3)) { // dust
+          for (let i = 0; i < 2; i++) { const [x, z] = toW(-1.6, (rnd() - 0.5) * 1.6); V.smoke.emit(x, 0.3, z, (rnd() - 0.5) * 4, 1 + rnd() * 2, (rnd() - 0.5) * 4, 1.5, 1, 3, 0.4, 0.62, 0.52, 0.38, 0.95, 0); }
+        }
+        if (v > 72 && Math.abs(k) < 1 / 500 && w < 0.2 && rnd() < 0.06) { // skid-block sparks
+          const [x, z] = toW(-1.2 + rnd() * 1.6, (rnd() - 0.5) * 1.2);
+          for (let i = 0; i < 6; i++) V.sparks.emit(x, 0.05, z, -cy * (8 + rnd() * 12) + (rnd() - 0.5) * 6, 1 + rnd() * 3, -sy * (8 + rnd() * 12) + (rnd() - 0.5) * 6, 0.25 + rnd() * 0.35, 0.09, 0, 1, hdr ? 9 : 1, hdr ? 3.5 : 0.7, hdr ? 0.8 : 0.2, 0.97, 9.8);
+        }
+      }
+    }
+    V.smoke.update(pDt); V.sparks.update(pDt);
+
     if (race.flag === 'sc' && race.sc) {
       const q = V.P(race.sc.dist, 0);
       V.sc.visible = true; V.sc.position.set(q.x, 0, q.z); V.sc.rotation.y = -q.h;
-      const on = Math.floor(ts / 180) % 2;
-      V.sc.userData.la.color.setHex(on ? 0xff8800 : 0x221100); V.sc.userData.lb.color.setHex(on ? 0x001122 : 0x00a2ff);
+      const on = Math.floor(ts / 180) % 2, k = hdr ? 12 : 1;
+      V.sc.userData.la.color.setRGB(on ? k : 0.1, on ? k * 0.5 : 0.05, 0); V.sc.userData.lb.color.setRGB(0, on ? 0.05 : k * 0.6, on ? 0.1 : k);
     } else V.sc.visible = false;
 
-    // ---- weather look ----
-    const grey = new T.Color(0x7d858f);
-    V.scene.fog.color.copy(V.baseFog).lerp(grey, rain * 0.75);
-    V.scene.fog.near = 400 - rain * 330; V.scene.fog.far = 3200 - rain * 2300;
-    V.sun.intensity = V.tod.sunI * (1 - rain * 0.65);
-    V.trackMat.roughness = 0.9 - w * 0.62;
-    V.trackMat.metalness = w * 0.25;
-    V.trackMat.color.setScalar(1 - w * 0.35);
+    // weather look
+    V.refreshEnv(PW.clamp(rain * 1.2, 0, 1));
+    const grey = tmpC.set(V.todName === 'night' ? 0x0a0e16 : 0x8a929c);
+    V.scene.fog.color.copy(V.baseFog).lerp(grey, rain * 0.8);
+    V.scene.fog.near = 600 - rain * 520; V.scene.fog.far = 4200 - rain * 3200;
+    V.sun.intensity = V.tod.sunI * (1 - rain * 0.7);
+    V.hemi.intensity = V.tod.hemi * (1 + rain * 0.3);
+    // wet tarmac: darker, smoother, flatter (puddles fill the texture)
+    V.trackMat.roughness = 1 - w * 0.55;
+    V.trackMat.color.setScalar(1 - w * 0.62);
+    V.trackMat.envMapIntensity = 1 - w * 0.35;
+    V.trackMat.normalScale.setScalar(0.7 * (1 - w * 0.75));
+    if (V.water) { V.water.offset.x += pDt * 0.004; V.water.offset.y += pDt * 0.002; }
+    if (V.clouds && V.clouds.visible) for (const c of V.clouds.children) c.material.color.set(V.tod.cloud).lerp(grey, rain * 0.8);
 
-    // ---- director & cameras ----
-    let focus = race.cars[V.focusId] || race.player;
+    // director & cameras
+    let focus = race.cars[V.focusId] || race.player, cam = 'grid';
     if (V.shot === 'grid') {
-      const q = V.P(30, 0), b = V.P(-90, 0);
-      const sweep = Math.min(1, (V.gridT = (V.gridT || 0) + dtReal) / 9);
-      V.camera.fov = 38;
-      V.camPos.set(q.x + q.nx * (10 - sweep * 6), 2.2 + sweep * 3, q.z + q.nz * (10 - sweep * 6));
-      V.camLook.set(b.x, 0.5, b.z);
+      const q = V.P(34, 0), bq = V.P(-90, 0), sweep = Math.min(1, (V.gridT += dtReal) / 9);
+      V.camera.fov = 36;
+      V.camPos.set(q.x + q.nx * (10 - sweep * 6), 2 + sweep * 3.5, q.z + q.nz * (10 - sweep * 6));
+      V.camLook.set(bq.x, 0.6, bq.z);
     } else {
       if (V.mode === 'director') {
         V.dir.t += dtReal;
@@ -525,38 +717,40 @@
           const f = race.chequered && race.finishOrder[0] ? race.finishOrder[0] : r < 0.5 && pl ? pl : r < 0.85 && bt ? bt : race.order()[0];
           V.focusId = f.id;
           const mr = Math.random();
-          V.dir.mode = mr < 0.45 ? 'tv' : mr < 0.65 ? 'chase' : mr < 0.82 ? 'onboard' : 'heli';
+          V.dir.mode = mr < 0.42 ? 'tv' : mr < 0.6 ? 'chase' : mr < 0.72 ? 'cockpit' : mr < 0.84 ? 'onboard' : 'heli';
           V.spot = null;
         }
         focus = race.cars[V.focusId];
       }
-      const cam = V.mode === 'director' ? V.dir.mode : V.mode;
-      V.activeCam = cam;
-      const m = V.cars.get(focus.id), p = m.g.position;
-      const fw = new T.Vector3(Math.cos(m.yaw), 0, Math.sin(m.yaw));
-      const kmh = (focus.speed || 0) * 3.6;
-      const ease = (a) => Math.min(1, dtReal * a);
+      cam = V.mode === 'director' ? V.dir.mode : V.mode;
+      const m = V.cars.get(focus.id), p = m.root.position;
+      m.root.updateMatrixWorld(true);
+      const fw = tmpV.set(Math.cos(m.yaw), 0, Math.sin(m.yaw));
+      const kmh = (focus.speed || 0) * 3.6, ease = (a) => Math.min(1, dtReal * a);
       if (cam === 'chase') {
-        V.camera.fov += (58 + kmh * 0.04 - V.camera.fov) * ease(3);
         const drv = focus.manual;
-        const want = p.clone().addScaledVector(fw, drv ? -8.5 : -10.5).setY(drv ? 2.9 : 3.4);
-        V.camPos.lerp(want, ease(drv ? 9 : 5));
+        V.camera.fov += (56 + kmh * 0.045 - V.camera.fov) * ease(3);
+        V.camPos.lerp(p.clone().addScaledVector(fw, drv ? -8.2 : -10).setY(drv ? 2.6 : 3.2), ease(drv ? 9 : 5));
         V.camLook.lerp(p.clone().addScaledVector(fw, 8).setY(1.0), ease(drv ? 14 : 8));
         const sh = drv && PW.Drive ? PW.Drive.hud.impact * 0.5 + (PW.Drive.hud.off ? 0.06 : 0) : 0;
-        if (sh) V.camPos.add(new T.Vector3((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh));
+        if (sh) V.camPos.add(tmpV2.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh));
+      } else if (cam === 'cockpit') {
+        V.camera.fov = 76;
+        const g = (focus.speed || 0) * (m.steer || 0) * 0.02, vib = Math.min(1, kmh / 300) * 0.004;
+        V.camPos.copy(m.root.localToWorld(tmpV2.set(0.2, 0.86, PW.clamp(-g, -0.06, 0.06))));
+        V.camLook.copy(m.root.localToWorld(tmpV2.set(10, 0.45 + (Math.random() - 0.5) * vib * 20, 0)));
       } else if (cam === 'onboard') {
-        V.camera.fov = 74;
+        V.camera.fov = 72;
         const sh = Math.min(1, kmh / 300) * 0.02;
-        V.camPos.copy(p).addScaledVector(fw, -0.45).setY(1.32 + (Math.random() - 0.5) * sh);
+        V.camPos.copy(p).addScaledVector(fw, -0.42).setY(1.3 + (Math.random() - 0.5) * sh);
         V.camLook.copy(p).addScaledVector(fw, 30).setY(0.9 + (Math.random() - 0.5) * sh * 4);
       } else if (cam === 'heli') {
         V.heliA += dtReal * 0.12;
         V.camera.fov += (34 - V.camera.fov) * ease(2);
-        V.camPos.lerp(new T.Vector3(p.x + Math.cos(V.heliA) * 85, 60, p.z + Math.sin(V.heliA) * 85), ease(2.5));
+        V.camPos.lerp(tmpV2.set(p.x + Math.cos(V.heliA) * 85, 60, p.z + Math.sin(V.heliA) * 85), ease(2.5));
         V.camLook.lerp(p.clone().setY(1), ease(6));
-      } else { // tv trackside
-        const s = PW.mod(focus.dist, L);
-        const ahead = (sp) => PW.mod(sp.s - s, L);
+      } else {
+        const s = PW.mod(focus.dist, L), ahead = (sp) => PW.mod(sp.s - s, L);
         const d0 = V.spot ? Math.hypot(V.spot.x - p.x, V.spot.z - p.z) : Infinity;
         if (!V.spot || (ahead(V.spot) > L - 90 && d0 > 60) || d0 > 330) {
           let best = V.spots[0], bd = Infinity;
@@ -564,37 +758,57 @@
           V.spot = best; V.camLook.copy(p);
         }
         V.camPos.set(V.spot.x, V.spot.y, V.spot.z);
-        V.camLook.lerp(p.clone().setY(0.8), ease(10));
-        const dist = V.camPos.distanceTo(p);
-        V.camera.fov = PW.clamp((2 * Math.atan(8 / dist) * 180) / Math.PI, 4, 50);
+        V.camLook.lerp(tmpV2.copy(p).setY(0.8), ease(10));
+        V.camera.fov = PW.clamp((2 * Math.atan(7.5 / V.camPos.distanceTo(p)) * 180) / Math.PI, 3.5, 50);
       }
+      if (cam === 'cockpit') {
+        if (V.wheel.g.parent !== m.root) { m.root.add(V.wheel.g); V.wheel.g.position.set(0.64, 0.71, 0); V.wheel.g.rotation.set(0, -Math.PI / 2, 0); V.wheel.g.scale.setScalar(0.72); }
+        V.wheel.g.visible = true;
+        V.wheel.g.rotation.z = -(focus.manual ? PW.Drive.input.steer : m.steer / 0.3) * 1.4;
+      } else V.wheel.g.visible = false;
     }
+    V.activeCam = cam;
     V.camera.position.copy(V.camPos);
     V.camera.lookAt(V.camLook);
     V.camera.updateProjectionMatrix();
+    V.sky.position.copy(V.camera.position);
 
-    // sun + shadow follow the camera target
-    V.sun.position.copy(V.camLook).addScaledVector(V.sunDir, 250);
+    const tight = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' || cam === 'grid';
+    const scam = V.sun.shadow.camera, ext = tight ? 40 : 70;
+    if (scam.right !== ext) { scam.left = scam.bottom = -ext; scam.right = scam.top = ext; scam.updateProjectionMatrix(); }
+    V.sun.position.copy(V.camLook).addScaledVector(V.sunDir, 200);
     V.sun.target.position.copy(V.camLook);
 
-    // rain streaks around the camera
-    V.rainM.opacity = rain > 0.03 ? 0.25 + rain * 0.45 : 0;
+    V.rainM.opacity = rain > 0.03 ? 0.18 + rain * 0.4 : 0;
     if (rain > 0.03) {
       const arr = V.rainGeo.attributes.position.array, cp = V.camera.position, fall = paused ? 0 : dtReal * 45;
       const n = Math.floor(V.rainSeed.length * Math.min(1, rain * 1.3));
       for (let i = 0; i < V.rainSeed.length; i++) {
         const d = V.rainSeed[i];
         d[1] -= fall; if (d[1] < 0) d[1] += 60;
-        const x = cp.x + d[0] * 0.5, y = cp.y - 20 + d[1], z = cp.z + d[2] * 0.5;
-        const j = i * 6;
+        const x = cp.x + d[0] * 0.5, y = cp.y - 20 + d[1], z = cp.z + d[2] * 0.5, j = i * 6;
         if (i < n) { arr[j] = x; arr[j + 1] = y; arr[j + 2] = z; arr[j + 3] = x + 0.15; arr[j + 4] = y + 1.4; arr[j + 5] = z; }
         else { arr[j] = arr[j + 3] = 0; arr[j + 1] = arr[j + 4] = -50; arr[j + 2] = arr[j + 5] = 0; }
       }
       V.rainGeo.attributes.position.needsUpdate = true;
     }
+    if (V.lens) V.lens.update(pDt, rain, focus ? focus.speed || 0 : 0, cam === 'cockpit' || cam === 'onboard' || cam === 'chase');
 
-    V.renderer.render(V.scene, V.camera);
+    const kmhF = focus ? (focus.speed || 0) * 3.6 : 0;
+    if (V.post) {
+      const blur = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' ? PW.clamp((kmhF - 190) / 140, 0, 1) * (V.quality === 'ultra' ? 0.55 : 0.3) : 0;
+      V.post.render(V.scene, V.camera, {
+        exposure: V.tod.exposure * (1 - rain * 0.15), bloom: V.todName === 'night' ? 0.9 : 0.45, threshold: V.todName === 'night' ? 0.9 : 1.4,
+        vignette: cam === 'cockpit' ? 0.55 : 0.32, grain: V.quality === 'ultra' ? 0.03 : 0.015, blur,
+        sat: 1.1 - rain * 0.25, contrast: 1.06, tint: tmpC.setRGB(...V.tod.tint),
+      });
+    } else {
+      V.renderer.setRenderTarget(null);
+      V.renderer.toneMappingExposure = V.tod.exposure;
+      V.renderer.render(V.scene, V.camera);
+    }
     const fm = focus ? V.cars.get(focus.id) : null;
-    return { focus, cam: V.activeCam || 'grid', drs: fm ? fm.drs : false, tel: focus ? V.telemetry(focus, fm) : null, camDist: fm ? V.camPos.distanceTo(fm.g.position) : 50 };
+    if (fm && cam === 'cockpit') V.wheel.update(V.telemetry(focus, fm), { drs: fm.drs, pos: 'P' + race.positionOf(focus), lap: `L${Math.min(race.laps, focus.lap + 1)}/${race.laps}` }, ts);
+    return { focus, cam, drs: fm ? fm.drs : false, tel: focus ? V.telemetry(focus, fm) : null, camDist: fm ? V.camPos.distanceTo(fm.root.position) : 50 };
   };
 })(window.PW);

@@ -1,0 +1,328 @@
+// PITWALL — graphics toolkit: procedural textures, HDR sky, post-processing
+// (bloom, ACES, grading, vignette, speed blur, grain), GPU particles, lens rain.
+(function (PW) {
+  const T = window.THREE;
+  const G = (PW.Gfx = {});
+  if (!T) return;
+  const R = PW.rng(4242);
+  G.rnd = R;
+
+  // ---------- textures ----------
+  G.tex = function (w, h, draw, opt = {}) {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    draw(c.getContext('2d'), w, h, c);
+    const t = new T.CanvasTexture(c);
+    if (opt.srgb !== false) t.encoding = T.sRGBEncoding;
+    if (opt.repeat !== false) t.wrapS = t.wrapT = T.RepeatWrapping;
+    t.anisotropy = 8;
+    t.canvas = c;
+    return t;
+  };
+
+  // tileable fbm value noise -> Float32Array(size*size) in 0..1
+  G.noise = function (size, cells, oct, seed) {
+    const r = PW.rng(seed), out = new Float32Array(size * size);
+    let amp = 1, tot = 0;
+    for (let o = 0; o < oct; o++) {
+      const n = cells << o, lat = new Float32Array(n * n);
+      for (let i = 0; i < lat.length; i++) lat[i] = r();
+      for (let y = 0; y < size; y++) {
+        const fy = (y / size) * n, y0 = Math.floor(fy), ty = fy - y0, sy = ty * ty * (3 - 2 * ty);
+        for (let x = 0; x < size; x++) {
+          const fx = (x / size) * n, x0 = Math.floor(fx), tx = fx - x0, sx = tx * tx * (3 - 2 * tx);
+          const a = lat[(y0 % n) * n + (x0 % n)], b = lat[(y0 % n) * n + ((x0 + 1) % n)];
+          const c = lat[((y0 + 1) % n) * n + (x0 % n)], d = lat[((y0 + 1) % n) * n + ((x0 + 1) % n)];
+          out[y * size + x] += amp * (a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy);
+        }
+      }
+      tot += amp; amp *= 0.5;
+    }
+    for (let i = 0; i < out.length; i++) out[i] /= tot;
+    return out;
+  };
+
+  function fromHeight(size, h, strength) { // normal map canvas texture from a height field
+    return G.tex(size, size, (g) => {
+      const img = g.createImageData(size, size), d = img.data;
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
+        const l = h[y * size + ((x - 1 + size) % size)], r = h[y * size + ((x + 1) % size)];
+        const u = h[((y - 1 + size) % size) * size + x], dn = h[((y + 1) % size) * size + x];
+        let nx = (l - r) * strength, ny = (u - dn) * strength, nz = 1;
+        const len = Math.hypot(nx, ny, nz); nx /= len; ny /= len; nz /= len;
+        const i = (y * size + x) * 4;
+        d[i] = (nx * 0.5 + 0.5) * 255; d[i + 1] = (ny * 0.5 + 0.5) * 255; d[i + 2] = (nz * 0.5 + 0.5) * 255; d[i + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+    }, { srgb: false });
+  }
+
+  // asphalt: aggregate albedo + matching normal & roughness
+  G.asphalt = function () {
+    const S = 512, n = G.noise(S, 8, 5, 11), h = new Float32Array(S * S);
+    for (let i = 0; i < h.length; i++) h[i] = n[i] * 0.6 + (R() < 0.18 ? R() * 0.9 : 0);
+    const map = G.tex(S, S, (g) => {
+      const img = g.createImageData(S, S), d = img.data;
+      for (let i = 0; i < S * S; i++) {
+        const v = 52 + n[i] * 34 + (h[i] - n[i] * 0.6) * 70;
+        d[i * 4] = v; d[i * 4 + 1] = v; d[i * 4 + 2] = v + 3; d[i * 4 + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+    });
+    const rough = G.tex(S, S, (g) => {
+      const img = g.createImageData(S, S), d = img.data;
+      for (let i = 0; i < S * S; i++) { const v = 170 + n[i] * 70; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+      g.putImageData(img, 0, 0);
+    }, { srgb: false });
+    return { map, normal: fromHeight(S, h, 2.2), rough };
+  };
+
+  G.grass = function (c1, c2) {
+    const S = 512, n = G.noise(S, 6, 5, 23), h = new Float32Array(S * S);
+    for (let i = 0; i < h.length; i++) h[i] = n[i] + R() * 0.35;
+    const a = new T.Color(c1), b = new T.Color(c2);
+    const map = G.tex(S, S, (g) => {
+      const img = g.createImageData(S, S), d = img.data;
+      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+        const i = y * S + x, stripe = Math.floor(y / (S / 8)) % 2 ? 1 : 0.86;
+        const t = n[i] * 0.8 + R() * 0.2, c = a.clone().lerp(b, t);
+        d[i * 4] = c.r * 255 * stripe; d[i * 4 + 1] = c.g * 255 * stripe; d[i * 4 + 2] = c.b * 255 * stripe; d[i * 4 + 3] = 255;
+      }
+      g.putImageData(img, 0, 0);
+    });
+    return { map, normal: fromHeight(S, h, 1.4) };
+  };
+
+  G.gravel = function () {
+    const S = 256;
+    return G.tex(S, S, (g) => {
+      g.fillStyle = '#b9a98a'; g.fillRect(0, 0, S, S);
+      for (let i = 0; i < 9000; i++) { const v = 140 + R() * 90; g.fillStyle = `rgb(${v},${v * 0.92},${v * 0.78})`; g.fillRect(R() * S, R() * S, 1 + R() * 2, 1 + R() * 2); }
+    });
+  };
+
+  G.carbon = function () {
+    return G.tex(64, 64, (g) => {
+      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
+        const gr = g.createLinearGradient(x * 8, y * 8, x * 8 + 8, y * 8 + 8);
+        const k = (x + y) % 2;
+        gr.addColorStop(0, k ? '#2a2d33' : '#16181c'); gr.addColorStop(1, k ? '#16181c' : '#2a2d33');
+        g.fillStyle = gr; g.fillRect(x * 8, y * 8, 8, 8);
+      }
+    });
+  };
+
+  G.soft = function (inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)') {
+    return G.tex(64, 64, (g) => {
+      const r = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      r.addColorStop(0, inner); r.addColorStop(1, outer);
+      g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+    }, { repeat: false });
+  };
+
+  G.cloud = function () {
+    return G.tex(256, 128, (g) => {
+      for (let i = 0; i < 40; i++) {
+        const x = 30 + R() * 196, y = 50 + R() * 40 - Math.abs(x - 128) * 0.15, r = 18 + R() * 30;
+        const gr = g.createRadialGradient(x, y, 0, x, y, r);
+        gr.addColorStop(0, 'rgba(255,255,255,0.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+      }
+    }, { repeat: false });
+  };
+
+  // ---------- sky ----------
+  G.skyMaterial = function (o) {
+    return new T.ShaderMaterial({
+      side: T.BackSide, depthWrite: false, fog: false,
+      uniforms: {
+        top: { value: new T.Color(o.top) }, hor: { value: new T.Color(o.hor) }, ground: { value: new T.Color(o.ground) },
+        sunDir: { value: new T.Vector3(...o.sunDir).normalize() }, sunCol: { value: new T.Color(o.sunCol) },
+        sunSize: { value: o.sunSize || 0.0006 }, night: { value: o.night || 0 }, overcast: { value: 0 }, disc: { value: 1 },
+      },
+      vertexShader: 'varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }',
+      fragmentShader: `
+        uniform vec3 top, hor, ground, sunDir, sunCol; uniform float sunSize, night, overcast, disc; varying vec3 vDir;
+        void main(){
+          vec3 d = normalize(vDir); float e = d.y;
+          vec3 col = mix(hor, top, pow(clamp(e, 0.0, 1.0), 0.42));
+          col = mix(col, ground, smoothstep(0.0, -0.12, e));
+          float sd = max(dot(d, normalize(sunDir)), 0.0);
+          col += sunCol * (pow(sd, 6.0) * 0.22 + pow(sd, 48.0) * 0.6 * disc) * (1.0 - overcast * 0.8);
+          col += sunCol * smoothstep(1.0 - sunSize * 2.0, 1.0 - sunSize, sd) * 18.0 * (1.0 - overcast) * disc;
+          if (night > 0.0) {
+            vec3 p = floor(d * 420.0);
+            float h = fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+            col += vec3(step(0.9982, h)) * night * smoothstep(0.02, 0.25, e) * (1.0 - overcast) * 2.0;
+          }
+          float l = dot(col, vec3(0.299, 0.587, 0.114));
+          col = mix(col, vec3(l) * 0.75 + hor * 0.08, overcast * 0.8);
+          gl_FragColor = vec4(col, 1.0);
+          #include <tonemapping_fragment>
+          #include <encodings_fragment>
+        }`,
+    });
+  };
+
+  // ---------- post-processing ----------
+  const quadVS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+  G.Post = class {
+    constructor(renderer, msaa) {
+      this.r = renderer;
+      const gl2 = renderer.capabilities.isWebGL2;
+      const type = gl2 || renderer.extensions.get('OES_texture_half_float') ? T.HalfFloatType : T.UnsignedByteType;
+      const opt = { type, format: T.RGBAFormat, depthBuffer: true };
+      this.scene = gl2 && msaa ? new T.WebGLMultisampleRenderTarget(4, 4, opt) : new T.WebGLRenderTarget(4, 4, opt);
+      if (this.scene.isWebGLMultisampleRenderTarget) this.scene.samples = msaa;
+      const o2 = { type, format: T.RGBAFormat, depthBuffer: false };
+      this.h1 = new T.WebGLRenderTarget(4, 4, o2); this.h2 = new T.WebGLRenderTarget(4, 4, o2);
+      this.q1 = new T.WebGLRenderTarget(4, 4, o2); this.q2 = new T.WebGLRenderTarget(4, 4, o2);
+      this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+      this.quad = new T.Mesh(new T.PlaneGeometry(2, 2));
+      this.qs = new T.Scene(); this.qs.add(this.quad);
+      this.bright = new T.ShaderMaterial({ uniforms: { t: { value: null }, th: { value: 1.0 } }, vertexShader: quadVS,
+        fragmentShader: 'uniform sampler2D t; uniform float th; varying vec2 vUv; void main(){ vec3 c = texture2D(t, vUv).rgb; float l = dot(c, vec3(0.2126,0.7152,0.0722)); gl_FragColor = vec4(min(c * smoothstep(th, th + 0.6, l), vec3(40.0)), 1.0); }' });
+      this.blur = new T.ShaderMaterial({ uniforms: { t: { value: null }, dir: { value: new T.Vector2() } }, vertexShader: quadVS,
+        fragmentShader: `uniform sampler2D t; uniform vec2 dir; varying vec2 vUv;
+          void main(){ vec3 c = texture2D(t, vUv).rgb * 0.227;
+            c += (texture2D(t, vUv + dir * 1.385).rgb + texture2D(t, vUv - dir * 1.385).rgb) * 0.316;
+            c += (texture2D(t, vUv + dir * 3.231).rgb + texture2D(t, vUv - dir * 3.231).rgb) * 0.070;
+            gl_FragColor = vec4(c, 1.0); }` });
+      this.comp = new T.ShaderMaterial({
+        uniforms: { tScene: { value: null }, tB1: { value: null }, tB2: { value: null }, bloom: { value: 0.6 }, exposure: { value: 1 },
+          vignette: { value: 0.35 }, grain: { value: 0.025 }, time: { value: 0 }, blur: { value: 0 }, sat: { value: 1.08 }, contrast: { value: 1.06 }, tint: { value: new T.Color(1, 1, 1) } },
+        vertexShader: quadVS,
+        fragmentShader: `
+          uniform sampler2D tScene, tB1, tB2; uniform float bloom, exposure, vignette, grain, time, blur, sat, contrast; uniform vec3 tint; varying vec2 vUv;
+          vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
+          void main(){
+            vec2 uv = vUv; vec3 c = texture2D(tScene, uv).rgb;
+            if (blur > 0.001) {
+              vec2 dv = uv - vec2(0.5, 0.55); float r = smoothstep(0.15, 0.75, length(dv));
+              vec3 acc = c;
+              for (int i = 1; i < 7; i++) acc += texture2D(tScene, uv - dv * blur * r * float(i) * 0.01).rgb;
+              c = acc / 7.0;
+            }
+            c += (texture2D(tB1, uv).rgb * 0.55 + texture2D(tB2, uv).rgb * 0.9) * bloom;
+            c = aces(c * exposure);
+            float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+            c = mix(vec3(l), c, sat);
+            c = (c - 0.5) * contrast + 0.5;
+            c *= tint;
+            vec2 v = uv - 0.5; c *= 1.0 - vignette * dot(v, v) * 1.8;
+            c = pow(clamp(c, 0.0, 1.0), vec3(1.0 / 2.2));
+            c += (fract(sin(dot(uv + fract(time), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * grain;
+            gl_FragColor = vec4(c, 1.0);
+          }` });
+    }
+    setSize(w, h) {
+      this.scene.setSize(w, h);
+      const hw = Math.max(2, w >> 1), hh = Math.max(2, h >> 1), qw = Math.max(2, w >> 2), qh = Math.max(2, h >> 2);
+      this.h1.setSize(hw, hh); this.h2.setSize(hw, hh); this.q1.setSize(qw, qh); this.q2.setSize(qw, qh);
+      this.hs = [1 / hw, 1 / hh]; this.qsz = [1 / qw, 1 / qh];
+    }
+    pass(mat, target) { this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.qs, this.cam); }
+    render(scene, camera, p) {
+      const r = this.r;
+      r.setRenderTarget(this.scene); r.render(scene, camera);
+      this.bright.uniforms.t.value = this.scene.texture; this.bright.uniforms.th.value = p.threshold || 1.0;
+      this.pass(this.bright, this.h1);
+      const B = this.blur.uniforms;
+      B.t.value = this.h1.texture; B.dir.value.set(this.hs[0], 0); this.pass(this.blur, this.h2);
+      B.t.value = this.h2.texture; B.dir.value.set(0, this.hs[1]); this.pass(this.blur, this.h1);
+      B.t.value = this.h1.texture; B.dir.value.set(this.qsz[0] * 1.5, 0); this.pass(this.blur, this.q1);
+      B.t.value = this.q1.texture; B.dir.value.set(0, this.qsz[1] * 1.5); this.pass(this.blur, this.q2);
+      B.t.value = this.q2.texture; B.dir.value.set(this.qsz[0] * 3, 0); this.pass(this.blur, this.q1);
+      B.t.value = this.q1.texture; B.dir.value.set(0, this.qsz[1] * 3); this.pass(this.blur, this.q2);
+      const U = this.comp.uniforms;
+      U.tScene.value = this.scene.texture; U.tB1.value = this.h1.texture; U.tB2.value = this.q2.texture;
+      for (const k of ['bloom', 'exposure', 'vignette', 'grain', 'blur', 'sat', 'contrast']) if (p[k] != null) U[k].value = p[k];
+      if (p.tint) U.tint.value.copy(p.tint);
+      U.time.value = (U.time.value + 0.013) % 1;
+      this.pass(this.comp, null);
+    }
+    dispose() { [this.scene, this.h1, this.h2, this.q1, this.q2].forEach((t) => t.dispose()); }
+  };
+
+  // ---------- particles ----------
+  G.Particles = class {
+    constructor(n, additive, map) {
+      this.n = n; this.i = 0;
+      this.pos = new Float32Array(n * 3); this.vel = new Float32Array(n * 3);
+      this.col = new Float32Array(n * 3); this.alpha = new Float32Array(n); this.size = new Float32Array(n);
+      this.life = new Float32Array(n); this.life0 = new Float32Array(n); this.a0 = new Float32Array(n);
+      this.grow = new Float32Array(n); this.drag = new Float32Array(n); this.grav = new Float32Array(n);
+      const g = (this.geo = new T.BufferGeometry());
+      g.setAttribute('position', new T.BufferAttribute(this.pos, 3));
+      g.setAttribute('pcolor', new T.BufferAttribute(this.col, 3));
+      g.setAttribute('alpha', new T.BufferAttribute(this.alpha, 1));
+      g.setAttribute('psize', new T.BufferAttribute(this.size, 1));
+      this.mat = new T.ShaderMaterial({
+        transparent: true, depthWrite: false, blending: additive ? T.AdditiveBlending : T.NormalBlending,
+        uniforms: { map: { value: map }, scale: { value: 400 } },
+        vertexShader: `attribute float alpha; attribute float psize; attribute vec3 pcolor; uniform float scale; varying float vA; varying vec3 vC;
+          void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_PointSize = min(psize * scale / max(0.1, -mv.z), 900.0); gl_Position = projectionMatrix * mv; vA = alpha; vC = pcolor; }`,
+        fragmentShader: `uniform sampler2D map; varying float vA; varying vec3 vC;
+          void main(){ vec4 t = texture2D(map, gl_PointCoord); if (vA * t.a < 0.004) discard; gl_FragColor = vec4(vC * t.rgb, t.a * vA); }`,
+      });
+      this.points = new T.Points(g, this.mat);
+      this.points.frustumCulled = false;
+    }
+    emit(x, y, z, vx, vy, vz, life, size, grow, a, r, gc, b, drag = 0.9, grav = 0) {
+      const i = this.i; this.i = (this.i + 1) % this.n;
+      this.pos.set([x, y, z], i * 3); this.vel.set([vx, vy, vz], i * 3); this.col.set([r, gc, b], i * 3);
+      this.life[i] = this.life0[i] = life; this.size[i] = size; this.grow[i] = grow; this.a0[i] = a; this.drag[i] = drag; this.grav[i] = grav;
+    }
+    update(dt) {
+      for (let i = 0; i < this.n; i++) {
+        if (this.life[i] <= 0) { this.alpha[i] = 0; continue; }
+        this.life[i] -= dt;
+        const k = Math.pow(this.drag[i], dt * 60), j = i * 3;
+        this.vel[j] *= k; this.vel[j + 1] = this.vel[j + 1] * k - this.grav[i] * dt; this.vel[j + 2] *= k;
+        this.pos[j] += this.vel[j] * dt; this.pos[j + 1] += this.vel[j + 1] * dt; this.pos[j + 2] += this.vel[j + 2] * dt;
+        this.size[i] += this.grow[i] * dt;
+        const t = this.life[i] / this.life0[i];
+        this.alpha[i] = this.a0[i] * Math.min(1, t * 2.5) * Math.min(1, (1 - t) * 8 + 0.2);
+      }
+      const a = this.geo.attributes;
+      a.position.needsUpdate = a.alpha.needsUpdate = a.psize.needsUpdate = a.pcolor.needsUpdate = true;
+    }
+  };
+
+  // ---------- rain on the lens ----------
+  G.Lens = class {
+    constructor(canvas) { this.c = canvas; this.g = canvas.getContext('2d'); this.drops = []; this.on = false; }
+    update(dt, rain, speed, active) {
+      const c = this.c, g = this.g, w = c.clientWidth, h = c.clientHeight, d = Math.min(2, window.devicePixelRatio || 1);
+      if (!w) return;
+      if (c.width !== Math.round(w * d)) { c.width = Math.round(w * d); c.height = Math.round(h * d); }
+      g.setTransform(d, 0, 0, d, 0, 0);
+      if (!active || rain < 0.04) {
+        if (this.on) { g.clearRect(0, 0, w, h); this.on = false; this.drops.length = 0; }
+        return;
+      }
+      this.on = true;
+      const spawn = rain * 40 * dt;
+      for (let i = 0; i < spawn + (Math.random() < spawn % 1 ? 1 : 0); i++) {
+        this.drops.push({ x: Math.random() * w, y: Math.random() * h, r: 2 + Math.random() * 7 * (0.4 + rain), life: 1.5 + Math.random() * 3, vy: 0 });
+      }
+      if (this.drops.length > 140) this.drops.splice(0, this.drops.length - 140);
+      g.clearRect(0, 0, w, h);
+      const fast = speed > 30;
+      for (const p of this.drops) {
+        p.life -= dt;
+        if (fast) { // airflow pushes droplets up and outwards
+          p.vy -= speed * 0.6 * dt; p.y += p.vy * dt; p.x += (p.x - w / 2) * 0.6 * dt;
+        } else if (p.r > 5) p.y += 12 * dt;
+        const a = Math.min(1, p.life);
+        const gr = g.createRadialGradient(p.x - p.r * 0.3, p.y - p.r * 0.3, 0, p.x, p.y, p.r);
+        gr.addColorStop(0, `rgba(255,255,255,${0.32 * a})`); gr.addColorStop(0.6, `rgba(180,200,220,${0.10 * a})`); gr.addColorStop(1, `rgba(40,50,60,${0.28 * a})`);
+        g.fillStyle = gr;
+        g.beginPath();
+        if (fast && p.vy < -40) g.ellipse(p.x, p.y, p.r * 0.6, p.r * 1.8, 0, 0, 7); else g.arc(p.x, p.y, p.r, 0, 7);
+        g.fill();
+      }
+      this.drops = this.drops.filter((p) => p.life > 0 && p.y > -20);
+    }
+  };
+})(window.PW);

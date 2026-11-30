@@ -40,13 +40,15 @@
 
     <section class="panel trackwrap" id="trackwrap">
       <canvas id="view3d"></canvas>
+      <canvas id="lens"></canvas>
       <canvas id="trackCanvas" class="hidden"></canvas>
       <div class="viewbar">
         <div class="seg small" id="viewTabs"><button data-v="3d" class="on">Broadcast</button><button data-v="map">Map</button></div>
         <div class="seg small" id="camTabs">
-          <button data-c="director" class="on" title="Auto TV director">Director</button><button data-c="tv">TV</button><button data-c="chase">Chase</button><button data-c="onboard">Onboard</button><button data-c="heli">Heli</button>
+          <button data-c="director" class="on" title="Auto TV director">Director</button><button data-c="tv">TV</button><button data-c="chase">Chase</button><button data-c="cockpit">Cockpit</button><button data-c="onboard">T-cam</button><button data-c="heli">Heli</button>
         </div>
         <div class="vb-right">
+          <button class="ghost small" id="qualityBtn" title="Graphics quality (Q)">HIGH</button>
           <button class="ghost small" id="soundBtn" title="Sound on/off (M)">🔊</button>
           <button class="ghost small" id="theaterBtn" title="Theatre mode (T)">⛶</button>
         </div>
@@ -216,7 +218,7 @@
         </div>
       </div>
       <div class="setup-foot">
-        <div class="muted keys" id="driveKeys">Drive: <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>R</kbd> recover · gamepad supported<br>Keys: <kbd>Space</kbd> pause · <kbd>B</kbd> box · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> mode · <kbd>O</kbd> oracle · <kbd>C</kbd> camera · <kbd>T</kbd> theatre · <kbd>M</kbd> sound</div>
+        <div class="muted keys" id="driveKeys">Drive: <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>R</kbd> recover · gamepad supported<br>Keys: <kbd>Space</kbd> pause · <kbd>B</kbd> box · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> mode · <kbd>O</kbd> oracle · <kbd>C</kbd> camera · <kbd>T</kbd> theatre · <kbd>Q</kbd> quality · <kbd>M</kbd> sound</div>
         <button class="primary" id="startBtn">Lights out ▸</button>
       </div>
     </div>
@@ -234,6 +236,8 @@
   <script src="js/sim.js"></script>
   <script src="js/oracle.js"></script>
   <script src="js/drive.js"></script>
+  <script src="js/gfx.js"></script>
+  <script src="js/car3d.js"></script>
   <script src="js/view3d.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/ui.js"></script>

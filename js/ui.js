@@ -139,7 +139,7 @@
       PW.Audio.init();
       this.ltQ = []; $('lowerThird').innerHTML = ''; $('radioBubble').classList.add('hidden');
       if (PW.View3D.ok) {
-        try { PW.View3D.init($('view3d')); PW.View3D.build(race, cfg.tod || 'day'); }
+        try { PW.View3D.init($('view3d'), $('lens')); PW.View3D.build(race, cfg.tod || 'day'); this.syncQuality(); }
         catch (e) { console.error(e); PW.View3D.ok = false; this.setView('map'); }
       }
       this.startSeq = { t: 0, lit: 0, out: 5.2 + Math.random() * 1.8 };
@@ -192,12 +192,14 @@
         q.lit = want;
         $('lights').querySelectorAll('.pod').forEach((p, i) => p.classList.toggle('on', i < q.lit));
         $('lightsTxt').textContent = '';
+        PW.View3D.setStartLights(q.lit);
         PW.Audio.beep(520, 0.22, 0.22);
       }
       if (q.t >= q.out) {
         this.startSeq = null;
         $('lights').querySelectorAll('.pod').forEach((p) => p.classList.remove('on'));
         $('lightsTxt').textContent = 'LIGHTS OUT AND AWAY WE GO!';
+        PW.View3D.setStartLights(0);
         PW.Audio.beep(1040, 0.35, 0.25); PW.Audio.cheer(3, 0.25);
         setTimeout(() => $('lights').classList.add('hidden'), 1400);
         const V = PW.View3D;
@@ -205,6 +207,8 @@
         if (this.cfg.drive) { if (V.ok) this.setCam('chase'); this.flashDrive('GO! GO! GO!  Hold ↑ / W', 'info', 2600); }
       }
     },
+
+    syncQuality() { $('qualityBtn').textContent = (PW.View3D.quality || 'high').toUpperCase(); },
 
     flashDrive(text, cls, ms) {
       const el = $('driveMsg');
@@ -239,6 +243,11 @@
         b.addEventListener('pointerleave', on(false)); b.addEventListener('pointercancel', on(false));
         b.addEventListener('contextmenu', (e) => e.preventDefault());
       });
+      $('qualityBtn').onclick = () => {
+        const V = PW.View3D; if (!V.ok || !V.renderer) return;
+        const order = ['low', 'high', 'ultra'];
+        V.setQuality(order[(order.indexOf(V.quality) + 1) % 3]); V.setStartLights(this.startSeq ? this.startSeq.lit : 0); this.syncQuality();
+      };
       document.querySelectorAll('#viewTabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
       $('trackwrap').classList.toggle('map-mode', v === 'map');
       $('view3d').classList.toggle('hidden', v === 'map');
@@ -276,7 +285,7 @@
         this.driveStatus();
         const ht = $('hudTyre'); ht.className = 'tyre-ico ' + f.compound; ht.textContent = f.compound;
         $('hudWear').textContent = Math.round(f.wear) + '%';
-        const camName = { tv: 'TV camera', chase: 'Chase cam', onboard: 'Onboard', heli: 'Helicopter', grid: 'Starting grid' }[res.cam] || '';
+        const camName = { tv: 'TV camera', chase: 'Chase cam', cockpit: 'Cockpit', onboard: 'T-cam', heli: 'Helicopter', grid: 'Starting grid' }[res.cam] || '';
         const key = f.id + res.cam;
         if (this.focusKey !== key) {
           this.focusKey = key;
@@ -291,14 +300,14 @@
         this.prevCamDist = d;
         const vr = dt > 0 ? PW.clamp((d - prev) / dt, -200, 200) : 0;
         let vol, dop = 1;
-        if (res.cam === 'onboard') vol = 1;
+        if (res.cam === 'onboard' || res.cam === 'cockpit') vol = 1;
         else if (res.cam === 'chase') vol = 0.8;
         else if (res.cam === 'grid') vol = 0.7;
         else { vol = PW.clamp(45 / Math.max(1, d), 0.05, 0.9); dop = PW.clamp(340 / (340 + vr), 0.75, 1.3); }
         if (this.paused || race.over) vol = 0;
         if (this.speed > 8) vol *= 0.35;
         const rpm = this.startSeq ? 9000 + Math.sin(ts / 90) * 1500 + this.startSeq.lit * 300 : tel.rpm;
-        const wind = PW.clamp(tel.kmh / 320, 0, 1) * (res.cam === 'onboard' ? 1 : 0.3) + race.wx.rain * 0.7;
+        const wind = PW.clamp(tel.kmh / 320, 0, 1) * (res.cam === 'onboard' || res.cam === 'cockpit' ? 1 : 0.3) + race.wx.rain * 0.7;
         PW.Audio.update(rpm, vol, dop, this.paused ? 0 : wind);
       }
     },
@@ -366,6 +375,11 @@
         b.addEventListener('pointerleave', on(false)); b.addEventListener('pointercancel', on(false));
         b.addEventListener('contextmenu', (e) => e.preventDefault());
       });
+      $('qualityBtn').onclick = () => {
+        const V = PW.View3D; if (!V.ok || !V.renderer) return;
+        const order = ['low', 'high', 'ultra'];
+        V.setQuality(order[(order.indexOf(V.quality) + 1) % 3]); V.setStartLights(this.startSeq ? this.startSeq.lit : 0); this.syncQuality();
+      };
       document.querySelectorAll('#viewTabs button').forEach((b) => (b.onclick = () => this.setView(b.dataset.v)));
       document.querySelectorAll('#camTabs button').forEach((b) => (b.onclick = () => this.setCam(b.dataset.c)));
       $('soundBtn').onclick = () => { PW.Audio.init(); PW.Audio.setMuted(!PW.Audio.muted); $('soundBtn').textContent = PW.Audio.muted ? '🔇' : '🔊'; };
@@ -404,10 +418,11 @@
         else if (e.key === '3') this.setMode('save');
         else if (e.key === 'o' || e.key === 'O') this.runOracle();
         else if (e.key === 't' || e.key === 'T') $('theaterBtn').click();
+        else if (e.key === 'q' || e.key === 'Q') $('qualityBtn').click();
         else if ((e.key === 'r' || e.key === 'R') && this.cfg && this.cfg.drive) PW.Drive.recover(this.race, this.race.player);
         else if (e.key === 'm' || e.key === 'M') $('soundBtn').click();
         else if ((e.key === 'c' || e.key === 'C') && PW.View3D.ok) {
-          const cams = ['director', 'tv', 'chase', 'onboard', 'heli'];
+          const cams = ['director', 'tv', 'chase', 'cockpit', 'onboard', 'heli'];
           this.setCam(cams[(cams.indexOf(PW.View3D.mode) + 1) % cams.length]);
         }
       });

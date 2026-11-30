@@ -4,16 +4,16 @@ window.PW = window.PW || {};
 (function (PW) {
   // perf = seconds per lap slower than the fastest car. drivers: [name, code, skill delta (s)]
   PW.TEAMS = [
-    { id: 'aur', name: 'Aurora Racing',     color: '#ff7a1a', perf: 0.00, drivers: [['Leo Varga', 'VAR', -0.10], ['Mika Sato', 'SAT', 0.10]] },
-    { id: 'vor', name: 'Vortex GP',         color: '#19d3c5', perf: 0.15, drivers: [['Elias Brandt', 'BRA', -0.05], ['Tomas Okafor', 'OKA', 0.12]] },
-    { id: 'fer', name: 'Ferro Corse',       color: '#e8102d', perf: 0.25, drivers: [['Luca Moretti', 'MOR', 0.00], ['Javier Ruiz', 'RUI', 0.08]] },
-    { id: 'hel', name: 'Helix Motorsport',  color: '#3b6bff', perf: 0.38, drivers: [['Noah Lindqvist', 'LIN', 0.05], ['Kai Tanaka', 'TAN', 0.15]] },
-    { id: 'nov', name: 'Nova Dynamics',     color: '#b06bff', perf: 0.60, drivers: [['Arjun Mehta', 'MEH', 0.00], ['Felix Duval', 'DUV', 0.20]] },
-    { id: 'kes', name: 'Kestrel Racing',    color: '#2ecc71', perf: 0.80, drivers: [['Oscar Hale', 'HAL', 0.05], ['Rafael Costa', 'COS', 0.18]] },
-    { id: 'sol', name: 'Solaris Team',      color: '#ffd400', perf: 0.95, drivers: [['Yuki Mori', 'MRI', 0.10], ['Ben Archer', 'ARC', 0.20]] },
-    { id: 'tit', name: 'Titan Works',       color: '#a7b0bd', perf: 1.10, drivers: [['Viktor Petrov', 'PET', 0.05], ['Sam Kowalski', 'KOW', 0.25]] },
-    { id: 'mer', name: 'Meridian GP',       color: '#ff5fa2', perf: 1.25, drivers: [['Dev Kapoor', 'KAP', 0.08], ['Lars Jensen', 'JEN', 0.22]] },
-    { id: 'cor', name: 'Corvo Racing',      color: '#a3e635', perf: 1.40, drivers: [['Hugo Laurent', 'LAU', 0.10], ['Theo Nakamura', 'NAK', 0.30]] },
+    { id: 'aur', accent: '#13213f', name: 'Aurora Racing',     color: '#ff7a1a', perf: 0.00, drivers: [['Leo Varga', 'VAR', -0.10], ['Mika Sato', 'SAT', 0.10]] },
+    { id: 'vor', accent: '#0b0d12', name: 'Vortex GP',         color: '#19d3c5', perf: 0.15, drivers: [['Elias Brandt', 'BRA', -0.05], ['Tomas Okafor', 'OKA', 0.12]] },
+    { id: 'fer', accent: '#ffffff', name: 'Ferro Corse',       color: '#e8102d', perf: 0.25, drivers: [['Luca Moretti', 'MOR', 0.00], ['Javier Ruiz', 'RUI', 0.08]] },
+    { id: 'hel', accent: '#ffd23f', name: 'Helix Motorsport',  color: '#3b6bff', perf: 0.38, drivers: [['Noah Lindqvist', 'LIN', 0.05], ['Kai Tanaka', 'TAN', 0.15]] },
+    { id: 'nov', accent: '#ffffff', name: 'Nova Dynamics',     color: '#b06bff', perf: 0.60, drivers: [['Arjun Mehta', 'MEH', 0.00], ['Felix Duval', 'DUV', 0.20]] },
+    { id: 'kes', accent: '#101418', name: 'Kestrel Racing',    color: '#2ecc71', perf: 0.80, drivers: [['Oscar Hale', 'HAL', 0.05], ['Rafael Costa', 'COS', 0.18]] },
+    { id: 'sol', accent: '#15171c', name: 'Solaris Team',      color: '#ffd400', perf: 0.95, drivers: [['Yuki Mori', 'MRI', 0.10], ['Ben Archer', 'ARC', 0.20]] },
+    { id: 'tit', accent: '#0b0d12', name: 'Titan Works',       color: '#a7b0bd', perf: 1.10, drivers: [['Viktor Petrov', 'PET', 0.05], ['Sam Kowalski', 'KOW', 0.25]] },
+    { id: 'mer', accent: '#ffffff', name: 'Meridian GP',       color: '#ff5fa2', perf: 1.25, drivers: [['Dev Kapoor', 'KAP', 0.08], ['Lars Jensen', 'JEN', 0.22]] },
+    { id: 'cor', accent: '#262b33', name: 'Corvo Racing',      color: '#a3e635', perf: 1.40, drivers: [['Hugo Laurent', 'LAU', 0.10], ['Theo Nakamura', 'NAK', 0.30]] },
   ];
 
   // Control points (0-100 space, y down). The spline passes through them; point 0 sits on the main straight.
@@ -51,6 +51,7 @@ window.PW = window.PW || {};
   };
 
   PW.POINTS = [25, 18, 15, 12, 10, 8, 6, 4, 2, 1];
+  PW.NUMBERS = [7, 12, 3, 21, 5, 16, 9, 28, 30, 42, 8, 19, 26, 33, 11, 47, 6, 60, 13, 88];
 
   // Small seeded PRNG (mulberry32) so races and Monte Carlo runs are reproducible.
   PW.rng = function (seed) {

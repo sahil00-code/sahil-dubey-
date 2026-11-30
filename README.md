@@ -12,16 +12,29 @@ gives you the best expected finish, along with the full spread of finishing posi
 ![Onboard](docs/onboard.png)
 ![Helicopter](docs/heli.png)
 ![Night race](docs/night.png)
+![Rain](docs/rain.png)
 
 ## Two ways to race
 
 - **Driver mode:** drive the car yourself with the keyboard (arrows or WASD), a gamepad, or on-screen touch pedals. The car uses a track-relative vehicle model with grip limits, understeer, grass, barriers, car-to-car contact, slipstream and automatic DRS. Grip and power come from the same lap-time model the AI uses, so worn tyres, fuel load, rain and the wrong compound all change how the car handles. Assists: **Full** (auto-steer and brakes), **Medium** (brake assist) or **Off**. Assists are safer but slightly slower, so a clean lap with assists off is the fastest. A racing line on the track (green, yellow, red) and 150/100/50 m boards help you find braking points. `R` recovers the car after a spin.
 - **Strategist mode:** the original pit-wall game, where you call stops, tyres and pace while the AI drives.
 
+## Graphics
+
+Everything is generated in code (no image assets), on Three.js:
+
+- **Lighting:** an HDR sky shader with sun and stars drives image-based lighting, so clear-coat paint, wet tarmac and glass reflect the sky. Shadows follow the camera.
+- **Post-processing (own pipeline):** HDR render target with MSAA, two-level bloom (floodlights, brake discs, rain lights, start lights), ACES tone mapping, colour grading per time of day, vignette, film grain and speed blur.
+- **Cars:** sculpted extruded bodywork, aerofoil multi-element wings, a tube-built halo, lathe-turned tyres with printed compound-coloured sidewalls, spoked rims with brake discs that glow under heavy braking, liveries with numbers and sponsors, mirrors and T-cams. Static parts are merged per material, and far cars drop fine detail, so the whole grid costs about 350 draw calls.
+- **Circuit:** procedural asphalt (albedo, normal and roughness maps), a rubbered-in racing line, skid marks, raised kerbs, gravel traps, painted run-off, catch fences, tyre walls, a start gantry whose lights really come on, a pit building, grandstands, a bridge, floodlight towers and marshal posts.
+- **Scenery per circuit:** sea and a city skyline at Porto Azul, snow-capped peaks and pines at Kaltberg, cherry blossom and a torii gate at Sakura Hills, plus clouds.
+- **Particles and weather:** rooster-tail spray, lock-up smoke, gravel dust, skid-block sparks, rain streaks and raindrops on the lens.
+- **Quality levels:** Low, High or Ultra (`Q`).
+
 ## Cinematic broadcast mode
 
 - **3D circuit (Three.js):** run-off, kerbs, barriers with advertising, grandstands with crowds, pit garages, trees and hills, in day, golden hour or night lighting.
-- **TV director:** cuts automatically between battles, overtakes and your car. You can also pick a trackside zoom camera, chase cam, onboard T-cam or helicopter (`C`), and click any driver in the timing tower to follow them.
+- **TV director:** cuts automatically between battles, overtakes and your car. You can also pick a trackside zoom camera, chase cam, cockpit view with a live steering-wheel display, onboard T-cam or helicopter (`C`), and click any driver in the timing tower to follow them.
 - **Driving feel:** staggered grid, racing lines through corners, cars pulling out to overtake, DRS flaps that open, wheels that spin, tyre-colour sidewalls, body roll and pitch, and rain spray behind cars on a darkened, shiny wet track.
 - **Race start:** five red lights, then "lights out and away we go".
 - **HUD and TV graphics:** speed, gear, RPM LEDs, throttle/brake, DRS, lower-third banners, team radio bubbles and a minimap.
@@ -64,6 +77,7 @@ Then go to http://localhost:8000.
 | `C` | Cycle camera |
 | `T` | Theatre mode |
 | `M` | Sound on / off |
+| `Q` | Graphics quality |
 
 The **AI race engineer** toggle hands pit calls to the built-in strategist. Watch it, then try to beat it.
 
