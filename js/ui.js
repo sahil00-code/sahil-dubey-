@@ -264,6 +264,17 @@
       menu.querySelectorAll('.rm-item').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); this.startReplay(R.events[+b.dataset.i]); }));
     },
 
+    pitTimerHud() {
+      const P = this.race.player, el = $('pitTimer');
+      const p = P && P.state === 'pit' && P.pit;
+      if (p && p.phase !== 'in') {
+        const e = p.phase === 'stop' ? p.stopT0 - p.stopT : p.stopT0;
+        $('pitTime').textContent = e.toFixed(1) + 's';
+        $('pitTyres').innerHTML = `${tyre(p.from)} → ${tyre(p.c)}`;
+        el.className = 'pit-timer ' + (p.phase === 'out' ? (e < 2.6 ? 'good' : e < 3.6 ? 'ok' : 'bad') : '');
+      } else el.classList.add('hidden');
+    },
+
     syncQuality() { $('qualityBtn').textContent = (PW.View3D.quality || 'high').toUpperCase(); },
 
     flashDrive(text, cls, ms) {
@@ -342,9 +353,10 @@
         $('hudDrs').classList.toggle('on', f.manual ? PW.Drive.hud.drs : !!res.drs);
         if (!rp) $('hudTime').textContent = f.state === 'run' || f.state === 'pit' ? PW.fmtLap(Math.max(0, race.t - f.lapStart)).replace(/\d$/, '') : '';
         if (!rp) this.driveStatus();
+        this.pitTimerHud();
         const ht = $('hudTyre'); ht.className = 'tyre-ico ' + f.compound; ht.textContent = f.compound;
         $('hudWear').textContent = Math.round(f.wear) + '%';
-        const camName = { tv: 'TV camera', chase: 'Chase cam', cockpit: 'Cockpit', onboard: 'T-cam', heli: 'Helicopter', grid: 'Starting grid' }[res.cam] || '';
+        const camName = { pitcam: 'Pit lane', tv: 'TV camera', chase: 'Chase cam', cockpit: 'Cockpit', onboard: 'T-cam', heli: 'Helicopter', grid: 'Starting grid' }[res.cam] || '';
         const key = f.id + res.cam;
         if (this.focusKey !== key) {
           this.focusKey = key;

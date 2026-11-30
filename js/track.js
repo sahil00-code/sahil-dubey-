@@ -162,6 +162,8 @@
     T.pitIn = L - 260;
     T.pitLen = 600;
     T.pitBox = T.pitLen * 0.55;
+    // each team's box, in metres after pit entry, in front of its garage
+    T.boxOffset = (gi) => { const n = PW.TEAMS.length, gW = (T.pitLen * 0.62) / n; return T.pitLen * 0.19 + gi * gW + gW / 2; };
     const tNorm = T.timeBetween(T.pitIn, T.pitIn + T.pitLen);
     T.pitSpeed = T.pitLen / (tNorm + def.pitLoss - 2.4);
 

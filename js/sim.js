@@ -244,7 +244,9 @@
       const tr = this.track;
       const slow = this.rnd() < 0.06;
       c.state = 'pit';
-      c.pit = { box: c.dist + tr.pitBox, exit: c.dist + tr.pitLen, phase: 'in', stopT: slow ? 4 + this.rnd() * 6 : 2.0 + this.rnd() * 1.1, slow, c: c.pitCall };
+      const stopT = slow ? 4 + this.rnd() * 6 : 2.0 + this.rnd() * 1.1;
+      // constant pit-lane speed, so where the box sits doesn't change the time lost
+      c.pit = { box: c.dist + tr.boxOffset(PW.TEAMS.indexOf(c.team)), exit: c.dist + tr.pitLen, phase: 'in', stopT, stopT0: stopT, slow, slowCorner: slow ? Math.floor(this.rnd() * 4) : -1, c: c.pitCall, from: c.compound };
       c.passTarget = -1;
     }
 
@@ -274,7 +276,7 @@
       c.pitCall = null; c.outLap = true;
       if (!C[comp].slick) this.R.wetUsed = true;
       c.target = this.lapTime(c);
-      const stopTxt = c.pit && c.pit.slow ? ' — SLOW STOP!' : '';
+      const stopTxt = c.pit ? ` (${c.pit.stopT0.toFixed(1)}s${c.pit.slow ? ' — SLOW STOP!' : ''})` : '';
       if (c.isPlayer) this.say(`Pit stop done${stopTxt}: ${C[old].name} → ${C[comp].name}. Rejoining P${pos}.`, 'player', c);
       else this.say(`${c.code} pits from P${pos}: ${C[old].name} → ${C[comp].name}${stopTxt}`, 'pit', c);
     }

@@ -10,8 +10,8 @@
   if (!T) return;
 
   const TOD = {
-    day:    { top: 0x2a64b8, hor: 0xc9ddef, ground: 0x46523f, sun: 0xfff1dc, sunI: 2.6, hemi: 0.38, sunDir: [0.45, 0.72, 0.3], fog: 0xbfd2e3, exposure: 0.82, tint: [1, 1, 1], night: 0, sunSize: 0.0005, cloud: 0xffffff },
-    golden: { top: 0x27386e, hor: 0xffa35a, ground: 0x45362c, sun: 0xffa45c, sunI: 2.9, hemi: 0.3, sunDir: [-0.85, 0.17, 0.35], fog: 0xd8935f, exposure: 0.9, tint: [1.05, 0.98, 0.9], night: 0, sunSize: 0.0012, cloud: 0xffc8a0 },
+    day:    { top: 0x2a64b8, hor: 0xc9ddef, ground: 0x46523f, sun: 0xfff1dc, sunI: 2.6, hemi: 0.55, sunDir: [0.45, 0.72, 0.3], fog: 0xbfd2e3, exposure: 0.82, tint: [1, 1, 1], night: 0, sunSize: 0.0005, cloud: 0xffffff },
+    golden: { top: 0x27386e, hor: 0xffa35a, ground: 0x45362c, sun: 0xffa45c, sunI: 2.9, hemi: 0.42, sunDir: [-0.85, 0.17, 0.35], fog: 0xd8935f, exposure: 0.9, tint: [1.05, 0.98, 0.9], night: 0, sunSize: 0.0012, cloud: 0xffc8a0 },
     night:  { top: 0x02040b, hor: 0x0e1832, ground: 0x05070a, sun: 0xdfe6ff, sunI: 1.6, hemi: 0.4, sunDir: [0.25, 0.85, -0.35], fog: 0x070b16, exposure: 1.1, tint: [0.96, 0.99, 1.06], night: 1, sunSize: 0.0003, cloud: 0x2a3550 },
   };
   const THEME = {
@@ -122,6 +122,10 @@
 
     // ---- geometry helpers ----
     const ribbon = (s0, s1, step, la, lb, ya, yb, mat, uLen = 20, opts = {}) => {
+      // keep winding front-facing from above (left edge must be the smaller offset),
+      // otherwise double-sided materials flip the normal and the surface renders black
+      const at = (f, x) => (typeof f === 'function' ? f(x) : f);
+      if (at(la, s0) > at(lb, s0)) { [la, lb] = [lb, la]; [ya, yb] = [yb, ya]; }
       const pos = [], uv = [], nor = [], idx = [];
       let n = 0;
       for (let s = s0; ; s += step) {
@@ -284,7 +288,7 @@
     const upf = new T.Mesh(new T.BoxGeometry(pLen * 0.72, 4.5, 15), glass); upf.position.set(pb.x, 11.2, pb.z); upf.rotation.y = -pb.h; upf.castShadow = true; scene.add(upf);
     const roof = new T.Mesh(new T.BoxGeometry(pLen * 0.75, 0.5, 18), facade); roof.position.set(pb.x, 13.7, pb.z); roof.rotation.y = -pb.h; scene.add(roof);
     for (let gi = 0; gi < nG; gi++) {
-      const s = pIn + pLen * 0.19 + gi * gW + gW / 2, q = P(s, ps * 31.9);
+      const s = pIn + tr.boxOffset(gi), q = P(s, ps * 31.9);
       const door = new T.Mesh(new T.PlaneGeometry(gW - 1.2, 5.2), new T.MeshStandardMaterial({ color: 0x111316, emissive: night ? 0xfff2dd : 0x000000, emissiveIntensity: night ? 0.6 : 0, roughness: 0.6, side: T.DoubleSide }));
       door.position.set(q.x, 2.7, q.z); door.rotation.y = -q.h + Math.PI / 2; scene.add(door);
       const band = new T.Mesh(new T.PlaneGeometry(gW - 0.4, 1.1), new T.MeshStandardMaterial({ color: PW.TEAMS[gi].color, emissive: PW.TEAMS[gi].color, emissiveIntensity: night ? 0.7 : 0.15, roughness: 0.5, side: T.DoubleSide }));
@@ -507,6 +511,7 @@
       scene.add(m.root);
       V.cars.set(c.id, { ...m, lat: c.grid % 2 ? 2.6 : -2.6, yaw: 0, spin: 0, v: 0, acc: 0, heat: 0, steer: 0, passSide: 3 });
     });
+    if (PW.Crew.ok) PW.Crew.build(scene, race, P);
     V.wheel = V.wheel || PW.Car3D.makeWheel();
     V.wheel.g.visible = false;
     V.wheel.g.traverse((o) => { if (o.isMesh) o.userData.shared = true; });
@@ -627,7 +632,9 @@
       const manual = c.manual && c.state === 'run';
       if (R) m.lat = R.lat; else if (manual) m.lat = c.dlat; else m.lat += (target - m.lat) * (c.state === 'pit' ? 1 : Math.min(1, simDt * 1.6));
       const q = V.P(s, m.lat);
-      m.root.position.set(q.x, 0, q.z);
+      const pv = R ? null : PW.Crew.carVisual(c);
+      m.root.position.set(q.x, pv ? pv.lift : 0, q.z);
+      if (pv || m.wasOff) { m.wasOff = !!pv; m.wheels.forEach((wh, i) => (wh.w.visible = !(pv && pv.off[i]))); }
       const yaw = R ? R.yaw : q.h + (manual ? c.psi : 0) + (c.state === 'dnf' ? 0.9 : 0);
       m.yaw = yaw; m.root.rotation.y = -yaw;
       const v = c.speed || 0, acc = simDt > 0 ? (v - m.v) / simDt : 0;
@@ -641,7 +648,7 @@
       const steer = R ? R.steer : manual ? (PW.Drive.input.steer * 0.3) / (1 + v / 28) : Math.atan(3.6 * k);
       m.steer += (steer - m.steer) * Math.min(1, dtReal * 10);
       for (const wh of m.wheels) { wh.w.rotation.z = -m.spin; if (wh.front) wh.pivot.rotation.y = -m.steer; }
-      m.setCompound(c.compound);
+      m.setCompound(pv ? pv.compound : c.compound);
       const ss = PW.mod(s, L), inZone = tr.zones.some((z) => ss > z.s0 && ss < z.s1);
       m.drs = R ? R.drs : manual ? PW.Drive.hud.drs : drsOn && inZone && c.state === 'run' && c.aheadGapT < 1.0;
       m.flap.rotation.z = m.drs ? 0.6 : 0;
@@ -680,6 +687,7 @@
       }
     }
     V.smoke.update(pDt); V.sparks.update(pDt);
+    if (PW.Crew.ok) PW.Crew.update(race, pDt, hdr);
 
     const scDist = rp ? (rp.sc >= 0 ? rp.sc : null) : race.flag === 'sc' && race.sc ? race.sc.dist : null;
     if (scDist !== null) {
@@ -751,6 +759,8 @@
         focus = race.cars[V.focusId];
       }
       cam = V.mode === 'director' ? V.dir.mode : V.mode;
+      const pl = race.player, pp = pl && pl.state === 'pit' && pl.pit;
+      if (V.mode === 'director' && pp && (pp.phase === 'stop' || (pp.phase === 'in' && pp.box - pl.dist < 120) || (pp.phase === 'out' && pl.dist - pp.box < 25))) { cam = 'pitcam'; focus = pl; }
       const m = V.cars.get(focus.id), p = m.root.position;
       m.root.updateMatrixWorld(true);
       const fw = tmpV.set(Math.cos(m.yaw), 0, Math.sin(m.yaw));
@@ -777,6 +787,14 @@
         V.camera.fov += (34 - V.camera.fov) * ease(2);
         V.camPos.lerp(tmpV2.set(p.x + Math.cos(V.heliA) * 85, 60, p.z + Math.sin(V.heliA) * 85), ease(2.5));
         V.camLook.lerp(p.clone().setY(1), ease(6));
+      } else if (cam === 'pitcam') {
+        // fixed broadcast camera at the front corner of the team's box
+        const tmB = PW.Crew.teams[PW.TEAMS.indexOf(focus.team)], q = tmB.car, ps = tr.pitSide, ch = Math.cos(q.h), sh = Math.sin(q.h);
+        const at = (lx, lz) => [q.x + lx * ch - lz * sh, q.z + lx * sh + lz * ch];
+        const [cx2, cz2] = at(10.5, -ps * 7.5), [lx2, lz2] = at(-0.4, ps * 0.6);
+        V.camera.fov = 38;
+        V.camPos.lerp(tmpV2.set(cx2, 3.8, cz2), ease(4));
+        V.camLook.lerp(tmpV2.set(lx2, 0.45, lz2), ease(6));
       } else {
         const s = PW.mod(focus.dist, L), ahead = (sp) => PW.mod(sp.s - s, L);
         const d0 = V.spot ? Math.hypot(V.spot.x - p.x, V.spot.z - p.z) : Infinity;

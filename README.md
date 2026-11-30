@@ -14,6 +14,7 @@ gives you the best expected finish, along with the full spread of finishing posi
 ![Night race](docs/night.png)
 ![Rain](docs/rain.png)
 ![Replay](docs/replay.png)
+![Pit stop](docs/pitstop.png)
 
 ## Two ways to race
 
@@ -31,6 +32,10 @@ Everything is generated in code (no image assets), on Three.js:
 - **Scenery per circuit:** sea and a city skyline at Porto Azul, snow-capped peaks and pines at Kaltberg, cherry blossom and a torii gate at Sakura Hills, plus clouds.
 - **Particles and weather:** rooster-tail spray, lock-up smoke, gravel dust, skid-block sparks, rain streaks and raindrops on the lens.
 - **Quality levels:** Low, High or Ultra (`Q`).
+
+## Pit crews
+
+Every team has its own box in front of its garage. Boxes are spread along the pit lane, and because the lane speed is constant, where you stop doesn't change the time lost. A 17-person crew waits at each garage: 4 wheel guns, 4 off, 4 on, front and rear jacks, 2 side stabilisers and the lollipop. When their car comes down the lane they sprint to their stations. The stop then follows a timeline: jacks lift the car, old wheels come off and are carried away, new wheels in the new compound colour go on, jacks drop, and the lollipop turns green for the release. On a slow stop one corner visibly takes longer. Crews, tyres, guns and jacks are drawn with instanced meshes, so all 170 people cost about 10 draw calls. In Director mode your own stop gets a pit-lane camera and a broadcast stop timer, and team radio reports the stop time.
 
 ## Slow-motion replays
 
