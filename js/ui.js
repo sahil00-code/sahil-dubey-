@@ -142,6 +142,12 @@
         try { PW.View3D.init($('view3d'), $('lens')); PW.View3D.build(race, cfg.tod || 'day'); this.syncQuality(); }
         catch (e) { console.error(e); PW.View3D.ok = false; this.setView('map'); }
       }
+      PW.Replay.reset(race);
+      PW.Replay.auto = !cfg.drive && this.autoReplay !== false;
+      PW.Replay.onEvent = () => this.renderReplayMenu();
+      this.renderReplayMenu();
+      document.querySelector('.trackwrap').classList.remove('replay-on');
+      $('replayBadge').classList.add('hidden');
       this.startSeq = { t: 0, lit: 0, out: 5.2 + Math.random() * 1.8 };
       $('lights').classList.remove('hidden');
       $('lights').querySelectorAll('.pod').forEach((p) => p.classList.remove('on'));
@@ -172,14 +178,21 @@
     frame(dt, ts) {
       const race = this.race;
       if (!race) return;
-      let simDt = 0;
-      if (this.startSeq) this.stepLights(dt);
+      let simDt = 0, rp = null;
+      if (PW.Replay.active) {
+        rp = PW.Replay.update(this.paused ? 0 : dt);
+        if (!rp) this.endReplay(); else this.replayHud(rp);
+      }
+      if (rp) { /* the race waits while the replay plays */ }
+      else if (this.startSeq) this.stepLights(dt);
       else if (!this.paused && !race.over) {
         let sim = (simDt = dt * this.speed);
-        while (sim > 1e-6) { const h = Math.min(0.05, sim); race.step(h); sim -= h; }
+        while (sim > 1e-6) { const h = Math.min(0.05, sim); race.step(h); PW.Replay.record(race); sim -= h; }
+        const ev = this.view === '3d' && PW.View3D.ok ? PW.Replay.maybeAuto(race) : null;
+        if (ev) this.startReplay(ev);
       }
-      if (this.view === 'map') this.drawTrack(dt, ts);
-      else this.render3d(dt, simDt, ts);
+      if (this.view === 'map' && !rp) this.drawTrack(dt, ts);
+      else this.render3d(dt, rp ? rp.simDt : simDt, ts, rp);
       if (ts - this.lastPanel > 180) { this.lastPanel = ts; this.renderPanels(); }
       if (ts - this.lastChart > 500) { this.lastChart = ts; this.drawChart(); this.drawWeather(); }
     },
@@ -206,6 +219,49 @@
         if (V.ok && V.scene) { V.shot = 'live'; V.dir.mode = 'chase'; V.dir.t = 0; V.dir.next = 7; V.focusId = this.race.player.id; }
         if (this.cfg.drive) { if (V.ok) this.setCam('chase'); this.flashDrive('GO! GO! GO!  Hold ↑ / W', 'info', 2600); }
       }
+    },
+
+    startReplay(ev) {
+      if (!PW.View3D.ok || !PW.View3D.scene || PW.Replay.active || this.startSeq) return;
+      if (this.view !== '3d') this.setView('3d');
+      if (!PW.Replay.start(ev)) return;
+      $('replayMenu').classList.add('hidden');
+      this.stinger();
+      const X = this.race.cars[ev.x], Y = this.race.cars[ev.y];
+      $('replayCap').textContent = `${X.code} passes ${Y.code} for P${ev.pos} · Lap ${ev.lap}`;
+      $('replayBadge').classList.remove('hidden');
+      document.querySelector('.trackwrap').classList.add('replay-on');
+      PW.Audio.beep(660, 0.12, 0.12);
+    },
+    endReplay() {
+      this.stinger();
+      $('replayBadge').classList.add('hidden');
+      document.querySelector('.trackwrap').classList.remove('replay-on');
+      this.focusKey = null;
+      if (this.cfg && this.cfg.drive && PW.View3D.ok) this.setCam(PW.View3D.mode);
+    },
+    stinger() {
+      const st = $('stinger');
+      st.classList.remove('go'); void st.offsetWidth; st.classList.add('go');
+      PW.Audio.beep(220, 0.25, 0.06);
+    },
+    replayHud(rp) {
+      $('replaySpeed').textContent = rp.speed < 0.9 ? `SLOW-MO ${rp.speed.toFixed(2)}×` : '';
+      $('replayBar').style.width = Math.min(100, rp.progress * 100) + '%';
+    },
+    renderReplayMenu() {
+      const R = PW.Replay, race = this.race;
+      $('replayCount').textContent = R.events.length;
+      const menu = $('replayMenu');
+      if (menu.classList.contains('hidden') || !race) return;
+      const items = R.events.slice().reverse().map((e, i) => {
+        const X = race.cars[e.x], Y = race.cars[e.y];
+        return `<button class="rm-item" data-i="${R.events.length - 1 - i}"><span class="c" style="background:${X.color}"></span><span>${esc(X.code)} passes ${esc(Y.code)} for P${e.pos}</span><small>L${e.lap}</small></button>`;
+      }).join('');
+      menu.innerHTML = `<label class="rm-auto"><input type="checkbox" id="replayAuto" ${R.auto ? 'checked' : ''}> Auto-replay big moments${this.cfg && this.cfg.drive ? ' (pauses your driving)' : ''}</label>` +
+        (items || '<div class="rm-empty">No overtakes recorded yet. Passes from the last 60 seconds of racing appear here.</div>');
+      $('replayAuto').onchange = (e) => { R.auto = e.target.checked; this.autoReplay = e.target.checked; };
+      menu.querySelectorAll('.rm-item').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); this.startReplay(R.events[+b.dataset.i]); }));
     },
 
     syncQuality() { $('qualityBtn').textContent = (PW.View3D.quality || 'high').toUpperCase(); },
@@ -243,6 +299,9 @@
         b.addEventListener('pointerleave', on(false)); b.addEventListener('pointercancel', on(false));
         b.addEventListener('contextmenu', (e) => e.preventDefault());
       });
+      $('replayBtn').onclick = (e) => { e.stopPropagation(); $('replayMenu').classList.toggle('hidden'); this.renderReplayMenu(); };
+      document.addEventListener('click', (e) => { if (!e.target.closest('.replay-wrap')) $('replayMenu').classList.add('hidden'); });
+      $('replaySkip').onclick = () => { PW.Replay.stop(); this.endReplay(); };
       $('qualityBtn').onclick = () => {
         const V = PW.View3D; if (!V.ok || !V.renderer) return;
         const order = ['low', 'high', 'ultra'];
@@ -262,10 +321,10 @@
       document.querySelectorAll('#camTabs button').forEach((b) => b.classList.toggle('on', b.dataset.c === c));
     },
 
-    render3d(dt, simDt, ts) {
+    render3d(dt, simDt, ts, rp) {
       const V = PW.View3D, race = this.race;
       if (!V.ok || !V.scene) return;
-      const res = V.render(dt, simDt, ts, this.paused || !!this.startSeq);
+      const res = V.render(dt, simDt, ts, this.paused || !!this.startSeq, rp);
       if (!res || !res.focus) return;
       const f = res.focus, tel = res.tel;
       // HUD
@@ -281,8 +340,8 @@
         $('hudThr').style.width = tel.thr * 100 + '%';
         $('hudBrk').style.width = tel.brk * 100 + '%';
         $('hudDrs').classList.toggle('on', f.manual ? PW.Drive.hud.drs : !!res.drs);
-        $('hudTime').textContent = f.state === 'run' || f.state === 'pit' ? PW.fmtLap(Math.max(0, race.t - f.lapStart)).replace(/\d$/, '') : '';
-        this.driveStatus();
+        if (!rp) $('hudTime').textContent = f.state === 'run' || f.state === 'pit' ? PW.fmtLap(Math.max(0, race.t - f.lapStart)).replace(/\d$/, '') : '';
+        if (!rp) this.driveStatus();
         const ht = $('hudTyre'); ht.className = 'tyre-ico ' + f.compound; ht.textContent = f.compound;
         $('hudWear').textContent = Math.round(f.wear) + '%';
         const camName = { tv: 'TV camera', chase: 'Chase cam', cockpit: 'Cockpit', onboard: 'T-cam', heli: 'Helicopter', grid: 'Starting grid' }[res.cam] || '';
@@ -306,7 +365,8 @@
         else { vol = PW.clamp(45 / Math.max(1, d), 0.05, 0.9); dop = PW.clamp(340 / (340 + vr), 0.75, 1.3); }
         if (this.paused || race.over) vol = 0;
         if (this.speed > 8) vol *= 0.35;
-        const rpm = this.startSeq ? 9000 + Math.sin(ts / 90) * 1500 + this.startSeq.lit * 300 : tel.rpm;
+        let rpm = this.startSeq ? 9000 + Math.sin(ts / 90) * 1500 + this.startSeq.lit * 300 : tel.rpm;
+        if (rp) { rpm *= 0.5 + 0.5 * rp.speed; dop *= 0.6 + 0.4 * rp.speed; } // slow-mo drops the pitch
         const wind = PW.clamp(tel.kmh / 320, 0, 1) * (res.cam === 'onboard' || res.cam === 'cockpit' ? 1 : 0.3) + race.wx.rain * 0.7;
         PW.Audio.update(rpm, vol, dop, this.paused ? 0 : wind);
       }
@@ -375,6 +435,9 @@
         b.addEventListener('pointerleave', on(false)); b.addEventListener('pointercancel', on(false));
         b.addEventListener('contextmenu', (e) => e.preventDefault());
       });
+      $('replayBtn').onclick = (e) => { e.stopPropagation(); $('replayMenu').classList.toggle('hidden'); this.renderReplayMenu(); };
+      document.addEventListener('click', (e) => { if (!e.target.closest('.replay-wrap')) $('replayMenu').classList.add('hidden'); });
+      $('replaySkip').onclick = () => { PW.Replay.stop(); this.endReplay(); };
       $('qualityBtn').onclick = () => {
         const V = PW.View3D; if (!V.ok || !V.renderer) return;
         const order = ['low', 'high', 'ultra'];
@@ -419,6 +482,8 @@
         else if (e.key === 'o' || e.key === 'O') this.runOracle();
         else if (e.key === 't' || e.key === 'T') $('theaterBtn').click();
         else if (e.key === 'q' || e.key === 'Q') $('qualityBtn').click();
+        else if (e.key === 'p' || e.key === 'P') { const ev = PW.Replay.events[PW.Replay.events.length - 1]; if (ev) this.startReplay(ev); }
+        else if (e.key === 'Escape' && PW.Replay.active) { PW.Replay.stop(); this.endReplay(); }
         else if ((e.key === 'r' || e.key === 'R') && this.cfg && this.cfg.drive) PW.Drive.recover(this.race, this.race.player);
         else if (e.key === 'm' || e.key === 'M') $('soundBtn').click();
         else if ((e.key === 'c' || e.key === 'C') && PW.View3D.ok) {

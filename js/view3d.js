@@ -599,14 +599,17 @@
   };
 
   const tmpV = new T.Vector3(), tmpV2 = new T.Vector3(), tmpC = new T.Color();
-  V.render = function (dtReal, simDt, ts, paused) {
+  // rp (optional) = a replay frame from PW.Replay.update(): cars are drawn from it instead of the live sim
+  V.render = function (dtReal, simDt, ts, paused, rp) {
     const race = V.race;
     if (!race || !V.scene) return null;
     const tr = race.track, L = tr.L, w = race.wx.w, rain = race.wx.rain;
     const green = race.flag === 'green', drsOn = green && race.leaderLap >= 2;
     const hdr = V.post ? 1 : 0, camP = V.camera.position, detailD = V.Q.detail, pDt = paused ? 0 : dtReal;
 
-    for (const c of race.cars) {
+    for (const c0 of race.cars) {
+      const R = rp && rp.cars[c0.id];
+      const c = R ? Object.assign(Object.create(c0), { dist: R.dist, speed: R.speed, state: R.state, compound: R.compound, manual: false, passTarget: -1, dnfT: R.hidden ? -1e9 : race.t }) : c0;
       const m = V.cars.get(c.id);
       if (c.state === 'dnf' && race.t - c.dnfT > 150) { m.root.visible = false; continue; }
       m.root.visible = true;
@@ -622,10 +625,10 @@
         if (c.lap === 0 && race.t < 14) target = (c.grid % 2 ? 2.6 : -2.6) * Math.max(0, 1 - race.t / 9) + target * Math.min(1, race.t / 9);
       }
       const manual = c.manual && c.state === 'run';
-      if (manual) m.lat = c.dlat; else m.lat += (target - m.lat) * (c.state === 'pit' ? 1 : Math.min(1, simDt * 1.6));
+      if (R) m.lat = R.lat; else if (manual) m.lat = c.dlat; else m.lat += (target - m.lat) * (c.state === 'pit' ? 1 : Math.min(1, simDt * 1.6));
       const q = V.P(s, m.lat);
       m.root.position.set(q.x, 0, q.z);
-      const yaw = q.h + (manual ? c.psi : 0) + (c.state === 'dnf' ? 0.9 : 0);
+      const yaw = R ? R.yaw : q.h + (manual ? c.psi : 0) + (c.state === 'dnf' ? 0.9 : 0);
       m.yaw = yaw; m.root.rotation.y = -yaw;
       const v = c.speed || 0, acc = simDt > 0 ? (v - m.v) / simDt : 0;
       m.acc += (acc - m.acc) * Math.min(1, dtReal * 8); m.v = v;
@@ -635,12 +638,12 @@
       m.thr = m.acc > -3 ? Math.min(1, 0.55 + m.acc / 20) : 0;
       m.brk = m.acc < -6 ? Math.min(1, -m.acc / 40) : 0;
       m.spin += (v * simDt) / 0.365;
-      const steer = manual ? (PW.Drive.input.steer * 0.3) / (1 + v / 28) : Math.atan(3.6 * k);
+      const steer = R ? R.steer : manual ? (PW.Drive.input.steer * 0.3) / (1 + v / 28) : Math.atan(3.6 * k);
       m.steer += (steer - m.steer) * Math.min(1, dtReal * 10);
       for (const wh of m.wheels) { wh.w.rotation.z = -m.spin; if (wh.front) wh.pivot.rotation.y = -m.steer; }
       m.setCompound(c.compound);
       const ss = PW.mod(s, L), inZone = tr.zones.some((z) => ss > z.s0 && ss < z.s1);
-      m.drs = manual ? PW.Drive.hud.drs : drsOn && inZone && c.state === 'run' && c.aheadGapT < 1.0;
+      m.drs = R ? R.drs : manual ? PW.Drive.hud.drs : drsOn && inZone && c.state === 'run' && c.aheadGapT < 1.0;
       m.flap.rotation.z = m.drs ? 0.6 : 0;
       m.heat = PW.clamp(m.heat + (m.brk > 0.5 && v > 30 ? dtReal * 2.2 : -dtReal * 0.6), 0, 1);
       for (const d of m.discs) d.emissiveIntensity = m.heat * (hdr ? 4 : 1);
@@ -678,8 +681,9 @@
     }
     V.smoke.update(pDt); V.sparks.update(pDt);
 
-    if (race.flag === 'sc' && race.sc) {
-      const q = V.P(race.sc.dist, 0);
+    const scDist = rp ? (rp.sc >= 0 ? rp.sc : null) : race.flag === 'sc' && race.sc ? race.sc.dist : null;
+    if (scDist !== null) {
+      const q = V.P(scDist, 0);
       V.sc.visible = true; V.sc.position.set(q.x, 0, q.z); V.sc.rotation.y = -q.h;
       const on = Math.floor(ts / 180) % 2, k = hdr ? 12 : 1;
       V.sc.userData.la.color.setRGB(on ? k : 0.1, on ? k * 0.5 : 0.05, 0); V.sc.userData.lb.color.setRGB(0, on ? 0.05 : k * 0.6, on ? 0.1 : k);
@@ -702,7 +706,31 @@
 
     // director & cameras
     let focus = race.cars[V.focusId] || race.player, cam = 'grid';
-    if (V.shot === 'grid') {
+    if (rp) {
+      // replay shots: low tracking camera alongside, low chase, trackside zoom at the pass point
+      cam = rp.cam.mode; focus = race.cars[rp.cam.focus];
+      const m = V.cars.get(focus.id), p = m.root.position, fw = tmpV.set(Math.cos(m.yaw), 0, Math.sin(m.yaw));
+      const snap = rp.cut, ease = (a) => (snap ? 1 : Math.min(1, dtReal * a));
+      if (cam === 'rside') {
+        const side = m.lat > 0 ? 1 : -1; // on the overtaking car's side
+        V.camera.fov = 38;
+        V.camPos.lerp(tmpV2.set(p.x - fw.z * 8.5 * side + fw.x * 2, 1.0, p.z + fw.x * 8.5 * side + fw.z * 2), ease(6));
+        V.camLook.lerp(tmpV2.copy(p).addScaledVector(fw, -1.5).setY(0.55), ease(10));
+      } else if (cam === 'rchase') {
+        V.camera.fov = 48;
+        V.camPos.lerp(tmpV2.copy(p).addScaledVector(fw, -9.5).setY(1.5), ease(7));
+        V.camLook.lerp(tmpV2.copy(p).addScaledVector(fw, 14).setY(0.8), ease(10));
+      } else {
+        if (snap || !V.rtvPos) {
+          const k = tr.kap[Math.floor(PW.mod(rp.cam.s, L) / tr.ds) % tr.K], q = V.P(rp.cam.s, (Math.abs(k) > 1 / 500 ? -Math.sign(k) : 1) * 12.5);
+          V.rtvPos = new T.Vector3(q.x, 1.4, q.z);
+        }
+        V.camPos.copy(V.rtvPos);
+        V.camLook.lerp(tmpV2.copy(p).setY(0.7), ease(12));
+        V.camera.fov = PW.clamp((2 * Math.atan(5.5 / V.camPos.distanceTo(p)) * 180) / Math.PI, 6, 60);
+      }
+      V.wheel.g.visible = false;
+    } else if (V.shot === 'grid') {
       const q = V.P(34, 0), bq = V.P(-90, 0), sweep = Math.min(1, (V.gridT += dtReal) / 9);
       V.camera.fov = 36;
       V.camPos.set(q.x + q.nx * (10 - sweep * 6), 2 + sweep * 3.5, q.z + q.nz * (10 - sweep * 6));
@@ -795,7 +823,12 @@
     if (V.lens) V.lens.update(pDt, rain, focus ? focus.speed || 0 : 0, cam === 'cockpit' || cam === 'onboard' || cam === 'chase');
 
     const kmhF = focus ? (focus.speed || 0) * 3.6 : 0;
-    if (V.post) {
+    if (V.post && rp) {
+      V.post.render(V.scene, V.camera, {
+        exposure: V.tod.exposure * 0.95 * (1 - rain * 0.15), bloom: V.todName === 'night' ? 0.85 : 0.35, threshold: V.todName === 'night' ? 0.95 : 1.8,
+        vignette: 0.6, grain: 0.035, blur: 0, sat: 0.92 - rain * 0.2, contrast: 1.12, tint: tmpC.setRGB(...V.tod.tint),
+      });
+    } else if (V.post) {
       const blur = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' ? PW.clamp((kmhF - 190) / 140, 0, 1) * (V.quality === 'ultra' ? 0.55 : 0.3) : 0;
       V.post.render(V.scene, V.camera, {
         exposure: V.tod.exposure * (1 - rain * 0.15), bloom: V.todName === 'night' ? 0.9 : 0.45, threshold: V.todName === 'night' ? 0.9 : 1.4,
@@ -809,6 +842,7 @@
     }
     const fm = focus ? V.cars.get(focus.id) : null;
     if (fm && cam === 'cockpit') V.wheel.update(V.telemetry(focus, fm), { drs: fm.drs, pos: 'P' + race.positionOf(focus), lap: `L${Math.min(race.laps, focus.lap + 1)}/${race.laps}` }, ts);
-    return { focus, cam, drs: fm ? fm.drs : false, tel: focus ? V.telemetry(focus, fm) : null, camDist: fm ? V.camPos.distanceTo(fm.root.position) : 50 };
+    const fSrc = rp && focus ? { speed: rp.cars[focus.id].speed, state: rp.cars[focus.id].state } : focus;
+    return { focus, cam, drs: fm ? fm.drs : false, tel: focus ? V.telemetry(fSrc, fm) : null, camDist: fm ? V.camPos.distanceTo(fm.root.position) : 50 };
   };
 })(window.PW);

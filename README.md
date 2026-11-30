@@ -13,6 +13,7 @@ gives you the best expected finish, along with the full spread of finishing posi
 ![Helicopter](docs/heli.png)
 ![Night race](docs/night.png)
 ![Rain](docs/rain.png)
+![Replay](docs/replay.png)
 
 ## Two ways to race
 
@@ -30,6 +31,14 @@ Everything is generated in code (no image assets), on Three.js:
 - **Scenery per circuit:** sea and a city skyline at Porto Azul, snow-capped peaks and pines at Kaltberg, cherry blossom and a torii gate at Sakura Hills, plus clouds.
 - **Particles and weather:** rooster-tail spray, lock-up smoke, gravel dust, skid-block sparks, rain streaks and raindrops on the lens.
 - **Quality levels:** Low, High or Ultra (`Q`).
+
+## Slow-motion replays
+
+Every car's position, line, heading, speed, steering, tyres and DRS are recorded each simulation step into a 60-second buffer. Overtakes are detected from changes in on-track order (your own passes in Driver mode count too; pit-stop shuffles don't, and a pass must stick for a second). A replay opens with a logo wipe and plays with a speed ramp that slows to about 0.3× at the moment of the pass. It cuts from a low tracking shot alongside, to a low chase camera, to a trackside zoom at the pass point, and the engine note drops in pitch. The race waits while it plays.
+
+- **Strategist mode:** big moments (you, or the podium places) replay automatically, at most every 35 seconds of racing.
+- **Driver mode:** never interrupts you; open **⟲ Replays** or press `P`.
+- The **⟲ Replays** menu lists recent overtakes. `Esc` skips.
 
 ## Cinematic broadcast mode
 
@@ -78,6 +87,8 @@ Then go to http://localhost:8000.
 | `T` | Theatre mode |
 | `M` | Sound on / off |
 | `Q` | Graphics quality |
+| `P` | Replay the last overtake |
+| `Esc` | Skip replay |
 
 The **AI race engineer** toggle hands pit calls to the built-in strategist. Watch it, then try to beat it.
 
