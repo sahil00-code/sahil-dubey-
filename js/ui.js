@@ -1,0 +1,724 @@
+// PITWALL — user interface: setup, live rendering, strategist console, oracle, results.
+(function (PW) {
+  const $ = (id) => document.getElementById(id);
+  const C = PW.COMPOUNDS;
+  const DPR = () => Math.min(2, window.devicePixelRatio || 1);
+  const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  const tyre = (c, age) => `<i class="tyre-ico ${c}">${c}</i>${age != null ? `<span class="tyre-age">${age}</span>` : ''}`;
+  const fmtClock = (s) => {
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = Math.floor(s % 60);
+    return `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}`;
+  };
+  const rainWord = (r) => (r < 0.05 ? 'Dry' : r < 0.35 ? 'Light rain' : r < 0.7 ? 'Rain' : 'Heavy rain');
+
+  const UI = (PW.UI = {
+    race: null, speed: 4, paused: false, pitChoice: 'H', gapMode: 'int', chartTab: 'gaps',
+    oracle: null, oracleBusy: false, cfg: null, lastPanel: 0, lastChart: 0, drops: [],
+    trackCache: {},
+
+    // ======================= setup =======================
+    init() {
+      this.sel = { circuit: 'porto', team: 'nov', laps: 25, weather: 'mixed', tyre: 'M' };
+      this.buildSetup();
+      this.bindControls();
+      const ro = new ResizeObserver(() => this.layout());
+      ['trackCanvas', 'chartCanvas', 'wxCanvas'].forEach((id) => ro.observe($(id)));
+      let last = performance.now();
+      const loop = (ts) => {
+        const dt = Math.min(0.1, (ts - last) / 1000);
+        last = ts;
+        this.frame(dt, ts);
+        requestAnimationFrame(loop);
+      };
+      requestAnimationFrame(loop);
+    },
+
+    getTrack(id) {
+      if (!this.trackCache[id]) this.trackCache[id] = PW.buildTrack(PW.CIRCUITS.find((c) => c.id === id));
+      return this.trackCache[id];
+    },
+
+    buildSetup() {
+      const cp = $('circuitPick');
+      cp.innerHTML = PW.CIRCUITS.map((c) => `
+        <button class="ccard" data-id="${c.id}">
+          <canvas></canvas>
+          <div class="nm">${esc(c.name)}</div><div class="pl">${esc(c.place)}</div>
+          <div class="bl">${esc(c.blurb)}</div>
+          <div class="st"><span>${(c.length / 1000).toFixed(2)} km</span><span>pit loss ${c.pitLoss}s</span><span>wear ×${c.abrasion}</span></div>
+        </button>`).join('');
+      cp.querySelectorAll('.ccard').forEach((b) => {
+        b.onclick = () => { this.sel.circuit = b.dataset.id; this.refreshSetup(); };
+      });
+      const tp = $('teamPick');
+      tp.innerHTML = PW.TEAMS.map((t) => {
+        const stars = Math.max(1, 5 - Math.round(t.perf / 0.35));
+        return `<button class="tcard" data-id="${t.id}" style="--c:${t.color}">
+          <span class="nm">${esc(t.name)}</span>
+          <span class="dr">${esc(t.drivers[0][0])}</span>
+          <span class="stars">${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}</span></button>`;
+      }).join('');
+      tp.querySelectorAll('.tcard').forEach((b) => {
+        b.onclick = () => { this.sel.team = b.dataset.id; this.refreshSetup(); };
+      });
+      const seg = (id, key, num) => $(id).querySelectorAll('button').forEach((b) => {
+        b.onclick = () => { this.sel[key] = num ? +b.dataset.v : b.dataset.v; this.refreshSetup(); };
+      });
+      seg('lapsPick', 'laps', true); seg('wxPick', 'weather'); seg('tyrePick', 'tyre');
+      $('startBtn').onclick = () => this.start({ ...this.sel, autoEngineer: false });
+      this.refreshSetup();
+      requestAnimationFrame(() => this.drawPreviews());
+    },
+
+    refreshSetup() {
+      const s = this.sel;
+      document.querySelectorAll('#circuitPick .ccard').forEach((b) => b.classList.toggle('on', b.dataset.id === s.circuit));
+      document.querySelectorAll('#teamPick .tcard').forEach((b) => b.classList.toggle('on', b.dataset.id === s.team));
+      const mark = (id, v) => $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v == v));
+      mark('lapsPick', s.laps); mark('wxPick', s.weather); mark('tyrePick', s.tyre);
+    },
+
+    drawPreviews() {
+      document.querySelectorAll('#circuitPick .ccard').forEach((b) => {
+        const cv = b.querySelector('canvas'), tr = this.getTrack(b.dataset.id);
+        const w = cv.clientWidth || 280, h = cv.clientHeight || 110, d = DPR();
+        cv.width = w * d; cv.height = h * d;
+        const g = cv.getContext('2d');
+        g.scale(d, d);
+        const X = this.fit(tr, w, h, 10);
+        g.lineJoin = g.lineCap = 'round';
+        const path = new Path2D();
+        for (let i = 0; i <= tr.K; i += 3) { const k = i % tr.K, p = X(tr.x[k], tr.y[k]); i ? path.lineTo(p[0], p[1]) : path.moveTo(p[0], p[1]); }
+        path.closePath();
+        g.strokeStyle = '#2a3242'; g.lineWidth = 7; g.stroke(path);
+        g.strokeStyle = '#e8ecf3'; g.lineWidth = 2; g.stroke(path);
+        const s0 = X(tr.x[0], tr.y[0]);
+        g.fillStyle = '#ff2a1f'; g.beginPath(); g.arc(s0[0], s0[1], 4, 0, 7); g.fill();
+      });
+    },
+
+    fit(tr, w, h, pad) {
+      const b = tr.bbox, bw = b.maxx - b.minx, bh = b.maxy - b.miny;
+      const sc = Math.min((w - 2 * pad) / bw, (h - 2 * pad) / bh);
+      const ox = (w - bw * sc) / 2, oy = (h - bh * sc) / 2;
+      const f = (x, y) => [ox + (x - b.minx) * sc, oy + (y - b.miny) * sc];
+      f.sc = sc;
+      return f;
+    },
+
+    // ======================= race lifecycle =======================
+    start(cfg) {
+      this.cfg = cfg;
+      const race = (this.race = new PW.Race(cfg));
+      $('setupModal').classList.add('hidden');
+      $('resultModal').classList.add('hidden');
+      $('radioFeed').innerHTML = '';
+      this.oracle = null; this.oracleBusy = false;
+      $('oracleBody').innerHTML = '';
+      $('oracleSub').textContent = 'Simulates hundreds of possible race futures for each call you could make. Runs every lap.';
+      race.radio.forEach((m) => this.pushRadio(m));
+      race.onRadio = (m) => this.pushRadio(m);
+      race.onPlayerLap = () => { if ($('oracleAuto').checked) this.runOracle(); };
+      race.onFlag = () => { if ($('oracleAuto').checked) this.runOracle(); };
+      race.onFinish = () => setTimeout(() => this.showResults(), 1200);
+      $('autoEng').checked = race.autoEngineer;
+      const P = race.player;
+      $('cpDriver').innerHTML = `<span style="color:${P.color}">■</span> ${esc(P.name)} · ${esc(P.team.name)}`;
+      $('hdrCircuit').textContent = `${race.def.name} — ${race.def.place}`;
+      this.pitChoice = PW.bestDry(P, race.R, race.laps / 2);
+      this.paused = false; this.setSpeed(this.speed || 4);
+      this.layout();
+      this.renderPanels();
+    },
+
+    setSpeed(v) {
+      if (v === 0) this.paused = !this.paused;
+      else { this.speed = v; this.paused = false; }
+      this.syncSpeed();
+    },
+
+    syncSpeed() {
+      document.querySelectorAll('#speedCtl button').forEach((b) => {
+        const s = +b.dataset.speed;
+        b.classList.toggle('on', s === 0 ? this.paused : !this.paused && s === this.speed);
+      });
+    },
+
+    frame(dt, ts) {
+      const race = this.race;
+      if (!race) return;
+      if (!this.paused && !race.over) {
+        let sim = dt * this.speed;
+        while (sim > 1e-6) { const h = Math.min(0.05, sim); race.step(h); sim -= h; }
+      }
+      this.drawTrack(dt, ts);
+      if (ts - this.lastPanel > 180) { this.lastPanel = ts; this.renderPanels(); }
+      if (ts - this.lastChart > 500) { this.lastChart = ts; this.drawChart(); this.drawWeather(); }
+    },
+
+    // ======================= controls =======================
+    bindControls() {
+      document.querySelectorAll('#speedCtl button').forEach((b) => (b.onclick = () => this.setSpeed(+b.dataset.speed)));
+      $('newRaceBtn').onclick = () => { this.paused = true; this.syncSpeed(); $('setupModal').classList.remove('hidden'); this.drawPreviews(); };
+      document.querySelectorAll('#modeSeg button').forEach((b) => (b.onclick = () => this.setMode(b.dataset.mode)));
+      document.querySelectorAll('#pitSeg button').forEach((b) => (b.onclick = () => {
+        this.pitChoice = b.dataset.c;
+        const P = this.race && this.race.player;
+        if (P && P.pitCall) P.pitCall = this.pitChoice; // change the tyres on an armed call
+        this.renderPanels();
+      }));
+      $('boxBtn').onclick = () => this.toggleBox();
+      $('autoEng').onchange = (e) => {
+        if (!this.race) return;
+        this.race.autoEngineer = e.target.checked;
+        this.race.say(e.target.checked ? 'Engineer: copy, I\'ll handle the pit calls.' : 'Engineer: understood, your call from here.', 'player');
+      };
+      $('oracleRun').onclick = () => this.runOracle();
+      document.querySelectorAll('#chartTabs button').forEach((b) => (b.onclick = () => {
+        this.chartTab = b.dataset.t;
+        document.querySelectorAll('#chartTabs button').forEach((x) => x.classList.toggle('on', x === b));
+        this.drawChart();
+      }));
+      document.querySelectorAll('#gapModeTabs button').forEach((b) => (b.onclick = () => {
+        this.gapMode = b.dataset.g;
+        document.querySelectorAll('#gapModeTabs button').forEach((x) => x.classList.toggle('on', x === b));
+        this.renderPanels();
+      }));
+      window.addEventListener('keydown', (e) => {
+        if (!this.race || e.target.tagName === 'INPUT' || !$('setupModal').classList.contains('hidden')) return;
+        if (e.code === 'Space') { e.preventDefault(); this.setSpeed(0); }
+        else if (e.key === 'b' || e.key === 'B') this.toggleBox();
+        else if (e.key === '1') this.setMode('push');
+        else if (e.key === '2') this.setMode('std');
+        else if (e.key === '3') this.setMode('save');
+        else if (e.key === 'o' || e.key === 'O') this.runOracle();
+      });
+    },
+
+    setMode(m) {
+      const P = this.race && this.race.player;
+      if (!P || P.state === 'dnf' || P.state === 'fin') return;
+      if (P.mode !== m) {
+        P.mode = m;
+        this.race.say({ push: 'Push now, push! Everything you have.', std: 'Back to standard mode.', save: 'Manage the tyres and fuel, lift and coast.' }[m], 'player', P);
+      }
+      this.renderPanels();
+    },
+
+    toggleBox() {
+      const race = this.race, P = race && race.player;
+      if (!P || P.state !== 'run') return;
+      if (P.pitCall) {
+        P.pitCall = null; P.schedule = null;
+        race.say('Stay out, stay out! Cancel the stop.', 'player', P);
+      } else {
+        P.pitCall = this.pitChoice; P.schedule = null;
+        race.say(`Box, box. ${C[this.pitChoice].name}s.`, 'player', P);
+      }
+      this.renderPanels();
+    },
+
+    // ======================= oracle =======================
+    runOracle() {
+      const race = this.race;
+      if (!race || race.over || this.oracleBusy) return;
+      const P = race.player;
+      if (!P || P.state === 'dnf' || P.state === 'fin') { $('oracleSub').textContent = 'No live strategy to evaluate.'; return; }
+      this.oracleBusy = true;
+      $('oracleSub').innerHTML = '<span class="spinner"></span> Simulating futures…';
+      PW.Oracle.runAsync(race, 140, (res) => {
+        this.oracleBusy = false;
+        if (race !== this.race) return;
+        this.oracle = res;
+        this.renderOracle();
+      });
+    },
+
+    renderOracle() {
+      const res = this.oracle, race = this.race;
+      if (!res) { $('oracleSub').textContent = 'Race is decided — nothing left to simulate.'; $('oracleBody').innerHTML = ''; return; }
+      const runs = res.N * res.cands.length;
+      $('oracleSub').textContent = `${runs.toLocaleString()} simulated races from lap ${res.lap} in ${Math.round(res.ms)} ms · weather sampled from forecast`;
+      const b = res.best;
+      const P = race.player;
+      const pct = (x) => (x * 100 < 0.5 ? '–' : Math.round(x * 100) + '%');
+      let verdict = `<b>${esc(b.label)}</b> — expected P${b.ePos.toFixed(1)}, ${b.ePts.toFixed(1)} pts`;
+      const stay = res.cands.find((c) => c.id === 'stay');
+      if (stay && stay !== b) verdict += ` <span class="muted">(+${(b.ePts - stay.ePts).toFixed(1)} pts vs staying out)</span>`;
+      const rows = res.cands.map((c, i) => {
+        const bars = c.dist.map((d, k) => `<i class="${k < 3 ? 'pod' : k < 10 ? 'pts' : ''}" style="height:${Math.max(4, Math.min(100, d * 250))}%"></i>`).join('');
+        return `<div class="orow ${i === 0 ? 'best' : ''}">
+          <span class="lbl" title="${esc(c.label)}">${esc(c.label)}</span>
+          <span class="num">P${c.ePos.toFixed(1)}</span>
+          <span class="num">${pct(c.pPod)}</span>
+          <span class="dist" title="Finishing position distribution P1→P${c.dist.length}">${bars}</span>
+          <button class="apply" data-i="${i}">Apply</button>
+        </div>`;
+      }).join('');
+      $('oracleBody').innerHTML = `<div class="oracle-verdict">${verdict}</div>
+        <div class="orow head"><span>Call</span><span class="num">Avg</span><span class="num">Pod.</span><span>P1 → P${race.cars.length}</span><span></span></div>${rows}`;
+      $('oracleBody').querySelectorAll('.apply').forEach((btn) => (btn.onclick = () => this.applyCandidate(res.cands[+btn.dataset.i], res)));
+    },
+
+    applyCandidate(c, res) {
+      const race = this.race, P = race.player;
+      if (!P || P.state === 'dnf' || P.state === 'fin') return;
+      if (race.autoEngineer) { race.autoEngineer = false; $('autoEng').checked = false; }
+      if (c.at === -1) { P.pitCall = null; P.schedule = null; race.say('Plan: stay out. We extend this stint.', 'player', P); }
+      else if (c.c !== 'auto') { P.pitCall = c.c; P.schedule = null; this.pitChoice = c.c; race.say(`Plan confirmed: ${c.label}.`, 'player', P); }
+      else {
+        P.pitCall = null;
+        P.schedule = { lap: res.playerLap + 1 + c.at, c: 'auto' };
+        race.say(`Plan: box at the end of lap ${P.schedule.lap}.`, 'player', P);
+      }
+      this.renderPanels();
+    },
+
+    // ======================= panels =======================
+    renderPanels() {
+      const race = this.race;
+      if (!race) return;
+      const order = race.order();
+      const P = race.player;
+      // header
+      $('hdrLap').textContent = `${Math.min(race.laps, race.leaderLap + 1)}/${race.laps}`;
+      const fp = $('flagPill');
+      const fl = race.over || race.chequered ? 'chequered' : race.flag;
+      fp.className = 'flag ' + fl;
+      fp.textContent = { green: 'GREEN', sc: 'SAFETY CAR', vsc: 'VSC', chequered: 'CHEQUERED' }[fl];
+      const banner = $('banner');
+      if (fl === 'green') banner.classList.add('hidden');
+      else {
+        banner.classList.remove('hidden');
+        banner.className = 'banner ' + (fl === 'vsc' ? 'vsc' : fl === 'chequered' ? 'fin' : '');
+        banner.textContent = { sc: 'SAFETY CAR', vsc: 'VIRTUAL SAFETY CAR', chequered: '🏁 CHEQUERED FLAG' }[fl];
+      }
+      const r = race.wx.rain;
+      $('hdrWeather').textContent = `${r < 0.05 ? (race.wx.w > 0.1 ? '⛅' : '☀') : r < 0.5 ? '🌦' : '⛈'} ${rainWord(r)} · track ${Math.round(race.wx.w * 100)}% wet`;
+      $('hdrClock').textContent = fmtClock(race.t);
+      const fast = race.fastest;
+      $('trackMeta').innerHTML = `<b>${esc(race.def.name)}</b><br>${(race.track.L / 1000).toFixed(3)} km · ${race.track.corners.length} turns${fast ? `<br>Fastest lap <span class="purple">${fast.car.code} ${PW.fmtLap(fast.t)}</span>` : ''}`;
+
+      // tower
+      let html = '';
+      order.forEach((c, i) => {
+        const ahead = order[i - 1];
+        let gap;
+        if (c.state === 'dnf') gap = 'OUT';
+        else if (i === 0) gap = race.chequered && c.state === 'fin' ? 'WINNER' : 'LEADER';
+        else if (this.gapMode === 'lead') gap = race.gapToLeader(c).txt;
+        else {
+          const lt = race.gapToLeader(c);
+          if (lt.txt.includes('LAP')) gap = lt.txt;
+          else { const iv = race.interval(c, ahead); gap = iv == null ? '—' : '+' + iv.toFixed(3); }
+        }
+        const chg = c.state === 'dnf' ? '' : c.grid - (i + 1);
+        const chgTxt = chg > 0 ? `<span class="up">▲${chg}</span>` : chg < 0 ? `<span class="down">▼${-chg}</span>` : '';
+        const isFast = race.fastest && race.fastest.car === c;
+        html += `<tr class="${c.isPlayer ? 'me' : ''} ${c.state === 'dnf' ? 'out' : ''}">
+          <td class="p">${i + 1}</td><td class="bar"><i style="background:${c.color}"></i></td>
+          <td class="code ${isFast ? 'purple' : ''}">${c.code} ${c.state === 'pit' ? '<span class="inpit">PIT</span>' : ''}${c.state === 'fin' ? ' 🏁' : ''}</td>
+          <td class="gap">${gap}</td>
+          <td class="t">${c.state === 'dnf' ? '' : tyre(c.compound, c.tyreAge)}</td>
+          <td class="pits">${c.pits || ''}</td>
+          <td class="chg">${chgTxt}</td></tr>`;
+      });
+      $('tower').innerHTML = html;
+
+      // car panel
+      if (P) this.renderCar(P, order);
+    },
+
+    renderCar(P, order) {
+      const race = this.race, i = order.indexOf(P);
+      $('cpPos').textContent = P.state === 'dnf' ? 'DNF' : 'P' + (i + 1);
+      const ahead = order[i - 1], behind = order[i + 1];
+      const ia = ahead && P.state !== 'dnf' ? race.interval(P, ahead) : null;
+      const ib = behind && behind.state !== 'dnf' ? race.interval(behind, P) : null;
+      $('cpAhead').textContent = ahead ? `${ahead.code} ${ia == null ? '' : ia.toFixed(1) + 's'}` : '—';
+      $('cpBehind').textContent = behind && behind.state !== 'dnf' ? `${behind.code} ${ib == null ? '' : ib.toFixed(1) + 's'}` : '—';
+      $('cpLast').textContent = PW.fmtLap(P.lastLap);
+      $('cpLast').classList.toggle('purple', !!(race.fastest && race.fastest.car === P && P.lastLap === race.fastest.t));
+      const tc = $('cpTyre');
+      tc.className = 'tyre-ico big ' + P.compound; tc.textContent = P.compound;
+      $('cpTyreName').textContent = `${C[P.compound].name} · ${P.tyreAge} laps`;
+      const wear = P.wear;
+      $('cpWearTxt').textContent = Math.round(wear) + '% worn';
+      const bar = $('cpWearBar');
+      bar.style.width = Math.min(100, wear) + '%';
+      bar.style.background = wear < 50 ? 'var(--green)' : wear < 75 ? 'var(--yellow)' : wear < 95 ? 'var(--orange)' : '#ff3341';
+      const wr = PW.wearRate(P, race.R, race.wx.w);
+      const lifeLeft = Math.max(0, (100 - wear) / wr);
+      const lapsLeft = race.laps - P.lap;
+      $('cpLifeTxt').textContent = P.state === 'run' || P.state === 'pit'
+        ? `~${lifeLeft.toFixed(1)} laps to the cliff · ${lapsLeft} laps to go · ${(PW.compoundPenalty(P.compound, race.wx.w) + PW.degPenalty(P, race.R)).toFixed(2)}s/lap tyre loss`
+        : '';
+      const fuelLaps = P.fuel / race.R.fuelPerLap, delta = fuelLaps - lapsLeft;
+      $('cpFuel').textContent = `${Math.max(0, P.fuel).toFixed(1)} kg`;
+      const fd = $('cpFuelDelta');
+      fd.textContent = `${delta >= 0 ? '+' : ''}${delta.toFixed(2)} laps`;
+      fd.style.color = delta < 0 ? '#ff5a5a' : delta < 0.3 ? 'var(--yellow)' : 'var(--green)';
+      document.querySelectorAll('#modeSeg button').forEach((b) => b.classList.toggle('on', b.dataset.mode === P.mode));
+      const pick = P.pitCall || this.pitChoice;
+      document.querySelectorAll('#pitSeg button').forEach((b) => b.classList.toggle('on', b.dataset.c === pick));
+      const box = $('boxBtn');
+      box.classList.toggle('armed', !!P.pitCall);
+      box.textContent = P.pitCall ? `CANCEL · BOX ${P.pitCall}` : 'BOX THIS LAP';
+      box.disabled = P.state !== 'run';
+      let st = '';
+      const s = PW.mod(P.dist, race.track.L);
+      if (P.state === 'pit') st = P.pit.phase === 'stop' ? '🔧 Tyre change in progress…' : 'In the pit lane';
+      else if (P.state === 'dnf') st = `Retired: ${P.dnfReason}`;
+      else if (P.state === 'fin') st = 'Finished';
+      else if (P.pitCall) st = s > race.track.pitIn ? `Missed pit entry — boxing at the end of next lap for ${C[P.pitCall].name}s` : `Boxing at the end of this lap for ${C[P.pitCall].name}s (${Math.round(race.track.pitIn - s)} m to pit entry)`;
+      else if (P.schedule) st = `Scheduled: box at the end of lap ${P.schedule.lap}`;
+      else if (race.flag !== 'green') st = 'Neutralised — a pit stop costs ~half the usual time!';
+      $('pitStatus').textContent = st;
+    },
+
+    pushRadio(m) {
+      const ul = $('radioFeed');
+      const li = document.createElement('li');
+      li.className = m.kind;
+      li.innerHTML = `<span class="l">L${m.lap}</span>${m.kind === 'player' ? '📻 ' : ''}${esc(m.text)}`;
+      ul.prepend(li);
+      while (ul.children.length > 90) ul.lastChild.remove();
+    },
+
+    // ======================= canvases =======================
+    sizeCanvas(cv) {
+      const d = DPR(), w = cv.clientWidth, h = cv.clientHeight;
+      if (!w || !h) return null;
+      if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
+      const g = cv.getContext('2d');
+      g.setTransform(d, 0, 0, d, 0, 0);
+      return { g, w, h };
+    },
+
+    layout() {
+      if (!this.race) return;
+      const cv = $('trackCanvas'), s = this.sizeCanvas(cv);
+      if (!s) return;
+      const tr = this.race.track;
+      this.X = this.fit(tr, s.w, s.h, Math.max(40, Math.min(s.w, s.h) * 0.08));
+      this.tw = s.w; this.th = s.h;
+      this.buildTrackBg(s.w, s.h);
+      this.drawChart(); this.drawWeather();
+    },
+
+    buildTrackBg(w, h) {
+      const tr = this.race.track, X = this.X, d = DPR();
+      const bg = (this.bg = document.createElement('canvas'));
+      bg.width = w * d; bg.height = h * d;
+      const g = bg.getContext('2d');
+      g.scale(d, d);
+      // dotted grid
+      g.fillStyle = 'rgba(255,255,255,0.035)';
+      for (let x = 12; x < w; x += 24) for (let y = 12; y < h; y += 24) g.fillRect(x, y, 1.2, 1.2);
+
+      const path = new Path2D();
+      for (let i = 0; i <= tr.K; i += 2) { const k = i % tr.K, p = X(tr.x[k], tr.y[k]); i ? path.lineTo(p[0], p[1]) : path.moveTo(p[0], p[1]); }
+      path.closePath();
+      this.trackPath = path;
+      g.lineJoin = g.lineCap = 'round';
+
+      // pit lane
+      const off = (s, o) => { const p = tr.posAt(s), q = X(p.x, p.y); return [q[0] + p.nx * o * tr.pitSide, q[1] + p.ny * o * tr.pitSide]; };
+      const pit = new Path2D();
+      for (let s = tr.pitIn - 60; s <= tr.pitIn + tr.pitLen + 60; s += 10) {
+        const ramp = Math.min(1, (s - (tr.pitIn - 60)) / 60, (tr.pitIn + tr.pitLen + 60 - s) / 60);
+        const q = off(s, 15 * ramp);
+        s === tr.pitIn - 60 ? pit.moveTo(q[0], q[1]) : pit.lineTo(q[0], q[1]);
+      }
+      g.strokeStyle = '#1b212c'; g.lineWidth = 7; g.stroke(pit);
+      g.strokeStyle = '#2f3849'; g.lineWidth = 1; g.setLineDash([3, 4]); g.stroke(pit); g.setLineDash([]);
+      const boxP = off(tr.pitIn + tr.pitBox, 15);
+      g.fillStyle = '#e10600'; g.fillRect(boxP[0] - 2, boxP[1] - 2, 4, 4);
+
+      g.shadowColor = 'rgba(225,6,0,0.25)'; g.shadowBlur = 24;
+      g.strokeStyle = '#3a4254'; g.lineWidth = 17; g.stroke(path);
+      g.shadowBlur = 0;
+      g.strokeStyle = '#1d222c'; g.lineWidth = 13; g.stroke(path);
+
+      // kerbs on the outside of corners
+      for (let i = 0; i < tr.K; i += 2) {
+        if (Math.abs(tr.kap[i]) < 1 / 140) continue;
+        const p = tr.posAt(i * tr.ds), q = X(p.x, p.y), sg = -Math.sign(tr.kap[i]);
+        g.fillStyle = Math.floor(i / 4) % 2 ? '#e10600' : '#f2f2f2';
+        g.fillRect(q[0] + p.nx * sg * 7.5 - 1.2, q[1] + p.ny * sg * 7.5 - 1.2, 2.4, 2.4);
+      }
+      // DRS zones
+      for (const z of tr.zones) {
+        const zp = new Path2D();
+        for (let s = z.s0; s <= z.s1; s += 6) { const p = tr.posAt(s), q = X(p.x, p.y); s === z.s0 ? zp.moveTo(q[0], q[1]) : zp.lineTo(q[0], q[1]); }
+        g.strokeStyle = 'rgba(47,209,97,0.22)'; g.lineWidth = 13; g.lineCap = 'butt'; g.stroke(zp); g.lineCap = 'round';
+        const p = tr.posAt(z.s0 + 40), q = X(p.x, p.y);
+        g.font = '700 9px Titillium Web, sans-serif'; g.fillStyle = '#2fd161';
+        g.fillText('DRS', q[0] - p.nx * tr.pitSide * 18 - 9, q[1] - p.ny * tr.pitSide * 18 + 3);
+      }
+      // sector lines
+      [tr.sectors[1], tr.sectors[2]].forEach((s, i) => {
+        const p = tr.posAt(s), q = X(p.x, p.y);
+        g.strokeStyle = i ? '#3b8bff' : '#ffd23f'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(q[0] - p.nx * 8, q[1] - p.ny * 8); g.lineTo(q[0] + p.nx * 8, q[1] + p.ny * 8); g.stroke();
+      });
+      // start / finish chequer
+      const p0 = tr.posAt(0), q0 = X(p0.x, p0.y), tx = Math.cos(p0.h), ty = Math.sin(p0.h);
+      for (let a = -3; a < 3; a++) for (let b = 0; b < 2; b++) {
+        g.fillStyle = (a + b) % 2 ? '#fff' : '#111';
+        const cx = q0[0] + p0.nx * (a * 2.2 + 1.1) + tx * (b * 2.2 - 1.1), cy = q0[1] + p0.ny * (a * 2.2 + 1.1) + ty * (b * 2.2 - 1.1);
+        g.fillRect(cx - 1.1, cy - 1.1, 2.2, 2.2);
+      }
+      // corner numbers
+      g.font = '600 10px Titillium Web, sans-serif'; g.fillStyle = '#5d6778'; g.textAlign = 'center';
+      for (const c of tr.corners) {
+        const p = tr.posAt(c.s), q = X(p.x, p.y);
+        g.fillText('T' + c.n, q[0] - p.nx * c.dir * 20, q[1] - p.ny * c.dir * 20 + 3);
+      }
+      g.textAlign = 'left';
+    },
+
+    carXY(c) {
+      const tr = this.race.track, p = tr.posAt(c.dist), q = this.X(p.x, p.y);
+      if (c.state === 'pit') {
+        const s = PW.mod(c.dist, tr.L), into = PW.mod(s - tr.pitIn, tr.L);
+        const ramp = Math.min(1, (into + 60) / 60, (tr.pitLen + 60 - into) / 60);
+        return [q[0] + p.nx * 15 * tr.pitSide * ramp, q[1] + p.ny * 15 * tr.pitSide * ramp, p];
+      }
+      return [q[0], q[1], p];
+    },
+
+    drawTrack(dt, ts) {
+      const race = this.race, cv = $('trackCanvas');
+      if (!this.bg || !this.X) return;
+      const g = cv.getContext('2d'), d = DPR(), w = this.tw, h = this.th;
+      g.setTransform(1, 0, 0, 1, 0, 0);
+      g.clearRect(0, 0, cv.width, cv.height);
+      g.drawImage(this.bg, 0, 0);
+      g.setTransform(d, 0, 0, d, 0, 0);
+      const wet = race.wx.w;
+      if (wet > 0.02) {
+        g.lineJoin = g.lineCap = 'round';
+        g.strokeStyle = `rgba(70,140,255,${wet * 0.38})`; g.lineWidth = 13; g.stroke(this.trackPath);
+      }
+      if (race.flag === 'sc' || race.flag === 'vsc') {
+        g.strokeStyle = `rgba(255,210,63,${0.08 + 0.06 * Math.sin(ts / 200)})`; g.lineWidth = 19; g.stroke(this.trackPath);
+      }
+
+      const order = race.order(), P = race.player, pi = order.indexOf(P);
+      const labelSet = new Set([order[0], order[1], order[2], P, order[pi - 1], order[pi + 1]].filter(Boolean));
+      const cars = race.cars.slice().sort((a, b) => (a.isPlayer ? 1 : 0) - (b.isPlayer ? 1 : 0));
+      // retired cars
+      for (const c of cars) {
+        if (c.state !== 'dnf' || race.t - c.dnfT > 150) continue;
+        const [x, y] = this.carXY(c);
+        g.strokeStyle = '#ff5a5a'; g.lineWidth = 2;
+        g.beginPath(); g.moveTo(x - 4, y - 4); g.lineTo(x + 4, y + 4); g.moveTo(x + 4, y - 4); g.lineTo(x - 4, y + 4); g.stroke();
+      }
+      for (const c of cars) {
+        if (c.state === 'dnf') continue;
+        const [x, y] = this.carXY(c);
+        g.globalAlpha = c.state === 'fin' ? 0.35 : 1;
+        if (c.isPlayer) {
+          const pulse = 10 + 3 * Math.sin(ts / 180);
+          g.fillStyle = 'rgba(255,42,31,0.18)'; g.beginPath(); g.arc(x, y, pulse + 4, 0, 7); g.fill();
+          g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, 8.5, 0, 7); g.stroke();
+        }
+        g.fillStyle = c.color; g.strokeStyle = '#06080c'; g.lineWidth = 2;
+        g.beginPath(); g.arc(x, y, c.isPlayer ? 6.5 : 5.5, 0, 7); g.fill(); g.stroke();
+        g.globalAlpha = 1;
+      }
+      // labels
+      g.font = '700 10.5px Titillium Web, sans-serif';
+      for (const c of labelSet) {
+        if (c.state === 'dnf' || c.state === 'fin') continue;
+        const [x, y] = this.carXY(c), pos = order.indexOf(c) + 1;
+        const txt = `${pos} ${c.code}`, tw = g.measureText(txt).width + 10;
+        const lx = x + 10, ly = y - 20;
+        g.fillStyle = c.isPlayer ? '#e10600' : 'rgba(12,16,23,0.85)';
+        g.beginPath(); g.roundRect ? g.roundRect(lx, ly, tw, 15, 4) : g.rect(lx, ly, tw, 15); g.fill();
+        g.fillStyle = c.isPlayer ? '#fff' : c.color; g.fillRect(lx, ly, 2.5, 15);
+        g.fillStyle = '#fff'; g.fillText(txt, lx + 6, ly + 11);
+      }
+      // safety car
+      if (race.flag === 'sc' && race.sc) {
+        const p = race.track.posAt(race.sc.dist), q = this.X(p.x, p.y);
+        g.save(); g.translate(q[0], q[1]); g.rotate(Math.PI / 4);
+        g.fillStyle = '#ffb000'; g.fillRect(-6, -6, 12, 12); g.restore();
+        g.fillStyle = '#111'; g.font = '900 8px Titillium Web, sans-serif'; g.fillText('SC', q[0] - 5.5, q[1] + 3);
+        if (Math.floor(ts / 250) % 2) { g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(q[0], q[1] - 10, 2.5, 0, 7); g.fill(); }
+      }
+      // rain
+      const rain = race.wx.rain;
+      const want = Math.floor(rain * 160);
+      while (this.drops.length < want) this.drops.push({ x: Math.random() * w, y: Math.random() * h, v: 300 + Math.random() * 300 });
+      this.drops.length = Math.min(this.drops.length, want);
+      if (this.drops.length) {
+        g.strokeStyle = 'rgba(150,190,255,0.35)'; g.lineWidth = 1; g.beginPath();
+        const sp = this.paused ? 0 : 1;
+        for (const r of this.drops) {
+          r.y += r.v * dt * sp; r.x -= r.v * dt * 0.25 * sp;
+          if (r.y > h) { r.y = -10; r.x = Math.random() * (w + 60); }
+          g.moveTo(r.x, r.y); g.lineTo(r.x - 3, r.y + 11);
+        }
+        g.stroke();
+      }
+    },
+
+    drawWeather() {
+      const race = this.race;
+      if (!race) return;
+      const s = this.sizeCanvas($('wxCanvas'));
+      if (!s) return;
+      const { g, w, h } = s, cur = race.leaderLap, N = 20, bw = w / N;
+      g.clearRect(0, 0, w, h);
+      const fc = race.fc;
+      for (let i = 0; i < N; i++) {
+        const lap = cur + i + 0.5;
+        let e = i === 0 ? race.wx.rain : 0, conf = 0;
+        if (i > 0) for (const f of fc) {
+          const sg = f.sigma || 0.6;
+          const inside = Math.min(1, Math.max(0, (lap - f.start) / sg + 0.5), Math.max(0, (f.end - lap) / sg + 0.5));
+          const v = f.inten * f.conf * inside;
+          if (v > e) { e = v; conf = f.conf; }
+        }
+        const bh = Math.max(2, e * (h - 16));
+        g.fillStyle = e < 0.05 ? '#1d2433' : `rgba(${Math.round(80 - e * 40)},${Math.round(150 - e * 40)},255,${0.35 + conf * 0.6})`;
+        if (i === 0) g.fillStyle = e < 0.05 ? '#2b3446' : '#5fa0ff';
+        g.fillRect(i * bw + 1, h - 14 - bh, bw - 2, bh);
+        if (cur + i + 1 > race.laps) { g.fillStyle = 'rgba(7,9,13,0.7)'; g.fillRect(i * bw, 0, bw, h - 14); }
+        if (i % 5 === 0) { g.fillStyle = '#5d6778'; g.font = '10px JetBrains Mono, monospace'; g.fillText(i === 0 ? 'now' : '+' + i, i * bw + 2, h - 2); }
+      }
+      $('wxNow').textContent = `${rainWord(race.wx.rain)} · track ${Math.round(race.wx.w * 100)}% wet`;
+      const upcoming = fc.filter((f) => !f.now && f.start > cur);
+      const now = fc.find((f) => f.now);
+      let html = '';
+      if (now) html += `<div class="fc"><span>🌧 Rain now, expected to ease around lap ${Math.max(cur + 1, Math.round(now.end))}</span></div>`;
+      for (const f of upcoming) {
+        const a = Math.max(cur + 1, Math.round(f.start - (f.sigma || 0))), b = Math.round(f.start + (f.sigma || 0));
+        html += `<div class="fc"><span>${f.inten > 0.6 ? '⛈ Heavy' : f.inten > 0.35 ? '🌧 Moderate' : '🌦 Light'} rain, laps ${a}${b > a ? '–' + b : ''}</span><span class="conf" style="color:${f.conf > 0.7 ? '#9cc2ff' : f.conf > 0.4 ? '#c3cbd8' : '#7d8799'}">${Math.round(f.conf * 100)}% conf</span></div>`;
+      }
+      if (!html) html = '<div class="fc muted"><span>☀ No rain expected in the forecast window.</span></div>';
+      $('wxForecast').innerHTML = html;
+    },
+
+    drawChart() {
+      const race = this.race;
+      if (!race) return;
+      const s = this.sizeCanvas($('chartCanvas'));
+      if (!s) return;
+      const { g, w, h } = s;
+      g.clearRect(0, 0, w, h);
+      const L = 40, R = 46, T = 12, B = 22, pw = w - L - R, ph = h - T - B;
+      g.font = '10px JetBrains Mono, monospace';
+      const order = race.order();
+      if (this.chartTab === 'tel') return this.drawTelemetry(g, w, h, L, R, T, B);
+
+      const xs = (lap) => L + (lap / race.laps) * pw;
+      g.strokeStyle = '#1b2230'; g.fillStyle = '#5d6778'; g.lineWidth = 1;
+      const step = race.laps > 30 ? 10 : 5;
+      for (let l = 0; l <= race.laps; l += step) { g.beginPath(); g.moveTo(xs(l), T); g.lineTo(xs(l), T + ph); g.stroke(); g.fillText('L' + l, xs(l) - 8, h - 6); }
+
+      if (this.chartTab === 'pos') {
+        $('chartHint').textContent = 'Position by lap';
+        const n = race.cars.length, ys = (p) => T + ((p - 1) / (n - 1)) * ph;
+        for (let p = 1; p <= n; p += p < 10 ? 9 : 10) g.fillText('P' + p, 6, ys(p) + 3);
+        const draw = (c) => {
+          g.beginPath(); let started = false;
+          g.moveTo(xs(0), ys(c.grid)); started = true;
+          c.posHist.forEach((p, l) => { if (p != null) g.lineTo(xs(l), ys(p)); });
+          if (started) g.stroke();
+        };
+        for (const c of race.cars) { if (c.isPlayer) continue; g.strokeStyle = c.color; g.globalAlpha = 0.45; g.lineWidth = 1.3; draw(c); }
+        g.globalAlpha = 1;
+        if (race.player) { g.strokeStyle = '#fff'; g.lineWidth = 3; draw(race.player); g.strokeStyle = race.player.color; g.lineWidth = 1.6; draw(race.player); }
+        order.slice(0, 20).forEach((c, i) => { if (c.state !== 'dnf' && (i < 3 || c.isPlayer)) { g.fillStyle = c.isPlayer ? '#fff' : c.color; g.fillText(c.code, w - R + 4, ys(i + 1) + 3); } });
+        return;
+      }
+      $('chartHint').textContent = 'Gap to leader (s) at each line crossing';
+      let maxG = 10;
+      for (const c of race.cars) for (const v of c.gapHist) if (v != null && v < race.R.refLap * 0.9) maxG = Math.max(maxG, v);
+      maxG = Math.min(maxG * 1.05, 120);
+      const ys = (v) => T + (Math.min(v, maxG) / maxG) * ph;
+      const gs = maxG > 60 ? 20 : maxG > 25 ? 10 : 5;
+      for (let v = 0; v <= maxG; v += gs) { g.strokeStyle = '#1b2230'; g.beginPath(); g.moveTo(L, ys(v)); g.lineTo(L + pw, ys(v)); g.stroke(); g.fillStyle = '#5d6778'; g.fillText((v ? '+' : '') + v + 's', 4, ys(v) + 3); }
+      const draw = (c) => {
+        g.beginPath(); let st = false;
+        c.gapHist.forEach((v, l) => { if (v == null || v > maxG * 1.02) { st = false; return; } st ? g.lineTo(xs(l), ys(v)) : g.moveTo(xs(l), ys(v)); st = true; });
+        g.stroke();
+      };
+      for (const c of race.cars) { if (c.isPlayer) continue; g.strokeStyle = c.color; g.globalAlpha = 0.5; g.lineWidth = 1.2; draw(c); }
+      g.globalAlpha = 1;
+      const P = race.player;
+      if (P) {
+        g.strokeStyle = '#fff'; g.lineWidth = 3.2; draw(P); g.strokeStyle = P.color; g.lineWidth = 1.8; draw(P);
+        const last = P.gapHist.length - 1;
+        if (last > 0 && P.gapHist[last] != null && P.gapHist[last] <= maxG) { g.fillStyle = '#fff'; g.fillText(P.code, xs(last) + 5, ys(P.gapHist[last]) + 3); }
+      }
+      // pit stop markers
+      for (const c of race.cars) for (const st of c.stints.slice(1)) {
+        const v = c.gapHist[st.from];
+        if (v == null || v > maxG) continue;
+        g.fillStyle = C[st.c].color; g.beginPath(); g.arc(xs(st.from), ys(v), c.isPlayer ? 4 : 2.2, 0, 7); g.fill();
+      }
+    },
+
+    drawTelemetry(g, w, h, L, R, T, B) {
+      const race = this.race, P = race.player, pw = w - L - R, ph = h - T - B;
+      $('chartHint').textContent = 'Your speed trace: this lap vs last lap (km/h)';
+      const xs = (i) => L + (i / 199) * pw, ys = (v) => T + ph - (v / 360) * ph;
+      for (let v = 0; v <= 350; v += 100) { g.strokeStyle = '#1b2230'; g.beginPath(); g.moveTo(L, ys(v)); g.lineTo(L + pw, ys(v)); g.stroke(); g.fillStyle = '#5d6778'; g.fillText(String(v), 6, ys(v) + 3); }
+      const tr = race.track;
+      g.fillStyle = '#5d6778';
+      for (const c of tr.corners) { const x = L + (c.s / tr.L) * pw; g.fillText('T' + c.n, x - 6, h - 6); }
+      [tr.sectors[1], tr.sectors[2]].forEach((s, i) => { const x = L + (s / tr.L) * pw; g.strokeStyle = i ? 'rgba(59,139,255,.5)' : 'rgba(255,210,63,.5)'; g.beginPath(); g.moveTo(x, T); g.lineTo(x, T + ph); g.stroke(); });
+      if (!P || !P.tel) return;
+      const line = (arr, col, lw) => {
+        if (!arr) return;
+        g.strokeStyle = col; g.lineWidth = lw; g.beginPath(); let st = false;
+        arr.forEach((v, i) => { if (v == null) { st = false; return; } st ? g.lineTo(xs(i), ys(v)) : g.moveTo(xs(i), ys(v)); st = true; });
+        g.stroke();
+      };
+      line(P.tel.last, 'rgba(160,170,190,0.45)', 1.4);
+      line(P.tel.cur, '#ff2a1f', 2);
+      g.fillStyle = '#ff2a1f'; g.fillText('this lap', L + 6, T + 10);
+      g.fillStyle = '#8b95a7'; g.fillText('last lap', L + 70, T + 10);
+    },
+
+    // ======================= results =======================
+    showResults() {
+      const race = this.race, order = race.order(), P = race.player, pi = order.indexOf(P);
+      const win = order[0];
+      const total = (c) => (c === win ? fmtClock(c.finishT).replace(/^0:/, '') : race.gapToLeader(c).txt);
+      const rows = order.map((c, i) => {
+        const st = c.stints.map((s) => {
+          const to = s.to ?? c.lap, len = Math.max(0.3, to - s.from);
+          return `<i style="width:${(len / race.laps) * 100}%;background:${C[s.c].color}" title="${C[s.c].name}: laps ${s.from + 1}–${to}"></i>`;
+        }).join('');
+        const pts = c.state === 'fin' ? PW.POINTS[i] || 0 : 0;
+        return `<tr class="${c.isPlayer ? 'me' : ''}"><td><b>${c.state === 'dnf' ? 'DNF' : i + 1}</b></td>
+          <td><span style="color:${c.color}">■</span> ${esc(c.name)}</td><td class="hide-sm muted">${esc(c.team.name)}</td>
+          <td class="mono">${c.state === 'dnf' ? esc(c.dnfReason) : total(c)}</td><td class="hide-sm">${c.grid}</td><td>${c.pits}</td>
+          <td class="hide-sm"><div class="stintbar">${st}</div></td><td class="mono">${pts || ''}</td></tr>`;
+      }).join('');
+      const youPts = P && P.state === 'fin' ? PW.POINTS[pi] || 0 : 0;
+      const gained = P ? P.grid - (pi + 1) : 0;
+      $('resultCard').innerHTML = `
+        <div class="res-head">
+          <div><div class="muted">${esc(race.def.name)} · ${race.laps} laps · ${esc(this.cfg.weather)} weather</div>
+            <h2>🏆 ${esc(win.name)} wins</h2>
+            <div class="muted">${esc(win.team.name)} · fastest lap ${race.fastest ? `${race.fastest.car.code} ${PW.fmtLap(race.fastest.t)}` : '—'}</div></div>
+          <div class="res-you"><div class="muted">Your result · ${esc(P.name)}</div>
+            <div class="big" style="color:${pi < 3 && P.state === 'fin' ? 'var(--yellow)' : 'var(--text)'}">${P.state === 'dnf' ? 'DNF' : 'P' + (pi + 1)}</div>
+            <div>${youPts} pts · started P${P.grid}${P.state !== 'dnf' ? ` · ${gained >= 0 ? '+' : ''}${gained} places` : ''}</div></div>
+        </div>
+        <table class="restable"><thead><tr><th>Pos</th><th>Driver</th><th class="hide-sm">Team</th><th>Time</th><th class="hide-sm">Grid</th><th>Stops</th><th class="hide-sm">Strategy</th><th>Pts</th></tr></thead><tbody>${rows}</tbody></table>
+        <div class="res-foot"><button class="ghost" id="resSetup">Change setup</button><button class="primary" id="resAgain">Race again ▸</button></div>`;
+      $('resultModal').classList.remove('hidden');
+      $('resAgain').onclick = () => this.start({ ...this.cfg });
+      $('resSetup').onclick = () => { $('resultModal').classList.add('hidden'); $('setupModal').classList.remove('hidden'); this.drawPreviews(); };
+    },
+  });
+
+  window.addEventListener('DOMContentLoaded', () => UI.init());
+})(window.PW);

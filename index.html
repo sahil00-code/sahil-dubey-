@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PITWALL — Race Strategy Simulator</title>
+  <meta name="description" content="You are the race strategist. Live formula racing simulation with tyre, fuel and weather models, safety cars, and a Monte Carlo strategy oracle.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Titillium+Web:wght@400;600;700;900&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="logo">PIT<b>WALL</b></span><span class="circuit" id="hdrCircuit">—</span></div>
+    <div class="lapbox"><span class="lbl">LAP</span><span id="hdrLap">0/0</span></div>
+    <div id="flagPill" class="flag green">GREEN</div>
+    <div class="hdr-wx" id="hdrWeather">☀ Dry</div>
+    <div class="clock mono" id="hdrClock">0:00:00</div>
+    <div class="speed" id="speedCtl">
+      <button data-speed="0" title="Pause (Space)">❚❚</button>
+      <button data-speed="1">1×</button>
+      <button data-speed="2">2×</button>
+      <button data-speed="4" class="on">4×</button>
+      <button data-speed="8">8×</button>
+      <button data-speed="16">16×</button>
+      <button data-speed="32">32×</button>
+    </div>
+    <button class="ghost" id="newRaceBtn" title="New race">⟲ New race</button>
+  </header>
+
+  <main class="grid">
+    <section class="panel tower">
+      <div class="ph">
+        <span>Timing</span>
+        <span class="tabs small" id="gapModeTabs"><button data-g="int" class="on">Interval</button><button data-g="lead">Leader</button></span>
+      </div>
+      <div class="tower-body"><table id="tower"></table></div>
+    </section>
+
+    <section class="panel trackwrap">
+      <canvas id="trackCanvas"></canvas>
+      <div class="banner hidden" id="banner"></div>
+      <div class="track-meta" id="trackMeta"></div>
+    </section>
+
+    <aside class="console">
+      <section class="panel" id="carPanel">
+        <div class="ph"><span>Your car</span><span class="driver" id="cpDriver"></span></div>
+        <div class="cp-top">
+          <div class="pos" id="cpPos">P–</div>
+          <div class="cp-stats">
+            <div><span>Ahead</span><b class="mono" id="cpAhead">—</b></div>
+            <div><span>Behind</span><b class="mono" id="cpBehind">—</b></div>
+            <div><span>Last lap</span><b class="mono" id="cpLast">—</b></div>
+          </div>
+        </div>
+        <div class="tyre-row">
+          <div class="tyre-ico big" id="cpTyre">M</div>
+          <div class="wear">
+            <div class="wear-lbl"><span id="cpTyreName">Medium</span><span class="mono" id="cpWearTxt"></span></div>
+            <div class="bar"><i id="cpWearBar"></i></div>
+            <div class="wear-sub muted" id="cpLifeTxt"></div>
+          </div>
+        </div>
+        <div class="fuel-row">
+          <span>Fuel</span><b class="mono" id="cpFuel">—</b><span class="mono" id="cpFuelDelta"></span>
+        </div>
+        <div class="lbl-sm">Engine &amp; tyre mode <span class="muted">(1 / 2 / 3)</span></div>
+        <div class="seg" id="modeSeg">
+          <button data-mode="push">Push</button>
+          <button data-mode="std" class="on">Balanced</button>
+          <button data-mode="save">Conserve</button>
+        </div>
+        <div class="lbl-sm">Pit call <span class="muted">(B)</span></div>
+        <div class="pit-row">
+          <div class="seg compounds" id="pitSeg">
+            <button data-c="S"><i class="tyre-ico S">S</i></button>
+            <button data-c="M"><i class="tyre-ico M">M</i></button>
+            <button data-c="H"><i class="tyre-ico H">H</i></button>
+            <button data-c="I"><i class="tyre-ico I">I</i></button>
+            <button data-c="W"><i class="tyre-ico W">W</i></button>
+          </div>
+          <button id="boxBtn" class="box">BOX THIS LAP</button>
+        </div>
+        <div class="pit-status" id="pitStatus"></div>
+        <label class="toggle"><input type="checkbox" id="autoEng"><span></span>AI race engineer makes the pit calls</label>
+      </section>
+
+      <section class="panel" id="weatherPanel">
+        <div class="ph"><span>Weather radar</span><span class="muted mono" id="wxNow"></span></div>
+        <canvas id="wxCanvas"></canvas>
+        <div class="wx-forecast" id="wxForecast"></div>
+      </section>
+
+      <section class="panel" id="oraclePanel">
+        <div class="ph">
+          <span>Strategy Oracle</span>
+          <span class="oracle-ctl">
+            <label class="mini-toggle"><input type="checkbox" id="oracleAuto" checked> auto</label>
+            <button class="ghost small" id="oracleRun">Run ▸</button>
+          </span>
+        </div>
+        <div class="oracle-sub muted" id="oracleSub">Simulates hundreds of possible race futures for each call you could make.</div>
+        <div id="oracleBody"></div>
+      </section>
+    </aside>
+
+    <section class="panel chart">
+      <div class="ph">
+        <span class="tabs" id="chartTabs">
+          <button data-t="gaps" class="on">Race gaps</button>
+          <button data-t="pos">Positions</button>
+          <button data-t="tel">Telemetry</button>
+        </span>
+        <span class="muted" id="chartHint"></span>
+      </div>
+      <canvas id="chartCanvas"></canvas>
+    </section>
+
+    <section class="panel radio">
+      <div class="ph"><span>Team radio &amp; race control</span></div>
+      <ul id="radioFeed"></ul>
+    </section>
+  </main>
+
+  <!-- Setup -->
+  <div class="modal" id="setupModal">
+    <div class="modal-card setup">
+      <div class="setup-hero">
+        <div class="logo xl">PIT<b>WALL</b></div>
+        <p>You are the race strategist. The driver drives — <em>you</em> win or lose the race from the pit wall.
+          Manage tyres, fuel, rain and safety cars while the Strategy Oracle simulates the future.</p>
+      </div>
+      <div class="setup-sec">
+        <h3>Circuit</h3>
+        <div class="circuits" id="circuitPick"></div>
+      </div>
+      <div class="setup-sec">
+        <h3>Your team</h3>
+        <div class="teams" id="teamPick"></div>
+      </div>
+      <div class="setup-row">
+        <div class="setup-sec">
+          <h3>Race distance</h3>
+          <div class="seg" id="lapsPick">
+            <button data-v="15">15 laps</button><button data-v="25" class="on">25 laps</button><button data-v="35">35 laps</button><button data-v="52">52 laps</button>
+          </div>
+        </div>
+        <div class="setup-sec">
+          <h3>Weather</h3>
+          <div class="seg" id="wxPick">
+            <button data-v="dry">☀ Dry</button><button data-v="mixed" class="on">⛅ Changeable</button><button data-v="wet">⛈ Wet start</button>
+          </div>
+        </div>
+        <div class="setup-sec">
+          <h3>Starting tyre</h3>
+          <div class="seg compounds" id="tyrePick">
+            <button data-v="S"><i class="tyre-ico S">S</i></button><button data-v="M" class="on"><i class="tyre-ico M">M</i></button><button data-v="H"><i class="tyre-ico H">H</i></button><button data-v="I"><i class="tyre-ico I">I</i></button><button data-v="W"><i class="tyre-ico W">W</i></button>
+          </div>
+        </div>
+      </div>
+      <div class="setup-foot">
+        <div class="muted keys">Keys: <kbd>Space</kbd> pause · <kbd>B</kbd> box · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> mode · <kbd>O</kbd> run oracle</div>
+        <button class="primary" id="startBtn">Lights out ▸</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div class="modal hidden" id="resultModal">
+    <div class="modal-card results" id="resultCard"></div>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/track.js"></script>
+  <script src="js/model.js"></script>
+  <script src="js/sim.js"></script>
+  <script src="js/oracle.js"></script>
+  <script src="js/ui.js"></script>
+</body>
+</html>
