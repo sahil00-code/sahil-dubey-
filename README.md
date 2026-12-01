@@ -16,6 +16,7 @@ gives you the best expected finish, along with the full spread of finishing posi
 ![Replay](docs/replay.png)
 ![Pit stop](docs/pitstop.png)
 ![Pit stop replay](docs/pit-replay.png)
+![Results with highlights](docs/results-highlights.png)
 
 ## Two ways to race
 
@@ -47,6 +48,10 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 - The **⟲ Replays** menu lists recent overtakes and pit stops. `Esc` skips.
 
 **Pit stop replays:** each car's pit state (stage, stop timer, tyre change, slow corner) is recorded too, so playback rebuilds the stop exactly: the crew sprints out, the car is jacked up, wheels are swapped, and the lollipop releases it. The script cuts from a camera up the lane as the car arrives, to an overhead shot of the crew, to a low shot from the fast lane, and back out as the car leaves. It runs at about 0.45× while the car is stationary (0.75× for very long stops), with a live stop timer in the banner. Slow stops and stops by front-runners can auto-replay.
+
+## Highlights reel
+
+When the race ends, the results screen offers **★ Watch highlights**. As each moment's window finishes recording, its frames are kept as a clip, so moments outlive the 60-second replay buffer. Frames are never changed after recording, so clips just hold references; up to 30 clips are kept, least important dropped first. Besides overtakes and pit stops, the recorder also marks **lights out**, **crashes** (a chase shot, then a trackside camera at the scene, slowing to about 0.25×) and **the winner taking the chequered flag**. The reel plays the start, up to six of the best moments in race order (at most 3 passes, 2 pit stops and 2 crashes, so you get a mix), then the finish. Each clip has a logo wipe and a "★ HIGHLIGHTS n/8" banner. **Next ⏭** skips a clip, and **Exit** or `Esc` returns to the results. Older moments also stay available in the **⟲ Replays** menu during the race.
 
 ## Cinematic broadcast mode
 

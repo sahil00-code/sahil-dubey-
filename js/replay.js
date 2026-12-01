@@ -21,6 +21,58 @@
     R.prevRank = null; R.lat = new Float32Array(race.cars.length); R.lastT = -1;
     R.pitPrev = new Array(race.cars.length).fill(0); R.pitStart = new Array(race.cars.length).fill(0); R.pitPos = new Array(race.cars.length).fill(20);
     race.cars.forEach((c) => (R.lat[c.id] = c.grid % 2 ? 2.6 : -2.6));
+    R.special = { start: false, finish: false, crash: new Set() };
+  };
+
+  // Lights out, crashes and the chequered flag are highlights too.
+  function detectSpecial(race) {
+    const S = R.special, push = (ev) => { R.events.push(ev); R.onEvent && R.onEvent(ev); };
+    if (!S.start && race.t > 9.2) {
+      S.start = true;
+      const pole = race.cars.find((c) => c.grid === 1);
+      push({ type: 'start', x: pole.id, t: 1.2, t0: 0, t1: 9, s: 0, lap: 1, pos: 1, score: 5, id: 'start' });
+    }
+    for (const c of race.cars) {
+      if (c.state === 'dnf' && c.dnfReason === 'Accident' && !S.crash.has(c.id)) {
+        S.crash.add(c.id);
+        push({ type: 'crash', x: c.id, t: c.dnfT, t0: c.dnfT - 4.5, t1: c.dnfT + 2.6, s: c.dist, lap: c.lap + 1, pos: c.grid, score: c.isPlayer ? 5 : 3, id: 'crash-' + c.id });
+      }
+    }
+    const w = race.finishOrder[0];
+    if (!S.finish && w) {
+      S.finish = true;
+      push({ type: 'finish', x: w.id, t: w.finishT, t0: w.finishT - 5, t1: w.finishT + 2.4, s: Math.round(w.dist / race.track.L) * race.track.L, lap: race.laps, pos: 1, score: 6, id: 'finish' });
+    }
+  }
+
+  // Once a moment's window is fully recorded, keep its frames as a clip so it
+  // outlives the 60 s buffer (frames are immutable, so this is just references).
+  function captureClips(race, final) {
+    for (const e of R.events) {
+      if (e.clip || (!final && race.t < e.t1 + 0.05)) continue;
+      const clip = R.frames.filter((f) => f.t >= e.t0 - 0.1 && f.t <= e.t1 + 0.1);
+      if (clip.length > 8) { e.clip = clip; e.t1 = Math.min(e.t1, clip[clip.length - 1].t); }
+    }
+    const clipped = R.events.filter((e) => e.clip && e.type !== 'start' && e.type !== 'finish');
+    if (clipped.length > 30) {
+      const drop = clipped.sort((a, b) => a.score - b.score || a.t - b.t).slice(0, clipped.length - 30);
+      R.events = R.events.filter((e) => !drop.includes(e));
+    }
+  }
+  R.finalize = function (race) { if (R.race === race) { detectSpecial(race); captureClips(race, true); } };
+
+  // The reel: lights out, the best moments in race order, the chequered flag.
+  R.highlights = function () {
+    const evs = R.events.filter((e) => e.clip);
+    const start = evs.find((e) => e.type === 'start'), fin = evs.find((e) => e.type === 'finish');
+    // best first, but keep a mix: no more than 3 passes, 2 pit stops, 2 crashes
+    const cap = { ot: 3, pit: 2, crash: 2 }, used = { ot: 0, pit: 0, crash: 0 }, mid = [];
+    for (const e of evs.filter((x) => x !== start && x !== fin).sort((a, b) => b.score - a.score || b.t - a.t)) {
+      if (mid.length >= 6 || used[e.type] >= cap[e.type]) continue;
+      used[e.type]++; mid.push(e);
+    }
+    mid.sort((a, b) => a.t - b.t);
+    return [start, ...mid, fin].filter(Boolean);
   };
 
   // Same lateral placement rules the 3D view uses, smoothed deterministically.
@@ -68,8 +120,10 @@
     }
     R.frames.push({ t: race.t, data, sc: race.flag === 'sc' && race.sc ? race.sc.dist : -1 });
     while (R.frames.length && race.t - R.frames[0].t > KEEP) R.frames.shift();
-    R.events = R.events.filter((e) => e.t0 > R.frames[0].t);
     detect(race);
+    detectSpecial(race);
+    captureClips(race, false);
+    R.events = R.events.filter((e) => e.clip || e.t0 > R.frames[0].t);
   };
 
   // Pit stop event: when a car goes from stationary to released.
@@ -126,24 +180,24 @@
   // Auto replays: worth showing, not too often, after enough has been recorded.
   R.maybeAuto = function (race) {
     if (!R.auto || R.active || race.over || race.flag !== 'green') return null;
-    const ev = R.events.slice().reverse().find((e) => !e.shown && race.t >= e.t1 + 0.1 && race.t - e.t1 < 10 && e.score >= 2);
+    const ev = R.events.slice().reverse().find((e) => !e.shown && race.t >= e.t1 + 0.1 && race.t - e.t1 < 10 && e.score >= 2 && e.type !== 'start' && e.type !== 'finish');
     if (!ev || race.t - R.lastAuto < 35) return null;
     R.lastAuto = race.t;
     return ev;
   };
 
   R.start = function (ev) {
-    if (!ev || !R.frames.length) return false;
-    const first = R.frames[0].t, last = R.frames[R.frames.length - 1].t;
+    const F = ev && (ev.clip || R.frames);
+    if (!F || F.length < 2) return false;
+    const first = F[0].t, last = F[F.length - 1].t;
     if (ev.t1 - 1 < first) return false;
     ev.shown = true;
-    R.active = { ev, t: Math.max(ev.t0, first), t1: Math.min(ev.t1, last), real: 0, shot: -1 };
+    R.active = { ev, frames: F, t: Math.max(ev.t0, first), t1: Math.min(ev.t1, last), real: 0, shot: -1 };
     return true;
   };
   R.stop = function () { R.active = null; };
 
-  function frameAt(t) {
-    const F = R.frames;
+  function frameAt(t, F) {
     let lo = 0, hi = F.length - 1;
     while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (F[mid].t <= t) lo = mid; else hi = mid; }
     const a = F[lo], b = F[hi], u = b.t > a.t ? PW.clamp((t - a.t) / (b.t - a.t), 0, 1) : 0;
@@ -159,8 +213,9 @@
       const inStop = PW.clamp(Math.min((A.t - ev.t + 0.6) / 0.6, (ev.tRel + 0.5 - A.t) / 0.5), 0, 1);
       return 1 - (1 - slow) * inStop;
     }
-    const d = (A.t - ev.t) / 1.6;
-    return 1 - 0.72 * Math.exp(-d * d); // speed ramp to ~0.3x through the move
+    if (ev.type === 'start') { const d = (A.t - ev.t) / 1.4; return 1 - 0.45 * Math.exp(-d * d); }
+    const d = (A.t - ev.t) / (ev.type === 'crash' ? 1.2 : 1.6);
+    return 1 - (ev.type === 'crash' ? 0.78 : 0.72) * Math.exp(-d * d); // speed ramp to ~0.3x through the moment
   }
 
   function camFor(A) {
@@ -173,6 +228,9 @@
       if (A.t < ev.tRel + 0.3) return { mode: 'rpitside', focus: ev.x, box, shot: 2 };
       return { mode: 'rpitwide', focus: ev.x, box, shot: 3 };
     }
+    if (ev.type === 'start') return p < 0.5 ? { mode: 'rtv', focus: ev.x, s: 85, shot: 0 } : { mode: 'rchase', focus: ev.x, shot: 1 };
+    if (ev.type === 'crash') return A.t < ev.t - 0.4 ? { mode: 'rchase', focus: ev.x, shot: 0 } : { mode: 'rtv', focus: ev.x, s: ev.s + 25, shot: 1 };
+    if (ev.type === 'finish') return A.t < ev.t - 1.2 ? { mode: 'rside', focus: ev.x, shot: 0 } : { mode: 'rtv', focus: ev.x, s: ev.s + 30, shot: 1 };
     const shot = p < 0.34 ? 0 : p < 0.62 ? 1 : 2;
     return shot === 0 ? { mode: 'rside', focus: ev.x, shot } : shot === 1 ? { mode: 'rchase', focus: ev.x, shot } : { mode: 'rtv', focus: ev.x, s: ev.s + 35, shot };
   }
@@ -185,7 +243,7 @@
     const speed = speedAt(A), simDt = dtReal * speed;
     A.t += simDt;
     if (A.t >= A.t1) { R.active = null; return null; }
-    const { a, b, u } = frameAt(A.t);
+    const { a, b, u } = frameAt(A.t, A.frames);
     const n = R.race.cars.length, cars = new Array(n);
     for (let i = 0; i < n; i++) {
       const o = i * STRIDE, pa = a.data, pb = b.data;

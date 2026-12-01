@@ -135,7 +135,7 @@
       race.onRadio = (m) => this.pushRadio(m);
       race.onPlayerLap = () => { if ($('oracleAuto').checked) this.runOracle(); };
       race.onFlag = () => { if ($('oracleAuto').checked) this.runOracle(); };
-      race.onFinish = () => { PW.Audio.cheer(4, 0.4); setTimeout(() => { if (race === this.race) this.showResults(); }, 6500); };
+      race.onFinish = () => { PW.Replay.finalize(race); PW.Audio.cheer(4, 0.4); setTimeout(() => { if (race === this.race) this.showResults(); }, 6500); };
       PW.Audio.init();
       this.ltQ = []; $('lowerThird').innerHTML = ''; $('radioBubble').classList.add('hidden');
       if (PW.View3D.ok) {
@@ -228,17 +228,53 @@
       $('replayMenu').classList.add('hidden');
       this.stinger();
       $('replayCap').textContent = this.eventLabel(ev, true);
+      const tag = $('replayTag');
+      tag.textContent = this.reel ? `★ HIGHLIGHTS ${this.reel.i}/${this.reel.list.length}` : '⟲ REPLAY';
+      tag.classList.toggle('reel', !!this.reel);
+      $('replaySkip').textContent = this.reel ? 'Next ⏭' : 'Skip ⏭';
+      $('reelExit').classList.toggle('hidden', !this.reel);
       $('replayBadge').classList.remove('hidden');
       document.querySelector('.trackwrap').classList.add('replay-on');
       PW.Audio.beep(660, 0.12, 0.12);
     },
     endReplay() {
+      if (this.reel) { setTimeout(() => this.nextReel(), 380); this.stinger(); return; }
       this.stinger();
       $('replayBadge').classList.add('hidden');
       document.querySelector('.trackwrap').classList.remove('replay-on');
       this.focusKey = null;
       if (this.cfg && this.cfg.drive && PW.View3D.ok) this.setCam(PW.View3D.mode);
     },
+    // ----- highlights reel -----
+    playHighlights() {
+      const list = PW.Replay.highlights();
+      if (!list.length || !PW.View3D.ok) return;
+      this.reel = { list, i: 0 };
+      $('resultModal').classList.add('hidden');
+      if (this.view !== '3d') this.setView('3d');
+      this.paused = false; this.syncSpeed();
+      this.nextReel();
+    },
+    nextReel() {
+      const r = this.reel;
+      if (!r) return;
+      while (r.i < r.list.length) {
+        const ev = r.list[r.i++];
+        PW.Replay.active = null;
+        this.startReplay(ev);
+        if (PW.Replay.active) return;
+      }
+      this.endReel();
+    },
+    endReel() {
+      this.reel = null;
+      PW.Replay.stop();
+      $('replayBadge').classList.add('hidden');
+      $('reelExit').classList.add('hidden');
+      document.querySelector('.trackwrap').classList.remove('replay-on');
+      if (this.race && this.race.over) $('resultModal').classList.remove('hidden');
+    },
+
     stinger() {
       const st = $('stinger');
       st.classList.remove('go'); void st.offsetWidth; st.classList.add('go');
@@ -251,6 +287,9 @@
     },
     eventLabel(ev, long) {
       const X = this.race.cars[ev.x];
+      if (ev.type === 'start') return long ? `Lights out at ${this.race.def.name} · ${X.code} from pole` : 'Race start';
+      if (ev.type === 'finish') return long ? `🏁 ${X.name} wins the ${this.race.def.name} Grand Prix` : `${X.code} takes the chequered flag`;
+      if (ev.type === 'crash') { const t = `${X.code} crashes out`; return long ? `${t} · Lap ${ev.lap}` : t; }
       if (ev.type === 'pit') {
         const t = `${X.code} pit stop ${ev.stopT.toFixed(1)}s, ${ev.from}→${ev.to}${ev.slow ? ' (slow!)' : ''}`;
         return long ? `${t} · Lap ${ev.lap}` : t;
@@ -264,7 +303,7 @@
       $('replayCount').textContent = R.events.length;
       const menu = $('replayMenu');
       if (menu.classList.contains('hidden') || !race) return;
-      const items = R.events.slice().reverse().map((e, i) => {
+      const items = R.events.slice().reverse().slice(0, 30).map((e, i) => {
         const X = race.cars[e.x];
         return `<button class="rm-item" data-i="${R.events.length - 1 - i}"><span class="c" style="background:${X.color}"></span><span>${e.type === 'pit' ? '🔧 ' : ''}${esc(this.eventLabel(e))}</span><small>L${e.lap}</small></button>`;
       }).join('');
@@ -323,6 +362,7 @@
       $('replayBtn').onclick = (e) => { e.stopPropagation(); $('replayMenu').classList.toggle('hidden'); this.renderReplayMenu(); };
       document.addEventListener('click', (e) => { if (!e.target.closest('.replay-wrap')) $('replayMenu').classList.add('hidden'); });
       $('replaySkip').onclick = () => { PW.Replay.stop(); this.endReplay(); };
+      $('reelExit').onclick = () => this.endReel();
       $('qualityBtn').onclick = () => {
         const V = PW.View3D; if (!V.ok || !V.renderer) return;
         const order = ['low', 'high', 'ultra'];
@@ -385,7 +425,7 @@
         else if (res.cam === 'chase') vol = 0.8;
         else if (res.cam === 'grid') vol = 0.7;
         else { vol = PW.clamp(45 / Math.max(1, d), 0.05, 0.9); dop = PW.clamp(340 / (340 + vr), 0.75, 1.3); }
-        if (this.paused || race.over) vol = 0;
+        if (this.paused || (race.over && !rp)) vol = 0;
         if (this.speed > 8) vol *= 0.35;
         let rpm = this.startSeq ? 9000 + Math.sin(ts / 90) * 1500 + this.startSeq.lit * 300 : tel.rpm;
         if (rp) { rpm *= 0.5 + 0.5 * rp.speed; dop *= 0.6 + 0.4 * rp.speed; } // slow-mo drops the pitch
@@ -460,6 +500,7 @@
       $('replayBtn').onclick = (e) => { e.stopPropagation(); $('replayMenu').classList.toggle('hidden'); this.renderReplayMenu(); };
       document.addEventListener('click', (e) => { if (!e.target.closest('.replay-wrap')) $('replayMenu').classList.add('hidden'); });
       $('replaySkip').onclick = () => { PW.Replay.stop(); this.endReplay(); };
+      $('reelExit').onclick = () => this.endReel();
       $('qualityBtn').onclick = () => {
         const V = PW.View3D; if (!V.ok || !V.renderer) return;
         const order = ['low', 'high', 'ultra'];
@@ -505,6 +546,7 @@
         else if (e.key === 't' || e.key === 'T') $('theaterBtn').click();
         else if (e.key === 'q' || e.key === 'Q') $('qualityBtn').click();
         else if (e.key === 'p' || e.key === 'P') { const ev = PW.Replay.events[PW.Replay.events.length - 1]; if (ev) this.startReplay(ev); }
+        else if (e.key === 'Escape' && this.reel) this.endReel();
         else if (e.key === 'Escape' && PW.Replay.active) { PW.Replay.stop(); this.endReplay(); }
         else if ((e.key === 'r' || e.key === 'R') && this.cfg && this.cfg.drive) PW.Drive.recover(this.race, this.race.player);
         else if (e.key === 'm' || e.key === 'M') $('soundBtn').click();
@@ -1020,6 +1062,7 @@
 
     // ======================= results =======================
     showResults() {
+      const hl = PW.View3D.ok && PW.View3D.scene ? PW.Replay.highlights().length : 0;
       const race = this.race, order = race.order(), P = race.player, pi = order.indexOf(P);
       const win = order[0];
       const total = (c) => (c === win ? fmtClock(c.finishT).replace(/^0:/, '') : race.gapToLeader(c).txt);
@@ -1046,9 +1089,10 @@
             <div>${youPts} pts · started P${P.grid}${P.state !== 'dnf' ? ` · ${gained >= 0 ? '+' : ''}${gained} places` : ''}</div></div>
         </div>
         <table class="restable"><thead><tr><th>Pos</th><th>Driver</th><th class="hide-sm">Team</th><th>Time</th><th class="hide-sm">Grid</th><th>Stops</th><th class="hide-sm">Strategy</th><th>Pts</th></tr></thead><tbody>${rows}</tbody></table>
-        <div class="res-foot"><button class="ghost" id="resSetup">Change setup</button><button class="primary" id="resAgain">Race again ▸</button></div>`;
+        <div class="res-foot">${hl ? `<button class="primary hl" id="resHighlights">★ Watch highlights <small>(${hl} clips)</small></button>` : ''}<button class="ghost" id="resSetup">Change setup</button><button class="primary" id="resAgain">Race again ▸</button></div>`;
       $('resultModal').classList.remove('hidden');
-      $('resAgain').onclick = () => this.start({ ...this.cfg });
+      $('resAgain').onclick = () => { this.reel = null; this.start({ ...this.cfg }); };
+      if (hl) $('resHighlights').onclick = () => this.playHighlights();
       $('resSetup').onclick = () => { $('resultModal').classList.add('hidden'); $('setupModal').classList.remove('hidden'); this.drawPreviews(); };
     },
   });

@@ -221,7 +221,9 @@ body.drive #speedCtl button:not([data-speed="0"]):not([data-speed="1"]) { displa
 .pit-timer.ok { border-top-color: var(--yellow); } .pit-timer.ok b { color: var(--yellow); }
 .pit-timer.bad { border-top-color: #ff3341; } .pit-timer.bad b { color: #ff5a5a; }
 @media (max-width: 1180px) { .pit-timer { right: 12px; top: 96px; } }
-.replay-on .pit-timer { display: none; }
+.replay-on .pit-timer, .replay-on .banner { display: none !important; }
+.replay-badge .ghost { white-space: nowrap; }
+.rb-cap { min-width: 0; }
 
 /* ---------- replays ---------- */
 .replay-wrap { position: relative; }
@@ -236,6 +238,9 @@ body.drive #speedCtl button:not([data-speed="0"]):not([data-speed="1"]) { displa
 .replay-badge { position: absolute; top: 52px; left: 50%; transform: translateX(-50%); z-index: 4; display: flex; align-items: center; gap: 10px; background: rgba(8, 10, 15, 0.86); border-radius: 8px; padding: 6px 8px 9px 6px; max-width: calc(100% - 24px); }
 .rb-tag { background: var(--accent); color: #fff; font-weight: 900; letter-spacing: 2px; font-size: 12px; padding: 3px 9px; border-radius: 5px; animation: pulse 0.9s infinite alternate; white-space: nowrap; }
 .rb-cap { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rb-tag.reel { background: linear-gradient(90deg, #e10600, #ff7a1a); }
+.primary.hl { background: #13161d; border: 1px solid var(--yellow); color: var(--yellow); box-shadow: none; }
+.primary.hl:hover { background: #1c2029; }
 .rb-speed { color: var(--yellow); font-size: 12px; white-space: nowrap; }
 .rb-bar { position: absolute; left: 8px; right: 8px; bottom: 3px; height: 2px; background: #273042; border-radius: 1px; overflow: hidden; display: block; }
 .rb-bar i { display: block; height: 100%; width: 0; background: var(--accent2); }
