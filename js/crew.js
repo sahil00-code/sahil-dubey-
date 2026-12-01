@@ -112,14 +112,14 @@
     return { x: 0.1, z: s * 1.45, fx: 0, fz: -s, crouch: 0.85, arms: 1.0 };
   }
 
-  Crew.update = function (race, dt, hdr) {
+  Crew.update = function (race, dt, hdr, carsOverride) {
     if (!Crew.teams) return;
     const C = Crew.inst, R = Crew.rig, ps = race.track.pitSide, L = race.track.L;
     let ti = 0, gi = 0, bi = 0;
     for (const tm of Crew.teams) {
       // the team car that's coming in, stopped, or just leaving
       let car = null, best = Infinity;
-      for (const c of race.cars) {
+      for (const c of carsOverride || race.cars) {
         if (c.team !== tm.team || c.state !== 'pit' || !c.pit) continue;
         const toBox = c.pit.box - c.dist;
         const active = (c.pit.phase === 'in' && toBox < 110) || c.pit.phase === 'stop' || (c.pit.phase === 'out' && -toBox < 10);

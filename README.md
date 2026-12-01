@@ -15,6 +15,7 @@ gives you the best expected finish, along with the full spread of finishing posi
 ![Rain](docs/rain.png)
 ![Replay](docs/replay.png)
 ![Pit stop](docs/pitstop.png)
+![Pit stop replay](docs/pit-replay.png)
 
 ## Two ways to race
 
@@ -43,7 +44,9 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 
 - **Strategist mode:** big moments (you, or the podium places) replay automatically, at most every 35 seconds of racing.
 - **Driver mode:** never interrupts you; open **⟲ Replays** or press `P`.
-- The **⟲ Replays** menu lists recent overtakes. `Esc` skips.
+- The **⟲ Replays** menu lists recent overtakes and pit stops. `Esc` skips.
+
+**Pit stop replays:** each car's pit state (stage, stop timer, tyre change, slow corner) is recorded too, so playback rebuilds the stop exactly: the crew sprints out, the car is jacked up, wheels are swapped, and the lollipop releases it. The script cuts from a camera up the lane as the car arrives, to an overhead shot of the crew, to a low shot from the fast lane, and back out as the car leaves. It runs at about 0.45× while the car is stationary (0.75× for very long stops), with a live stop timer in the banner. Slow stops and stops by front-runners can auto-replay.
 
 ## Cinematic broadcast mode
 

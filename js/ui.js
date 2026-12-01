@@ -227,8 +227,7 @@
       if (!PW.Replay.start(ev)) return;
       $('replayMenu').classList.add('hidden');
       this.stinger();
-      const X = this.race.cars[ev.x], Y = this.race.cars[ev.y];
-      $('replayCap').textContent = `${X.code} passes ${Y.code} for P${ev.pos} · Lap ${ev.lap}`;
+      $('replayCap').textContent = this.eventLabel(ev, true);
       $('replayBadge').classList.remove('hidden');
       document.querySelector('.trackwrap').classList.add('replay-on');
       PW.Audio.beep(660, 0.12, 0.12);
@@ -246,20 +245,31 @@
       PW.Audio.beep(220, 0.25, 0.06);
     },
     replayHud(rp) {
-      $('replaySpeed').textContent = rp.speed < 0.9 ? `SLOW-MO ${rp.speed.toFixed(2)}×` : '';
+      const sm = rp.speed < 0.9 ? `SLOW-MO ${rp.speed.toFixed(2)}×` : '';
+      $('replaySpeed').textContent = rp.pitE != null && rp.pitE > 0 ? `⏱ ${rp.pitE.toFixed(1)}s${sm ? ' · ' + sm : ''}` : sm;
       $('replayBar').style.width = Math.min(100, rp.progress * 100) + '%';
     },
+    eventLabel(ev, long) {
+      const X = this.race.cars[ev.x];
+      if (ev.type === 'pit') {
+        const t = `${X.code} pit stop ${ev.stopT.toFixed(1)}s, ${ev.from}→${ev.to}${ev.slow ? ' (slow!)' : ''}`;
+        return long ? `${t} · Lap ${ev.lap}` : t;
+      }
+      const t = `${X.code} passes ${this.race.cars[ev.y].code} for P${ev.pos}`;
+      return long ? `${t} · Lap ${ev.lap}` : t;
+    },
+
     renderReplayMenu() {
       const R = PW.Replay, race = this.race;
       $('replayCount').textContent = R.events.length;
       const menu = $('replayMenu');
       if (menu.classList.contains('hidden') || !race) return;
       const items = R.events.slice().reverse().map((e, i) => {
-        const X = race.cars[e.x], Y = race.cars[e.y];
-        return `<button class="rm-item" data-i="${R.events.length - 1 - i}"><span class="c" style="background:${X.color}"></span><span>${esc(X.code)} passes ${esc(Y.code)} for P${e.pos}</span><small>L${e.lap}</small></button>`;
+        const X = race.cars[e.x];
+        return `<button class="rm-item" data-i="${R.events.length - 1 - i}"><span class="c" style="background:${X.color}"></span><span>${e.type === 'pit' ? '🔧 ' : ''}${esc(this.eventLabel(e))}</span><small>L${e.lap}</small></button>`;
       }).join('');
       menu.innerHTML = `<label class="rm-auto"><input type="checkbox" id="replayAuto" ${R.auto ? 'checked' : ''}> Auto-replay big moments${this.cfg && this.cfg.drive ? ' (pauses your driving)' : ''}</label>` +
-        (items || '<div class="rm-empty">No overtakes recorded yet. Passes from the last 60 seconds of racing appear here.</div>');
+        (items || '<div class="rm-empty">No overtakes or pit stops recorded yet. Moments from the last 60 seconds of racing appear here.</div>');
       $('replayAuto').onchange = (e) => { R.auto = e.target.checked; this.autoReplay = e.target.checked; };
       menu.querySelectorAll('.rm-item').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); this.startReplay(R.events[+b.dataset.i]); }));
     },
@@ -356,7 +366,7 @@
         this.pitTimerHud();
         const ht = $('hudTyre'); ht.className = 'tyre-ico ' + f.compound; ht.textContent = f.compound;
         $('hudWear').textContent = Math.round(f.wear) + '%';
-        const camName = { pitcam: 'Pit lane', tv: 'TV camera', chase: 'Chase cam', cockpit: 'Cockpit', onboard: 'T-cam', heli: 'Helicopter', grid: 'Starting grid' }[res.cam] || '';
+        const camName = { rpitin: 'Pit lane replay', rpitwide: 'Pit lane replay', rpitover: 'Overhead replay', rpitside: 'Pit lane replay', pitcam: 'Pit lane', tv: 'TV camera', chase: 'Chase cam', cockpit: 'Cockpit', onboard: 'T-cam', heli: 'Helicopter', grid: 'Starting grid' }[res.cam] || '';
         const key = f.id + res.cam;
         if (this.focusKey !== key) {
           this.focusKey = key;

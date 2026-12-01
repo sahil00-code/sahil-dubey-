@@ -612,9 +612,11 @@
     const green = race.flag === 'green', drsOn = green && race.leaderLap >= 2;
     const hdr = V.post ? 1 : 0, camP = V.camera.position, detailD = V.Q.detail, pDt = paused ? 0 : dtReal;
 
+    const shown = [];
     for (const c0 of race.cars) {
       const R = rp && rp.cars[c0.id];
-      const c = R ? Object.assign(Object.create(c0), { dist: R.dist, speed: R.speed, state: R.state, compound: R.compound, manual: false, passTarget: -1, dnfT: R.hidden ? -1e9 : race.t }) : c0;
+      const c = R ? Object.assign(Object.create(c0), { dist: R.dist, speed: R.speed, state: R.state, compound: R.compound, manual: false, passTarget: -1, dnfT: R.hidden ? -1e9 : race.t, pit: R.pit }) : c0;
+      if (rp) shown.push(c);
       const m = V.cars.get(c.id);
       if (c.state === 'dnf' && race.t - c.dnfT > 150) { m.root.visible = false; continue; }
       m.root.visible = true;
@@ -632,7 +634,7 @@
       const manual = c.manual && c.state === 'run';
       if (R) m.lat = R.lat; else if (manual) m.lat = c.dlat; else m.lat += (target - m.lat) * (c.state === 'pit' ? 1 : Math.min(1, simDt * 1.6));
       const q = V.P(s, m.lat);
-      const pv = R ? null : PW.Crew.carVisual(c);
+      const pv = PW.Crew.carVisual(c);
       m.root.position.set(q.x, pv ? pv.lift : 0, q.z);
       if (pv || m.wasOff) { m.wasOff = !!pv; m.wheels.forEach((wh, i) => (wh.w.visible = !(pv && pv.off[i]))); }
       const yaw = R ? R.yaw : q.h + (manual ? c.psi : 0) + (c.state === 'dnf' ? 0.9 : 0);
@@ -687,7 +689,8 @@
       }
     }
     V.smoke.update(pDt); V.sparks.update(pDt);
-    if (PW.Crew.ok) PW.Crew.update(race, pDt, hdr);
+    // crews move on race time, so they keep pace at 4x and slow down in slow-mo replays
+    if (PW.Crew.ok) PW.Crew.update(race, paused ? 0 : Math.min(simDt, 0.6), hdr, rp ? shown : null);
 
     const scDist = rp ? (rp.sc >= 0 ? rp.sc : null) : race.flag === 'sc' && race.sc ? race.sc.dist : null;
     if (scDist !== null) {
@@ -719,7 +722,30 @@
       cam = rp.cam.mode; focus = race.cars[rp.cam.focus];
       const m = V.cars.get(focus.id), p = m.root.position, fw = tmpV.set(Math.cos(m.yaw), 0, Math.sin(m.yaw));
       const snap = rp.cut, ease = (a) => (snap ? 1 : Math.min(1, dtReal * a));
-      if (cam === 'rside') {
+      const pitBox = rp.cam.box != null ? PW.Crew.teams[rp.cam.box].car : null, psd = tr.pitSide;
+      const atBox = (lx, lz) => [pitBox.x + lx * Math.cos(pitBox.h) - lz * Math.sin(pitBox.h), pitBox.z + lx * Math.sin(pitBox.h) + lz * Math.cos(pitBox.h)];
+      if (cam === 'rpitin') { // up the lane from the box: the car drives past us into its box
+        const [x, z] = atBox(-15, -psd * 5.5), [lx, lz] = atBox(1.5, psd * 1.5);
+        V.camera.fov = 40;
+        V.camPos.lerp(tmpV2.set(x, 2.6, z), ease(4));
+        V.camLook.lerp(tmpV2.set(lx, 0.6, lz).lerp(tmpV.set(p.x, 0.6, p.z), 0.35), ease(5));
+      } else if (cam === 'rpitwide') { // front corner of the box, following the car out
+        const [x, z] = atBox(10.5, -psd * 7.5);
+        V.camera.fov = 38;
+        V.camPos.lerp(tmpV2.set(x, 3.8, z), ease(4));
+        V.camLook.lerp(tmpV2.copy(p).setY(0.5), ease(6));
+      } else if (cam === 'rpitover') { // overhead, looking down on the crew
+        const drift = Math.sin(ts / 2600) * 0.6, [x, z] = atBox(1.2 + drift, -psd * 2.2), [lx, lz] = atBox(0.1, psd * 0.3);
+        V.camera.fov = 52;
+        V.camPos.lerp(tmpV2.set(x, 10.5, z), ease(3));
+        V.camLook.lerp(tmpV2.set(lx, 0.2, lz), ease(6));
+      } else if (cam === 'rpitside') { // low, from the fast lane, across the car to the garage
+        // between the pit wall (7.5 m away) and the car, just above wall height
+        const [x, z] = atBox(-1.8, -psd * 5.5), [lx, lz] = atBox(0.3, psd * 0.6);
+        V.camera.fov = 46;
+        V.camPos.lerp(tmpV2.set(x, 1.7, z), ease(3));
+        V.camLook.lerp(tmpV2.set(lx, 0.55, lz), ease(6));
+      } else if (cam === 'rside') {
         const side = m.lat > 0 ? 1 : -1; // on the overtaking car's side
         V.camera.fov = 38;
         V.camPos.lerp(tmpV2.set(p.x - fw.z * 8.5 * side + fw.x * 2, 1.0, p.z + fw.x * 8.5 * side + fw.z * 2), ease(6));
