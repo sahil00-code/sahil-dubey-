@@ -74,6 +74,12 @@
       </div>
       <div class="lowerthird" id="lowerThird"></div>
       <div class="drive-msg hidden" id="driveMsg"></div>
+      <div class="tt-hud hidden" id="ttHud">
+        <div class="tt-time mono" id="ttTime">0:00.000</div>
+        <div class="tt-delta mono" id="ttDelta"></div>
+        <div class="tt-secs"><span id="ttS0">S1</span><span id="ttS1">S2</span><span id="ttS2">S3</span></div>
+        <div class="tt-sub" id="ttSub"></div>
+      </div>
       <div class="pit-timer hidden" id="pitTimer"><small>PIT STOP</small><b id="pitTime">0.0</b><span id="pitTyres"></span></div>
       <div class="replay-badge hidden" id="replayBadge">
         <span class="rb-tag" id="replayTag">⟲ REPLAY</span><span class="rb-cap" id="replayCap"></span><span class="rb-speed mono" id="replaySpeed"></span>
@@ -163,6 +169,16 @@
         <label class="toggle"><input type="checkbox" id="autoEng"><span></span>AI race engineer makes the pit calls</label>
       </section>
 
+      <section class="panel hidden" id="ttPanel">
+        <div class="ph"><span>⏱ Time trial</span><span class="muted" id="ttCircuit"></span></div>
+        <div class="tt-best"><div><small>Personal best</small><b class="mono" id="ttPB">—</b><span class="muted" id="ttPBInfo"></span></div><div id="ttMedalNow" class="tt-medal"></div></div>
+        <div class="tt-medals" id="ttMedals"></div>
+        <div class="lbl-sm">Ghost</div>
+        <div class="seg" id="ttGhostSeg"><button data-g="auto" class="on">Best lap</button><button data-g="target">Target lap</button><button data-g="off">Off</button></div>
+        <div class="lbl-sm">Laps this session</div>
+        <div class="tt-laps" id="ttLaps"><div class="muted">Cross the line to start your first timed lap.</div></div>
+        <div class="tt-foot"><span class="muted">Leaving the track past the kerbs or pressing R cancels the lap.</span><button class="ghost small" id="ttClear">Clear record</button></div>
+      </section>
       <section class="panel" id="weatherPanel">
         <div class="ph"><span>Weather radar</span><span class="muted mono" id="wxNow"></span></div>
         <canvas id="wxCanvas"></canvas>
@@ -212,7 +228,7 @@
       <div class="setup-sec">
         <h3>Event</h3>
         <div class="seg" id="eventPick">
-          <button data-v="single" class="on">Single race</button><button data-v="championship">🏆 Championship · 3 rounds</button>
+          <button data-v="single" class="on">Single race</button><button data-v="championship">🏆 Championship · 3 rounds</button><button data-v="tt">⏱ Time trial</button>
         </div>
       </div>
       <div class="setup-sec">
@@ -304,6 +320,7 @@
   <script src="js/replay.js"></script>
   <script src="js/season.js"></script>
   <script src="js/ratings.js"></script>
+  <script src="js/timetrial.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/ui.js"></script>
 </body>

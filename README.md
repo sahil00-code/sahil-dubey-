@@ -22,6 +22,7 @@ gives you the best expected finish, along with the full spread of finishing posi
 ![Photo mode](docs/photo-mode.png)
 ![Driver ratings](docs/ratings.png)
 ![Twilight](docs/twilight.png)
+![Time trial](docs/time-trial.png)
 
 ## Two ways to race
 
@@ -53,6 +54,10 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 - The **⟲ Replays** menu lists recent overtakes and pit stops. `Esc` skips.
 
 **Pit stop replays:** each car's pit state (stage, stop timer, tyre change, slow corner) is recorded too, so playback rebuilds the stop exactly: the crew sprints out, the car is jacked up, wheels are swapped, and the lollipop releases it. The script cuts from a camera up the lane as the car arrives, to an overhead shot of the crew, to a low shot from the fast lane, and back out as the car leaves. It runs at about 0.45× while the car is stationary (0.75× for very long stops), with a live stop timer in the banner. Slow stops and stops by front-runners can auto-replay.
+
+## Time trial
+
+Pick **⏱ Time trial** on the setup screen for solo hot laps. The rest of the field stays in the garage, the track is dry, and you start on a flying out-lap; timing starts when you cross the line, with low fuel and fresh tyres every lap. A translucent **ghost car** drives your personal best lap. Its position, line, heading and speed are recorded 20 times a second and saved per circuit in your browser, so it's waiting for you next time. Before you have a lap, or if you pick **Target lap**, the ghost drives the predicted pole lap for your car. A live **delta** shows how far ahead or behind the ghost you are at the same point of the lap. **Sector times** are coloured like F1: purple for your record, green for a session best, yellow for slower. Going wide past the kerbs or pressing `R` to recover **deletes the lap**. **Medals:** 🥇 for the predicted pole time, 🥈 within 1% and 🥉 within 2.5%. Assists cost time, so gold needs a clean lap with them off.
 
 ## Lighting and weather
 

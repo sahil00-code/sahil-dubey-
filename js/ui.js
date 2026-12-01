@@ -90,7 +90,7 @@
       document.querySelectorAll('#modePick .mcard').forEach((b) => b.classList.toggle('on', b.dataset.v === s.mode));
       mark('eventPick', s.event || 'single');
       $('circuitPick').classList.toggle('season-mode', s.event === 'championship');
-      $('startBtn').textContent = s.event === 'championship' ? 'Start championship ▸' : 'Lights out ▸';
+      $('startBtn').textContent = s.event === 'championship' ? 'Start championship ▸' : s.event === 'tt' ? 'Start time trial ▸' : 'Lights out ▸';
       const sd = PW.Season.load(), sc = $('seasonContinue');
       if (sd && !PW.Season.done()) {
         const tm = PW.TEAMS.find((t) => t.id === sd.cfg.team);
@@ -133,6 +133,9 @@
     // ======================= race lifecycle =======================
     start(cfg) {
       cfg = { ...cfg, drive: cfg.mode === 'drive' };
+      if (cfg.event === 'tt') cfg = { ...cfg, timeTrial: true, mode: 'drive', drive: true, weather: 'dry', laps: 999, season: undefined };
+      document.body.classList.toggle('tt', !!cfg.timeTrial);
+      if (!cfg.timeTrial) PW.TimeTrial.stop();
       this.cfg = cfg;
       PW.Drive.active = cfg.drive; PW.Drive.assist = cfg.assist || 'medium'; PW.Drive.keys = {}; PW.Drive.touch = {};
       document.body.classList.toggle('drive', cfg.drive);
@@ -149,7 +152,7 @@
       $('oracleSub').textContent = 'Simulates hundreds of possible race futures for each call you could make. Runs every lap.';
       race.radio.forEach((m) => this.pushRadio(m));
       race.onRadio = (m) => this.pushRadio(m);
-      race.onPlayerLap = () => { if ($('oracleAuto').checked) this.runOracle(); };
+      race.onPlayerLap = () => { if (!cfg.timeTrial && $('oracleAuto').checked) this.runOracle(); };
       race.onFlag = () => { if ($('oracleAuto').checked) this.runOracle(); };
       race.onFinish = () => { PW.Replay.finalize(race); PW.Audio.cheer(4, 0.4); setTimeout(() => { if (race === this.race) this.showResults(); }, 6500); };
       PW.Audio.init();
@@ -168,6 +171,15 @@
       $('lights').classList.remove('hidden');
       $('lights').querySelectorAll('.pod').forEach((p) => p.classList.remove('on'));
       $('lightsTxt').textContent = 'FORMATION COMPLETE';
+      $('ttHud').classList.toggle('hidden', !cfg.timeTrial); $('ttPanel').classList.toggle('hidden', !cfg.timeTrial);
+      if (cfg.timeTrial) { // no lights: straight onto a flying out-lap
+        this.startSeq = null; $('lights').classList.add('hidden'); PW.Replay.auto = false;
+        if (PW.View3D.ok && PW.View3D.scene) { PW.View3D.shot = 'live'; PW.View3D.focusId = race.player.id; this.setCam('chase'); }
+        PW.TimeTrial.init(race);
+        PW.TimeTrial.onLap = (lap) => this.ttLap(lap);
+        this.renderTT();
+        this.flashDrive('OUT LAP · timing starts at the line', 'info', 3000);
+      }
       $('autoEng').checked = race.autoEngineer;
       const P = race.player;
       $('cpDriver').innerHTML = `<span style="color:${P.color}">■</span> ${esc(P.name)} · ${esc(P.team.name)}`;
@@ -203,7 +215,7 @@
       else if (this.startSeq) this.stepLights(dt);
       else if (!this.paused && !race.over) {
         let sim = (simDt = dt * this.speed);
-        while (sim > 1e-6) { const h = Math.min(0.05, sim); race.step(h); PW.Replay.record(race); sim -= h; }
+        while (sim > 1e-6) { const h = Math.min(0.05, sim); race.step(h); PW.Replay.record(race); PW.TimeTrial.update(race); sim -= h; }
         const ev = this.view === '3d' && PW.View3D.ok ? PW.Replay.maybeAuto(race) : null;
         if (ev) this.startReplay(ev);
       }
@@ -497,6 +509,48 @@
       } else el.classList.add('hidden');
     },
 
+    // ----- time trial -----
+    ttHud() {
+      const TT = PW.TimeTrial, race = this.race, c = race.player;
+      if (!TT.active) return;
+      const timing = !!TT.cur, t = timing ? race.t - c.lapStart : 0;
+      const tm = $('ttTime');
+      tm.textContent = timing ? PW.fmtLap(Math.max(0, t)) : 'OUT LAP';
+      tm.classList.toggle('invalid', !!(TT.cur && TT.cur.invalid));
+      const d = TT.delta(), de = $('ttDelta'), inv = TT.cur && TT.cur.invalid;
+      de.textContent = inv ? inv.toUpperCase() : d == null ? '' : (d >= 0 ? '+' : '−') + Math.abs(d).toFixed(3);
+      de.className = 'tt-delta mono ' + (d == null || inv ? '' : d <= 0 ? 'ahead' : 'behind');
+      const last = TT.laps[0], fresh = !TT.cur || TT.cur.sec[0] == null;
+      for (let i = 0; i < 3; i++) {
+        const el = $('ttS' + i), v = TT.cur && TT.cur.sec[i] != null ? TT.cur.sec[i] : fresh && last ? last.sec[i] : null;
+        el.textContent = v != null ? v.toFixed(3) : 'S' + (i + 1);
+        el.className = v != null ? TT.sectorClass(i, v) : '';
+      }
+      $('ttSub').textContent = TT.ghost ? `vs ${TT.ghost.label} ${PW.fmtLap(TT.ghost.t)}` : 'Ghost off';
+    },
+    ttLap(lap) {
+      const msg = !lap.valid ? `LAP DELETED · ${lap.why}` : lap.pb ? `NEW PERSONAL BEST · ${PW.fmtLap(lap.t)}${lap.medal ? ' ' + lap.medal : ''}` : `${PW.fmtLap(lap.t)}${lap.medal ? ' ' + lap.medal : ''}`;
+      this.flashDrive(msg, !lap.valid ? 'bad' : lap.pb ? 'info' : 'warn', 2600);
+      if (lap.pb) { PW.Audio.cheer(1.6, 0.18); PW.Audio.beep(1320, 0.12, 0.15); }
+      this.renderTT();
+    },
+    renderTT() {
+      const TT = PW.TimeTrial, race = this.race; if (!TT.active) return;
+      const rec = TT.record;
+      $('ttCircuit').textContent = race.def.name;
+      $('ttPB').textContent = rec ? PW.fmtLap(rec.t) : '—';
+      const recTeam = rec && PW.TEAMS.find((t) => t.id === rec.team);
+      $('ttPBInfo').textContent = rec ? `${recTeam ? recTeam.name + ' · ' : ''}${new Date(rec.date).toLocaleDateString()}` : 'No record yet on this circuit';
+      $('ttMedalNow').textContent = rec ? (TT.medals.find(([, t]) => rec.t <= t) || [''])[0] : '';
+      $('ttMedals').innerHTML = TT.medals.map(([m, t]) => `<div class="${rec && rec.t <= t ? 'got' : ''}">${m}<b>${PW.fmtLap(t)}</b></div>`).join('');
+      document.querySelectorAll('#ttGhostSeg button').forEach((b) => b.classList.toggle('on', b.dataset.g === TT.mode));
+      $('ttLaps').innerHTML = TT.laps.length ? TT.laps.slice(0, 20).map((l) => {
+        const cls = !l.valid ? '' : l.pb ? 'purple' : l.sessionBest ? 'green' : '';
+        return `<div class="tt-lap ${l.valid ? '' : 'inv'}"><span class="muted">L${l.n}</span><span class="lt ${cls}">${PW.fmtLap(l.t)}</span>
+          <span class="ls">${l.valid ? l.sec.map((v) => v.toFixed(2)).join(' · ') : esc(l.why)}</span><span>${l.medal || ''}</span></div>`;
+      }).join('') : '<div class="muted">Cross the line to start your first timed lap.</div>';
+    },
+
     syncQuality() { $('qualityBtn').textContent = (PW.View3D.quality || 'high').toUpperCase(); },
 
     flashDrive(text, cls, ms) {
@@ -526,22 +580,6 @@
     setView(v) {
       if (v === '3d' && !PW.View3D.ok) v = 'map';
       this.view = v;
-      document.querySelectorAll('#touchpad button').forEach((b) => {
-        const on = (v) => (e) => { e.preventDefault(); PW.Drive.touch[b.dataset.t] = v; b.classList.toggle('down', v); };
-        b.addEventListener('pointerdown', on(true)); b.addEventListener('pointerup', on(false));
-        b.addEventListener('pointerleave', on(false)); b.addEventListener('pointercancel', on(false));
-        b.addEventListener('contextmenu', (e) => e.preventDefault());
-      });
-      $('replayBtn').onclick = (e) => { e.stopPropagation(); $('replayMenu').classList.toggle('hidden'); this.renderReplayMenu(); };
-      document.addEventListener('click', (e) => { if (!e.target.closest('.replay-wrap')) $('replayMenu').classList.add('hidden'); });
-      $('replaySkip').onclick = () => { PW.Replay.stop(); this.endReplay(); };
-      $('reelExit').onclick = () => this.endReel();
-      this.bindPhoto();
-      $('qualityBtn').onclick = () => {
-        const V = PW.View3D; if (!V.ok || !V.renderer) return;
-        const order = ['low', 'high', 'ultra'];
-        V.setQuality(order[(order.indexOf(V.quality) + 1) % 3]); V.setStartLights(this.startSeq ? this.startSeq.lit : 0); this.syncQuality();
-      };
       document.querySelectorAll('#viewTabs button').forEach((b) => b.classList.toggle('on', b.dataset.v === v));
       $('trackwrap').classList.toggle('map-mode', v === 'map');
       $('view3d').classList.toggle('hidden', v === 'map');
@@ -567,7 +605,7 @@
         this.lastHud = ts;
         const order = race.order(), pos = order.indexOf(f) + 1;
         $('hudPos').textContent = f.state === 'dnf' ? 'OUT' : 'P' + pos;
-        $('hudLap').textContent = `LAP ${Math.min(race.laps, f.lap + 1)}/${race.laps}`;
+        $('hudLap').textContent = this.cfg.timeTrial ? `LAP ${f.lap + 1}` : `LAP ${Math.min(race.laps, f.lap + 1)}/${race.laps}`;
         $('hudSpd').textContent = Math.round(tel.kmh);
         $('hudGear').textContent = tel.gear;
         const lit = Math.round(PW.clamp((tel.rpm - 6500) / 5500, 0, 1) * 15);
@@ -577,6 +615,7 @@
         $('hudDrs').classList.toggle('on', f.manual ? PW.Drive.hud.drs : !!res.drs);
         if (!rp) $('hudTime').textContent = f.state === 'run' || f.state === 'pit' ? PW.fmtLap(Math.max(0, race.t - f.lapStart)).replace(/\d$/, '') : '';
         if (!rp) this.driveStatus();
+        if (this.cfg.timeTrial) this.ttHud();
         this.pitTimerHud();
         const ht = $('hudTyre'); ht.className = 'tyre-ico ' + f.compound; ht.textContent = f.compound;
         $('hudWear').textContent = Math.round(f.wear) + '%';
@@ -676,6 +715,8 @@
       $('replaySkip').onclick = () => { PW.Replay.stop(); this.endReplay(); };
       $('reelExit').onclick = () => this.endReel();
       this.bindPhoto();
+      document.querySelectorAll('#ttGhostSeg button').forEach((b) => (b.onclick = () => { PW.TimeTrial.setMode(b.dataset.g); this.renderTT(); }));
+      $('ttClear').onclick = () => { if (confirm('Delete your best lap and ghost for this circuit?')) { PW.TimeTrial.clearRecord(); this.renderTT(); } };
       $('qualityBtn').onclick = () => {
         const V = PW.View3D; if (!V.ok || !V.renderer) return;
         const order = ['low', 'high', 'ultra'];
@@ -726,7 +767,7 @@
         else if (e.key === 'Escape' && this.photo) this.exitPhoto();
         else if (e.key === 'Escape' && this.reel) this.endReel();
         else if (e.key === 'Escape' && PW.Replay.active) { PW.Replay.stop(); this.endReplay(); }
-        else if ((e.key === 'r' || e.key === 'R') && this.cfg && this.cfg.drive) PW.Drive.recover(this.race, this.race.player);
+        else if ((e.key === 'r' || e.key === 'R') && this.cfg && this.cfg.drive) { PW.Drive.recover(this.race, this.race.player); PW.TimeTrial.invalidate('Car recovered'); }
         else if (e.key === 'm' || e.key === 'M') $('soundBtn').click();
         else if ((e.key === 'c' || e.key === 'C') && PW.View3D.ok) {
           const cams = ['director', 'tv', 'chase', 'cockpit', 'onboard', 'heli'];
@@ -821,7 +862,7 @@
       const order = race.order();
       const P = race.player;
       // header
-      $('hdrLap').textContent = `${Math.min(race.laps, race.leaderLap + 1)}/${race.laps}`;
+      $('hdrLap').textContent = this.cfg.timeTrial ? `${race.player.lap + 1}` : `${Math.min(race.laps, race.leaderLap + 1)}/${race.laps}`;
       const fp = $('flagPill');
       const fl = race.over || race.chequered ? 'chequered' : race.flag;
       fp.className = 'flag ' + fl;

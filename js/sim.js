@@ -31,6 +31,15 @@
       this.fc = PW.forecast(this.wx, 0);
       if (this.wx.w > 0.1) this.R.wetUsed = true;
       this.makeCars(cfg);
+      if (cfg.timeTrial) { // solo: park the field out of sight, put the player on a flying out-lap
+        this.wx.fake = null; this.wx.events = []; this.fc = [];
+        for (const c of this.cars) if (!c.isPlayer) Object.assign(c, { state: 'dnf', dnfT: -1e9, dnfReason: 'Not running' });
+        const P = this.player;
+        Object.assign(P, { dist: -280, speed: 58, dlat: PW.Drive.lineLat(this.track, -280), psi: 0, compound: cfg.tyre && PW.COMPOUNDS[cfg.tyre].slick ? cfg.tyre : 'S', fuel: 6, mode: 'push' });
+        P.used = new Set([P.compound]); P.stints = [{ c: P.compound, from: 0, to: null }];
+        P.target = this.lapTime(P);
+        this.radio.length = 0;
+      }
     }
 
     // ---------------- setup ----------------
@@ -167,6 +176,7 @@
         const tc = this.t - PW.clamp(frac, 0, 1) * dt;
         c.cross[k] = tc;
         if (this.firstCross[k] === undefined) this.firstCross[k] = tc;
+        if (k === 0 && this.cfg.timeTrial) c.lapStart = tc; // timing starts at the line, not on the out-lap
         if (k > 0 && k % this.M === 0) this.onLap(c, k / this.M, tc);
         if (c.state === 'fin' || c.state === 'dnf') break;
       }

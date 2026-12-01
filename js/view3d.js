@@ -519,6 +519,15 @@
     V.wheel.g.visible = false;
     V.wheel.g.traverse((o) => { if (o.isMesh) o.userData.shared = true; });
     V.sc = makeSC(); V.sc.visible = false; scene.add(V.sc);
+    // time-trial ghost: a translucent copy of the player's car
+    V.ghost = null;
+    if (race.cfg.timeTrial && race.player) {
+      const gm = PW.Car3D.make(race.player, race.player.id);
+      const ghostM = new T.MeshStandardMaterial({ color: 0x8fe9ff, emissive: 0x2aa8ff, emissiveIntensity: 0.55, transparent: true, opacity: 0.33, depthWrite: false, roughness: 0.4 });
+      gm.root.traverse((o) => { if (o.isMesh) { o.material = ghostM; o.castShadow = false; o.userData.shared = true; } });
+      gm.ghostM = ghostM; gm.root.visible = false; scene.add(gm.root);
+      V.ghost = gm;
+    }
 
     // ---- particles, rain ----
     V.smoke = new Gx.Particles(Math.max(300, Math.round(1600 * V.Q.particles)), false, Gx.soft('rgba(255,255,255,0.9)', 'rgba(255,255,255,0)'));
@@ -536,8 +545,8 @@
     for (let s = 0, i = 0; s < Lm; s += 200, i++) {
       const k = tr.kap[Math.floor(s / tr.ds) % tr.K];
       const side = Math.abs(k) > 1 / 400 ? -Math.sign(k) : (i % 2 ? 1 : -1);
-      const q = P(s, side * (24 + rnd() * 20));
-      V.spots.push({ s, x: q.x, y: 5 + rnd() * 9, z: q.z });
+      const q = P(s, side * (19.5 + rnd() * 5)); // between the catch fence and the grandstands (which start ~32 m out)
+      V.spots.push({ s, x: q.x, y: 5.5 + rnd() * 8, z: q.z });
     }
     V.spot = null;
     V.focusId = race.player ? race.player.id : 0;
@@ -693,6 +702,19 @@
       }
     }
     V.smoke.update(pDt); V.sparks.update(pDt);
+    if (V.ghost) {
+      const g = !rp && PW.TimeTrial.ghostState();
+      V.ghost.root.visible = !!g;
+      if (g) {
+        const q = V.P(g.dist, g.lat), pm = V.cars.get(race.player.id);
+        V.ghost.root.position.set(q.x, 0, q.z); V.ghost.root.rotation.y = -(q.h + g.psi);
+        V.ghost.spin = (V.ghost.spin || 0) + (g.speed * simDt) / 0.36;
+        for (const wh of V.ghost.wheels) wh.w.rotation.z = -V.ghost.spin;
+        const near = pm.root.position.distanceTo(V.ghost.root.position);
+        V.ghost.ghostM.opacity = 0.33 * PW.clamp((near - 2) / 8, 0.25, 1); // fade when overlapping you
+        V.ghost.detail.visible = near < V.Q.detail;
+      }
+    }
     // crews move on race time, so they keep pace at 4x and slow down in slow-mo replays
     if (PW.Crew.ok) PW.Crew.update(race, paused ? 0 : Math.min(simDt, 0.6), hdr, rp ? shown : null);
 
