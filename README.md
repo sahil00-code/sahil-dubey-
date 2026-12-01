@@ -7,6 +7,7 @@ while you manage tyres, fuel, rain and safety cars in real time. Its main featur
 Carlo engine that plays out about 1,000 possible futures of the race from the current moment. It tells you which call
 gives you the best expected finish, along with the full spread of finishing positions.
 
+![Cars](docs/cars.png)
 ![Driver mode](docs/driver.png)
 ![TV camera](docs/race.png)
 ![Onboard](docs/onboard.png)
@@ -30,7 +31,7 @@ Everything is generated in code (no image assets), on Three.js:
 
 - **Lighting:** an HDR sky shader with sun and stars drives image-based lighting, so clear-coat paint, wet tarmac and glass reflect the sky. Shadows follow the camera.
 - **Post-processing (own pipeline):** HDR render target with MSAA, two-level bloom (floodlights, brake discs, rain lights, start lights), ACES tone mapping, colour grading per time of day, vignette, film grain and speed blur.
-- **Cars:** sculpted extruded bodywork, aerofoil multi-element wings, a tube-built halo, lathe-turned tyres with printed compound-coloured sidewalls, spoked rims with brake discs that glow under heavy braking, liveries with numbers and sponsors, mirrors and T-cams. Static parts are merged per material, and far cars drop fine detail, so the whole grid costs about 350 draw calls.
+- **Cars:** modern ground-effect single-seaters with a lofted fuselage (needle nose, roll-hoop airbox, tapering engine cover) and sculpted undercut sidepods, painted liveries with numbers and sponsors, four-element front wings, a spoon rear wing with beam wing and swan-neck pylons, wheel-wake deflectors, floor edges and diffuser strakes, a tube-built halo, lathe-turned tyres with printed compound-coloured sidewalls, spoked rims with brake discs that glow under heavy braking, liveries with numbers and sponsors, mirrors and T-cams. Static parts are merged per material, and far cars drop fine detail, so the whole grid costs about 350 draw calls.
 - **Circuit:** procedural asphalt (albedo, normal and roughness maps), a rubbered-in racing line, skid marks, raised kerbs, gravel traps, painted run-off, catch fences, tyre walls, a start gantry whose lights really come on, a pit building, grandstands, a bridge, floodlight towers and marshal posts.
 - **Scenery per circuit:** sea and a city skyline at Porto Azul, snow-capped peaks and pines at Kaltberg, cherry blossom and a torii gate at Sakura Hills, plus clouds.
 - **Particles and weather:** rooster-tail spray, lock-up smoke, gravel dust, skid-block sparks, rain streaks and raindrops on the lens.

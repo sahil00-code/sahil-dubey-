@@ -1,6 +1,7 @@
-// PITWALL — detailed single-seater model: sculpted extruded bodywork, aerofoil
-// wings, lathe tyres with printed sidewalls, spoked rims with glowing brake
-// discs, livery decals, halo, driver, mirrors, T-cam, and a cockpit wheel.
+// PITWALL — single-seater model: lofted fuselage and sidepods with painted
+// liveries, thin multi-element aerofoil wings, lathe tyres with printed
+// sidewalls, spoked rims with glowing brake discs, halo, driver, mirrors,
+// suspension, T-cam, and a cockpit steering wheel.
 (function (PW) {
   const T = window.THREE, Gx = PW.Gfx;
   const C3 = (PW.Car3D = {});
@@ -43,51 +44,137 @@
     return g;
   }
 
+  // ---------- lofted bodywork ----------
+  // Stations are cross-sections along the car (x: tail → nose). Each is a
+  // superellipse (half-width w, top, bot, exponent n, centre z). The loft is a
+  // smooth skin through them; u runs tail→nose, v runs round the section
+  // (0 bottom, .25 left side, .5 top, .75 right side) so a canvas livery maps on.
+  function catmull(a, b, c, d, t) { const t2 = t * t, t3 = t2 * t; return 0.5 * (2 * b + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (-a + 3 * b - 3 * c + d) * t3); }
+  function loft(st, samples = 72, around = 40, caps = true) {
+    const keys = ['w', 'top', 'bot', 'n', 'cz'];
+    const at = (x) => {
+      let k = 0; while (k < st.length - 2 && x > st[k + 1].x) k++;
+      const a = st[Math.max(0, k - 1)], b = st[k], c = st[k + 1], d = st[Math.min(st.length - 1, k + 2)];
+      const t = PW.clamp((x - b.x) / (c.x - b.x), 0, 1), o = {};
+      for (const key of keys) o[key] = catmull(a[key] ?? 0, b[key] ?? 0, c[key] ?? 0, d[key] ?? 0, t);
+      o.w = Math.max(0.004, o.w); o.n = Math.max(1.6, o.n);
+      return o;
+    };
+    const x0 = st[0].x, x1 = st[st.length - 1].x, pos = [], uv = [], idx = [];
+    for (let i = 0; i <= samples; i++) {
+      const u = i / samples, x = x0 + (x1 - x0) * u, o = at(x), cy = (o.top + o.bot) / 2, h = (o.top - o.bot) / 2, e = 2 / o.n;
+      for (let j = 0; j <= around; j++) {
+        const th = (j / around) * Math.PI * 2, sn = Math.sin(th), cs = Math.cos(th);
+        pos.push(x, cy - h * Math.sign(cs) * Math.abs(cs) ** e, o.cz + o.w * Math.sign(sn) * Math.abs(sn) ** e);
+        uv.push(u, j / around);
+      }
+    }
+    const row = around + 1;
+    for (let i = 0; i < samples; i++) for (let j = 0; j < around; j++) {
+      const a = i * row + j, b = a + row;
+      idx.push(a, a + 1, b, a + 1, b + 1, b);
+    }
+    if (caps) for (const [i, flip] of [[0, true], [samples, false]]) { // close the ends with a fan
+      const c = pos.length / 3, base = i * row;
+      let sx = 0, sy = 0, sz = 0;
+      for (let j = 0; j < around; j++) { sx += pos[(base + j) * 3]; sy += pos[(base + j) * 3 + 1]; sz += pos[(base + j) * 3 + 2]; }
+      pos.push(sx / around, sy / around, sz / around); uv.push(i / samples, 0.5);
+      for (let j = 0; j < around; j++) flip ? idx.push(c, base + j + 1, base + j) : idx.push(c, base + j, base + j + 1);
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+    g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx); g.computeVertexNormals();
+    return g;
+  }
+  // thin aerofoil element across the car, swept back and curled up at the tips
+  function wingEl(chord, th, camber, span, aoa, up = 0, sweep = 0, droop = 0) {
+    const g = new T.ExtrudeGeometry(airfoil(chord, th, camber, 10), { depth: span, steps: 28, bevelEnabled: false, curveSegments: 6 });
+    g.translate(0, 0, -span / 2); g.rotateZ(-aoa);
+    return warp(g, (v) => {
+      const a = Math.abs(v.z) / (span / 2), tip = PW.clamp((a - 0.55) / 0.45, 0, 1);
+      v.y += up * tip * tip - droop * Math.max(0, (a - 0.82) / 0.18) ** 2; v.x -= sweep * a * a;
+    });
+  }
+  function plate(pts, t) { const g = extrude(shape(pts), t, 0.004, 1); return g; } // thin curved plate (endplates)
+
   function geoms() {
     if (GEO) return GEO;
-    const nose = warp(extrude(shape([[1.0, 0.26], [1.0, 0.62], [2.2, 0.56, 3.02, 0.34], [3.04, 0.27], [2.4, 0.19, 1.0, 0.26]]), 0.38, 0.03),
-      (v) => { v.z *= lerpc(1, 0.42, (v.x - 1.0) / 2.0); });
-    const tub = warp(extrude(shape([[-0.75, 0.13], [1.25, 0.2], [1.25, 0.62], [0.8, 0.67], [0.45, 0.6, 0.15, 0.62], [-0.75, 0.66]]), 0.74, 0.05),
-      (v) => { v.z *= lerpc(1, 0.62, (v.x + 0.75) / 2.0); });
-    const cover = warp(extrude(shape([[-0.25, 0.32], [-0.25, 0.97], [-0.3, 1.07, -0.48, 1.06], [-1.45, 0.92, -2.4, 0.46], [-2.4, 0.3]]), 0.62, 0.05),
-      (v) => { v.z *= lerpc(1, 0.32, (-0.25 - v.x) / 2.15); });
-    const fin = extrude(shape([[-0.6, 1.0], [-1.6, 1.03, -2.32, 1.0], [-2.32, 0.62], [-0.95, 0.82]]), 0.014, 0);
-    const pod = (side) => warp(extrude(shape([[0.38, 0.24], [0.38, 0.63], [-0.45, 0.66, -1.75, 0.36], [-1.75, 0.2], [-0.5, 0.1, 0.38, 0.24]]), 0.42, 0.08, 4),
-      (v) => { const t = PW.clamp((0.38 - v.x) / 2.1, 0, 1); v.z = v.z * lerpc(1, 0.55, t) - side * 0.2 * t * t; });
-    const floor = extrude(shape([[1.35, 0.38], [0.55, 0.96], [-1.6, 0.99], [-2.3, 0.62], [-2.3, -0.62], [-1.6, -0.99], [0.55, -0.96], [1.35, -0.38]]), 0.035, 0.006);
-    floor.rotateX(Math.PI / 2); floor.translate(0, 0.12, 0);
+    // fuselage: needle nose → cockpit → roll-hoop airbox → tapering engine cover → gearbox
+    const fus = loft([
+      { x: -2.5, w: 0.07, top: 0.42, bot: 0.26, n: 2.4 },
+      { x: -2.2, w: 0.1, top: 0.5, bot: 0.2, n: 2.6 },
+      { x: -1.8, w: 0.15, top: 0.62, bot: 0.15, n: 2.8 },
+      { x: -1.3, w: 0.21, top: 0.8, bot: 0.13, n: 3.0 },
+      { x: -0.8, w: 0.26, top: 0.97, bot: 0.12, n: 3.0 },
+      { x: -0.42, w: 0.28, top: 1.06, bot: 0.11, n: 2.8 },
+      { x: -0.15, w: 0.33, top: 0.86, bot: 0.11, n: 3.0 },
+      { x: 0.25, w: 0.37, top: 0.7, bot: 0.11, n: 3.2 },
+      { x: 0.65, w: 0.35, top: 0.7, bot: 0.12, n: 3.2 },
+      { x: 1.05, w: 0.29, top: 0.63, bot: 0.14, n: 3.0 },
+      { x: 1.5, w: 0.22, top: 0.54, bot: 0.16, n: 2.8 },
+      { x: 2.1, w: 0.16, top: 0.43, bot: 0.17, n: 2.6 },
+      { x: 2.7, w: 0.11, top: 0.33, bot: 0.17, n: 2.4 },
+      { x: 3.12, w: 0.06, top: 0.25, bot: 0.17, n: 2.2 },
+    ], 84, 44);
+    // sidepods: high inlet with an undercut beneath, squeezing in (coke bottle) and down (downwash) to the rear
+    const pod = (side) => loft([
+      { x: -1.9, w: 0.05, top: 0.27, bot: 0.18, n: 2.6, cz: side * 0.27 },
+      { x: -1.65, w: 0.11, top: 0.32, bot: 0.17, n: 2.8, cz: side * 0.35 },
+      { x: -1.2, w: 0.2, top: 0.41, bot: 0.17, n: 3.0, cz: side * 0.47 },
+      { x: -0.7, w: 0.26, top: 0.51, bot: 0.18, n: 3.2, cz: side * 0.57 },
+      { x: -0.2, w: 0.29, top: 0.58, bot: 0.21, n: 3.4, cz: side * 0.61 },
+      { x: 0.25, w: 0.28, top: 0.62, bot: 0.27, n: 3.6, cz: side * 0.61 },
+      { x: 0.5, w: 0.24, top: 0.6, bot: 0.33, n: 3.6, cz: side * 0.6 },
+    ], 48, 32, false);
+    const inlet = (side) => { // dark recessed mouth at the front of the pod
+      const sh = new T.Shape(), w = 0.215, h = 0.12, n = 3.6;
+      for (let j = 0; j <= 32; j++) { const th = (j / 32) * Math.PI * 2, c = Math.cos(th), s = Math.sin(th); const zz = w * Math.sign(s) * Math.abs(s) ** (2 / n), yy = h * Math.sign(c) * Math.abs(c) ** (2 / n); j ? sh.lineTo(zz, yy) : sh.moveTo(zz, yy); }
+      const g = new T.ShapeGeometry(sh, 4); g.rotateY(Math.PI / 2); g.translate(0.49, 0.465, side * 0.6); return g;
+    };
+    const floor = extrude(shape([[1.3, 0.36], [0.6, 0.98], [-1.55, 1.0], [-2.3, 0.64], [-2.3, -0.64], [-1.55, -1.0], [0.6, -0.98], [1.3, -0.36]]), 0.025, 0.004);
+    floor.rotateX(Math.PI / 2); floor.translate(0, 0.1, 0);
+    const edge = (side) => { const g = plate([[0.4, 0.0], [0.4, 0.05], [-1.5, 0.075], [-1.5, 0.0]], 0.01); g.translate(0, 0.085, side * 1.0); return g; };
+    const strake = plate([[0, 0], [-0.6, 0.0], [-0.6, 0.2], [0, 0.04]], 0.012);
     const halo = new T.TubeGeometry(new T.CatmullRomCurve3([
-      new T.Vector3(-0.02, 0.66, 0.33), new T.Vector3(0.22, 0.87, 0.32), new T.Vector3(0.52, 0.93, 0.18), new T.Vector3(0.63, 0.935, 0),
-      new T.Vector3(0.52, 0.93, -0.18), new T.Vector3(0.22, 0.87, -0.32), new T.Vector3(-0.02, 0.66, -0.33)]), 40, 0.034, 8);
-    const pillar = new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(0.62, 0.935, 0), new T.Vector3(0.8, 0.82, 0), new T.Vector3(0.94, 0.62, 0)]), 10, 0.03, 8);
+      new T.Vector3(-0.08, 0.7, 0.33), new T.Vector3(0.2, 0.9, 0.32), new T.Vector3(0.5, 0.95, 0.18), new T.Vector3(0.62, 0.955, 0),
+      new T.Vector3(0.5, 0.95, -0.18), new T.Vector3(0.2, 0.9, -0.32), new T.Vector3(-0.08, 0.7, -0.33)]), 44, 0.032, 10);
+    const pillar = new T.TubeGeometry(new T.CatmullRomCurve3([new T.Vector3(0.6, 0.955, 0), new T.Vector3(0.78, 0.85, 0), new T.Vector3(0.9, 0.7, 0)]), 12, 0.026, 8);
     const tyre = (w) => {
-      const r0 = 0.235, r1 = 0.365, pts = [];
+      const r0 = 0.235, r1 = 0.36, pts = [];
       pts.push(new T.Vector2(r0, -w / 2));
-      for (let i = 0; i <= 6; i++) { const a = (i / 6) * Math.PI / 2; pts.push(new T.Vector2(r1 - 0.05 + Math.sin(a) * 0.05, -w / 2 + 0.05 - Math.cos(a) * 0.05)); }
-      for (let i = 0; i <= 6; i++) { const a = (i / 6) * Math.PI / 2; pts.push(new T.Vector2(r1 - 0.05 + Math.cos(a) * 0.05, w / 2 - 0.05 + Math.sin(a) * 0.05)); }
+      for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI / 2; pts.push(new T.Vector2(r1 - 0.06 + Math.sin(a) * 0.06, -w / 2 + 0.06 - Math.cos(a) * 0.06)); }
+      for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI / 2; pts.push(new T.Vector2(r1 - 0.06 + Math.cos(a) * 0.06, w / 2 - 0.06 + Math.sin(a) * 0.06)); }
       pts.push(new T.Vector2(r0, w / 2));
-      const g = new T.LatheGeometry(pts, 40);
+      const g = new T.LatheGeometry(pts, 48);
       g.rotateX(Math.PI / 2);
       return g;
     };
-    const epF = extrude(shape([[0.06, 0.03], [0.06, 0.25], [-0.2, 0.33], [-0.58, 0.33], [-0.64, 0.18], [-0.64, 0.03]]), 0.02, 0.006, 2);
-    const epR = extrude(shape([[0.12, 0.3], [0.12, 1.12], [-0.72, 1.14], [-0.78, 0.74], [-0.55, 0.3]]), 0.024, 0.006, 2);
+    // 2022-style curved endplates and a spoon rear wing
+    const epF = plate([[0.05, 0.02], [0.05, 0.2], [-0.12, 0.29], [-0.45, 0.31], [-0.62, 0.22], [-0.66, 0.02]], 0.012);
+    const epR = plate([[0.12, 0.36], [0.1, 0.98], [0.02, 1.1], [-0.55, 1.12], [-0.7, 1.0], [-0.72, 0.6], [-0.5, 0.36]], 0.014);
     GEO = {
-      nose, tub, cover, fin, podL: pod(1), podR: pod(-1), floor, halo, pillar,
-      tyreF: tyre(0.36), tyreR: tyre(0.44),
-      rim: new T.CylinderGeometry(0.235, 0.235, 0.3, 24, 1, true).rotateX(Math.PI / 2),
-      rimFace: new T.CircleGeometry(0.236, 28), disc: new T.CircleGeometry(0.17, 20),
-      fw1: wing(0.46, 0.09, 0.07, 1.92, 0.03), fw2: wing(0.3, 0.09, 0.08, 1.86, 0.32), fw3: wing(0.22, 0.09, 0.08, 1.8, 0.55),
-      rw1: wing(0.44, 0.11, 0.06, 1.0, 0.12), rw2: wing(0.3, 0.09, 0.07, 0.98, 0.0), beam: wing(0.22, 0.1, 0.05, 0.9, 0.1),
-      epF, epR, inlet: new T.PlaneGeometry(0.36, 0.3).rotateY(Math.PI / 2),
-      airInlet: new T.CircleGeometry(0.12, 16).rotateY(Math.PI / 2),
-      helmet: new T.SphereGeometry(0.155, 22, 16),
-      ring: new T.RingGeometry(0.234, 0.362, 40, 1),
-      visor: new T.SphereGeometry(0.158, 20, 6, Math.PI - 0.85, 1.7, 1.12, 0.42),
-      unit: new T.CylinderGeometry(0.016, 0.016, 1, 6),
-      mirror: new T.BoxGeometry(0.1, 0.055, 0.14), tcam: new T.BoxGeometry(0.16, 0.06, 0.09),
-      light: new T.BoxGeometry(0.04, 0.07, 0.16), diffuser: new T.BoxGeometry(0.5, 0.03, 1.1),
-      plane: new T.PlaneGeometry(1, 1), pylon: new T.BoxGeometry(0.16, 0.36, 0.05),
+      fus, podL: pod(1), podR: pod(-1), inletL: inlet(1), inletR: inlet(-1), floor, edgeL: edge(1), edgeR: edge(-1), strake, halo, pillar,
+      tyreF: tyre(0.35), tyreR: tyre(0.42),
+      rim: new T.CylinderGeometry(0.236, 0.236, 0.3, 28, 1, true).rotateX(Math.PI / 2),
+      rimFace: new T.CircleGeometry(0.237, 32), disc: new T.CircleGeometry(0.17, 20),
+      deflector: new T.TorusGeometry(0.43, 0.012, 4, 20, 1.1),
+      fw1: wingEl(0.44, 0.06, 0.06, 1.96, 0.03, 0.05, 0.05), fw2: wingEl(0.3, 0.07, 0.08, 1.94, 0.28, 0.09, 0.08),
+      fw3: wingEl(0.24, 0.07, 0.08, 1.9, 0.5, 0.13, 0.1), fw4: wingEl(0.2, 0.07, 0.08, 1.86, 0.72, 0.17, 0.12),
+      rw1: wingEl(0.36, 0.08, 0.06, 1.0, 0.12, 0, 0, 0.12), rw2: wingEl(0.27, 0.07, 0.07, 0.98, 0.0, 0, 0, 0.1),
+      beam1: wingEl(0.2, 0.08, 0.05, 0.86, 0.12), beam2: wingEl(0.16, 0.08, 0.05, 0.84, 0.45),
+      epF, epR,
+      airInlet: (() => { const sh = new T.Shape(); sh.moveTo(0, 0.07); sh.lineTo(0.09, -0.06); sh.lineTo(-0.09, -0.06); sh.closePath(); const g = new T.ShapeGeometry(sh); g.rotateY(Math.PI / 2); return g; })(),
+      cockpit: (() => { const g = new T.CircleGeometry(1, 28); g.rotateX(-Math.PI / 2); g.scale(0.36, 1, 0.24); return g; })(),
+      pad: new T.BoxGeometry(0.22, 0.09, 0.07),
+      helmet: new T.SphereGeometry(0.155, 24, 18),
+      ring: new T.RingGeometry(0.234, 0.357, 48, 1),
+      visor: new T.SphereGeometry(0.158, 22, 6, Math.PI - 0.85, 1.7, 1.12, 0.42),
+      unit: new T.CylinderGeometry(0.014, 0.014, 1, 6),
+      mirror: new T.SphereGeometry(1, 14, 10).scale(0.06, 0.04, 0.11), stalk: new T.CylinderGeometry(0.01, 0.012, 0.16, 6),
+      tcam: new T.BoxGeometry(0.15, 0.05, 0.08), pitot: new T.CylinderGeometry(0.006, 0.006, 0.28, 6).rotateZ(Math.PI / 2),
+      light: new T.BoxGeometry(0.04, 0.08, 0.17), diffuser: new T.BoxGeometry(0.62, 0.02, 1.2),
+      plane: new T.PlaneGeometry(1, 1), pylon: new T.BoxGeometry(0.12, 0.45, 0.03), swan: new T.BoxGeometry(0.06, 0.5, 0.03),
     };
     return GEO;
   }
@@ -134,35 +221,60 @@
     return SHARED;
   }
 
+  // Liveries are painted onto the lofted body. Fuselage u: tail(0)→nose(1),
+  // v: bottom(0) → left side(.25) → top(.5) → right side(.75) → bottom(1).
+  function paintLivery(g, W, H, team, num, kind) {
+    const vy = (v) => (1 - v) * H, ux = (u) => u * W, acc = team.accent || '#111', base = team.color;
+    g.fillStyle = base; g.fillRect(0, 0, W, H);
+    // exposed carbon underneath
+    const cf = g.createLinearGradient(0, 0, 0, H);
+    g.fillStyle = '#15171b'; g.fillRect(0, vy(0.13), W, H - vy(0.13)); g.fillRect(0, 0, W, vy(0.87));
+    for (let x = 0; x < W; x += 6) for (const [a, b] of [[0, 0.13], [0.87, 1]]) { g.fillStyle = (x / 6) % 2 ? '#1c1f24' : '#121418'; g.fillRect(x, vy(b), 3, vy(a) - vy(b)); }
+    void cf;
+    const text = (str, u, v, size, color, flip, stretch = 0.7) => {
+      // left side (v<.5) runs tail→nose to the viewer's left, so mirror it; the right side runs upside-down in v
+      g.save(); g.translate(ux(u), vy(v)); if (flip) g.scale(1, -1); else g.scale(-1, 1); g.scale(1, stretch);
+      g.font = `900 italic ${size}px Titillium Web, Arial Black, Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.lineWidth = size * 0.12; g.strokeStyle = 'rgba(0,0,0,0.35)'; g.strokeText(str, 0, 0); g.fillStyle = color; g.fillText(str, 0, 0); g.restore();
+    };
+    const sponsor = team.name.split(' ')[0].toUpperCase();
+    if (kind === 'fus') {
+      // spine stripe, side flashes, nose tip
+      g.fillStyle = acc; g.fillRect(ux(0.04), vy(0.565), ux(0.94), vy(0.435) - vy(0.565));
+      g.fillStyle = '#ffffff'; g.globalAlpha = 0.85; g.fillRect(ux(0.04), vy(0.51), ux(0.94), vy(0.49) - vy(0.51)); g.globalAlpha = 1;
+      for (const [lo, hi] of [[0.16, 0.34], [0.66, 0.84]]) {
+        g.fillStyle = acc; g.beginPath();
+        g.moveTo(ux(0.32), vy(lo)); g.lineTo(ux(0.62), vy(lo)); g.lineTo(ux(0.74), vy(hi)); g.lineTo(ux(0.5), vy(hi)); g.closePath(); g.fill();
+      }
+      g.fillStyle = acc; g.fillRect(ux(0.95), 0, W - ux(0.95), H);
+      // numbers on the nose, sponsor on the engine cover (each side reads correctly)
+      text(String(num), 0.82, 0.29, 78, '#fff', false, 0.9); text(String(num), 0.82, 0.71, 78, '#fff', true, 0.9);
+      text(sponsor, 0.2, 0.33, 46, '#fff', false); text(sponsor, 0.2, 0.67, 46, '#fff', true);
+      // cockpit surround in accent
+      g.fillStyle = acc; g.fillRect(ux(0.48), vy(0.53), ux(0.07), vy(0.47) - vy(0.53));
+    } else { // sidepods: u tail→front, outer face is v .25 (left pod) / .75 (right pod)
+      for (const [lo, hi, flip] of [[0.18, 0.36, false], [0.64, 0.82, true]]) {
+        g.fillStyle = acc; g.beginPath();
+        g.moveTo(ux(0.05), vy(flip ? hi : lo)); g.lineTo(ux(0.95), vy(flip ? lo + 0.04 : hi - 0.04)); g.lineTo(ux(0.95), vy(flip ? lo + 0.11 : hi - 0.11)); g.lineTo(ux(0.05), vy(flip ? hi - 0.06 : lo + 0.06)); g.closePath(); g.fill();
+        text(sponsor, 0.55, flip ? 0.73 : 0.27, 40, '#fff', flip, 0.5);
+      }
+      g.fillStyle = acc; g.fillRect(ux(0.97), 0, W, H);
+    }
+  }
   function teamMaterials(team) {
     if (teamMats.has(team.id)) return teamMats.get(team.id);
-    const paint = new T.MeshPhysicalMaterial({ color: team.color, metalness: 0.08, roughness: 0.42, clearcoat: 0.9, clearcoatRoughness: 0.08, envMapIntensity: 0.8 });
-    const accent = new T.MeshPhysicalMaterial({ color: team.accent || '#111', metalness: 0.08, roughness: 0.45, clearcoat: 0.8, clearcoatRoughness: 0.1, envMapIntensity: 0.8 });
-    const sponsor = team.name.split(' ')[0].toUpperCase();
-    const side = Gx.tex(512, 128, (g, w, h) => {
-      g.clearRect(0, 0, w, h);
-      g.fillStyle = team.accent || '#111';
-      g.beginPath(); g.moveTo(0, 70); g.lineTo(w, 30); g.lineTo(w, 58); g.lineTo(0, 98); g.fill();
-      g.font = '900 italic 54px Titillium Web, Arial Black, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.lineWidth = 6; g.strokeStyle = 'rgba(0,0,0,0.35)'; g.strokeText(sponsor, w / 2, 40);
-      g.fillStyle = '#ffffff'; g.fillText(sponsor, w / 2, 40);
-    }, { repeat: false });
+    const phys = (map, color) => new T.MeshPhysicalMaterial({ map, color: color || 0xffffff, metalness: 0.05, roughness: 0.4, clearcoat: 0.55, clearcoatRoughness: 0.12, envMapIntensity: 0.75 });
     const m = {
-      paint, accent,
-      side: new T.MeshStandardMaterial({ map: side, transparent: true, roughness: 0.35, metalness: 0.3, polygonOffset: true, polygonOffsetFactor: -4, depthWrite: false }),
+      paint: phys(null, team.color), accent: phys(null, team.accent || '#111'),
+      pods: phys(Gx.tex(512, 256, (g, w, h) => paintLivery(g, w, h, team, 0, 'pod'), { repeat: false })),
     };
     teamMats.set(team.id, m);
     return m;
   }
-
-  function numberMat(num, team) {
-    const t = Gx.tex(128, 128, (g) => {
-      g.clearRect(0, 0, 128, 128);
-      g.font = '900 italic 84px Titillium Web, Arial Black, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      g.lineWidth = 10; g.strokeStyle = team.accent || '#000'; g.strokeText(String(num), 64, 68);
-      g.fillStyle = '#fff'; g.fillText(String(num), 64, 68);
-    }, { repeat: false });
-    return new T.MeshStandardMaterial({ map: t, transparent: true, roughness: 0.4, polygonOffset: true, polygonOffsetFactor: -4, depthWrite: false });
+  function liveryMat(team, num) {
+    const t = Gx.tex(1024, 256, (g, w, h) => paintLivery(g, w, h, team, num, 'fus'), { repeat: false });
+    t.anisotropy = 8;
+    return new T.MeshPhysicalMaterial({ map: t, metalness: 0.05, roughness: 0.4, clearcoat: 0.55, clearcoatRoughness: 0.12, envMapIntensity: 0.75 });
   }
 
   function helmetMat(team, isFirst) {
@@ -236,70 +348,70 @@
     const add = (geo, mat, x, y, z, parent = body, shadow = true) => {
       const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = false; parent.add(m); return m;
     };
+    const num = PW.NUMBERS[idx % PW.NUMBERS.length];
+    add(G.fus, liveryMat(car.team, num), 0, 0, 0);
+    add(G.podL, M.pods, 0, 0, 0); add(G.podR, M.pods, 0, 0, 0);
+    add(G.inletL, S.black, 0, 0, 0, body, false); add(G.inletR, S.black, 0, 0, 0, body, false);
     add(G.floor, S.carbon, 0, 0, 0);
-    add(G.tub, M.paint, 0, 0, 0);
-    add(G.nose, M.paint, 0, 0, 0);
-    add(G.cover, M.paint, 0, 0, 0);
-    add(G.fin, M.accent, 0, 0, 0, detail, false);
-    add(G.podL, M.paint, 0, 0, 0.6); add(G.podR, M.paint, 0, 0, -0.6);
-    add(G.inlet, S.black, 0.39, 0.43, 0.6, detail, false); add(G.inlet, S.black, 0.39, 0.43, -0.6, detail, false);
-    add(G.airInlet, S.black, -0.24, 0.96, 0, detail, false);
-    add(G.diffuser, S.carbon, -2.25, 0.2, 0, detail, false).rotation.z = 0.25;
+    add(G.edgeL, S.carbon, 0, 0, 0, detail, false); add(G.edgeR, S.carbon, 0, 0, 0, detail, false);
+    add(G.diffuser, S.carbon, -2.2, 0.19, 0, detail, false).rotation.z = 0.22;
+    [-0.42, 0, 0.42].forEach((z) => add(G.strake, S.carbon, -1.95, 0.1, z, detail, false));
+    add(G.airInlet, S.black, -0.43, 0.98, 0, detail, false);
+    add(G.cockpit, S.black, 0.42, 0.705, 0, body, false);
     add(G.halo, S.carbon, 0, 0, 0);
     add(G.pillar, S.carbon, 0, 0, 0, detail, false);
-    // front wing
-    const fw = new T.Group(); fw.position.set(3.18, 0, 0); body.add(fw);
-    add(G.fw1, M.accent, 0, 0.1, 0, fw); add(G.fw2, M.paint, -0.3, 0.15, 0, fw, false); add(G.fw3, M.paint, -0.44, 0.22, 0, fw, false);
-    add(G.epF, M.accent, 0, 0, 0.97, fw, false); add(G.epF, M.accent, 0, 0, -0.97, fw, false);
-    add(G.pylon, S.carbon, -0.3, 0.33, 0.1, fw, false); add(G.pylon, S.carbon, -0.3, 0.33, -0.1, fw, false);
-    // rear wing
-    const rw = new T.Group(); rw.position.set(-2.12, 0, 0); body.add(rw);
-    add(G.rw1, M.paint, 0, 0.88, 0, rw); add(G.beam, S.carbon, -0.05, 0.52, 0, rw, false);
-    const flap = new T.Group(); flap.position.set(-0.3, 1.03, 0); rw.add(flap);
+    add(G.pitot, S.carbon, 3.22, 0.22, 0, detail, false);
+    [0.21, -0.21].forEach((z) => add(G.pad, M.accent, 0.02, 0.76, z, detail, false));
+    // front wing: four thin elements sweeping up to the endplates
+    const fw = new T.Group(); fw.position.set(3.38, 0, 0); body.add(fw);
+    add(G.fw1, S.carbon, 0, 0.075, 0, fw); add(G.fw2, M.paint, -0.3, 0.12, 0, fw, false);
+    add(G.fw3, M.accent, -0.48, 0.18, 0, fw, false); add(G.fw4, M.paint, -0.64, 0.245, 0, fw, false);
+    add(G.epF, S.carbon, -0.02, 0, 0.99, fw, false); add(G.epF, S.carbon, -0.02, 0, -0.99, fw, false);
+    add(G.pylon, S.carbon, -0.52, 0.27, 0.08, fw, false); add(G.pylon, S.carbon, -0.52, 0.27, -0.08, fw, false);
+    // rear wing: spoon main plane with drooping tips, DRS flap, beam wing, swan neck
+    const rw = new T.Group(); rw.position.set(-2.06, 0, 0); body.add(rw);
+    add(G.rw1, M.paint, 0, 0.88, 0, rw);
+    const flap = new T.Group(); flap.position.set(-0.28, 1.0, 0); rw.add(flap);
     add(G.rw2, M.accent, 0, 0, 0, flap, false);
-    add(G.epR, M.accent, 0, 0, 0.51, rw); add(G.epR, M.accent, 0, 0, -0.51, rw);
-    add(G.pylon, S.carbon, -0.1, 0.62, 0, rw, false);
+    add(G.beam1, S.carbon, -0.1, 0.44, 0, rw, false); add(G.beam2, S.carbon, -0.28, 0.5, 0, rw, false);
+    add(G.epR, M.paint, 0, 0, 0.51, rw); add(G.epR, M.paint, 0, 0, -0.51, rw);
+    add(G.swan, S.carbon, -0.12, 0.66, 0.05, rw, false); add(G.swan, S.carbon, -0.12, 0.66, -0.05, rw, false);
     const lightM = new T.MeshBasicMaterial({ color: 0x220000 });
-    add(G.light, lightM, -2.6, 0.48, 0, body, false);
+    add(G.light, lightM, -2.56, 0.36, 0, body, false);
     // driver, mirrors, T-cam
-    const helm = add(G.helmet, helmetMat(car.team, car.id % 2 === 0), 0.22, 0.79, 0, body, true);
-    helm.rotation.y = Math.PI; // helmet design faces forward
-    add(G.visor, S.visor, 0.22, 0.79, 0, detail, false);
-    [0.46, -0.46].forEach((z) => {
-      add(G.mirror, M.paint, 0.62, 0.7, z, detail, false);
-      const mg = add(G.plane, S.mirror, 0.567, 0.7, z, detail, false); mg.scale.set(0.12, 0.045, 1); mg.rotation.y = -Math.PI / 2;
+    const helm = add(G.helmet, helmetMat(car.team, car.id % 2 === 0), 0.22, 0.8, 0, body, true);
+    helm.rotation.y = Math.PI;
+    add(G.visor, S.visor, 0.22, 0.8, 0, detail, false);
+    [1, -1].forEach((sd) => {
+      add(G.stalk, S.carbon, 0.6, 0.74, sd * 0.42, detail, false).rotation.x = sd * 0.9;
+      add(G.mirror, M.paint, 0.6, 0.8, sd * 0.5, detail, false);
+      const mg = add(G.plane, S.mirror, 0.538, 0.8, sd * 0.5, detail, false); mg.scale.set(0.15, 0.06, 1); mg.rotation.y = -Math.PI / 2;
     });
-    add(G.tcam, new T.MeshStandardMaterial({ color: car.id % 2 === 0 ? 0xffd23f : 0x111111, roughness: 0.4 }), -0.42, 1.1, 0, detail, false);
-    // livery decals
-    const num = PW.NUMBERS[idx % PW.NUMBERS.length], nm = numberMat(num, car.team);
-    const nose = add(G.plane, nm, 2.15, 0.545, 0, detail, false); nose.scale.set(0.24, 0.24, 1); nose.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
-    const eng = add(G.plane, nm, -1.2, 0.62, 0.268, detail, false); eng.scale.set(0.3, 0.3, 1);
-    const eng2 = add(G.plane, nm, -1.2, 0.62, -0.268, detail, false); eng2.scale.set(0.3, 0.3, 1); eng2.rotation.y = Math.PI;
-    [1, -1].forEach((side) => {
-      const sd = add(G.plane, M.side, -0.25, 0.42, side * 0.832, body, false); sd.scale.set(1.2, 0.3, 1);
-      sd.rotation.y = side > 0 ? 0 : Math.PI;
-    });
+    add(G.tcam, new T.MeshStandardMaterial({ color: car.id % 2 === 0 ? 0xffd23f : 0x111111, roughness: 0.4 }), -0.5, 1.1, 0, detail, false);
     // wheels
     const wheels = [], discs = [];
-    [[1.82, 0.84, 0], [1.82, -0.84, 0], [-1.6, 0.81, 1], [-1.6, -0.81, 1]].forEach(([x, z, rear]) => {
-      const pivot = new T.Group(); pivot.position.set(x, 0.365, z); root.add(pivot);
+    [[1.85, 0.84, 0], [1.85, -0.84, 0], [-1.62, 0.8, 1], [-1.62, -0.8, 1]].forEach(([x, z, rear]) => {
+      const pivot = new T.Group(); pivot.position.set(x, 0.36, z); root.add(pivot);
       const w = new T.Group(); pivot.add(w);
       const fine = new T.Group(); w.add(fine);
       const tyre = new T.Mesh(rear ? G.tyreR : G.tyreF, S.rubber); tyre.castShadow = true; w.add(tyre);
-      const hw = (rear ? 0.44 : 0.36) / 2 + 0.002, rings = [];
+      const hw = (rear ? 0.42 : 0.35) / 2 + 0.002, rings = [];
       [1, -1].forEach((sd) => { const rg = new T.Mesh(G.ring, S.tyre.M); rg.position.z = sd * hw; if (sd < 0) rg.rotation.y = Math.PI; fine.add(rg); rings.push(rg); });
       const rim = new T.Mesh(G.rim, S.rim); rim.scale.z = rear ? 1.3 : 1.1; fine.add(rim);
       const face = new T.Mesh(G.rimFace, S.rimFace); face.position.z = Math.sign(z) * (rear ? 0.19 : 0.16); if (z < 0) face.rotation.y = Math.PI; fine.add(face);
       const dm = new T.MeshStandardMaterial({ color: 0x2a2a2a, emissive: 0xff4a10, emissiveIntensity: 0, metalness: 0.7, roughness: 0.4 });
       const disc = new T.Mesh(G.disc, dm); disc.position.z = Math.sign(z) * (rear ? 0.12 : 0.1); if (z < 0) disc.rotation.y = Math.PI; fine.add(disc);
       discs.push(dm);
+      if (!rear) { // wheel-wake deflector arcing over the front tyre (turns with the wheel, doesn't spin)
+        const d = new T.Mesh(G.deflector, S.carbon); d.rotation.z = Math.PI / 2 - 0.55; d.position.z = Math.sign(z) * 0.05; pivot.add(d);
+      }
       wheels.push({ pivot, w, tyre, rings, fine, front: !rear });
-      // wishbones
-      const hub = new T.Vector3(x, 0.365, z);
-      [[x + 0.25, 0.5], [x - 0.3, 0.3]].forEach(([ix, iy]) => {
-        const inner = new T.Vector3(ix, iy, Math.sign(z) * 0.3);
+      // wishbones and push/pull rods
+      const hub = new T.Vector3(x, 0.36, z);
+      [[x + 0.28, 0.46], [x - 0.3, 0.3], [x + (rear ? 0.2 : -0.25), 0.62]].forEach(([ix, iy]) => {
+        const inner = new T.Vector3(ix, iy, Math.sign(z) * 0.28);
         const dir = hub.clone().sub(inner), len = dir.length();
-        const a = new T.Mesh(G.unit, S.carbon); a.scale.y = len;
+        const a = new T.Mesh(G.unit, S.carbon); a.scale.set(1.6, len, 0.6);
         a.position.copy(inner).addScaledVector(dir, 0.5);
         a.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), dir.normalize());
         detail.add(a);
@@ -307,7 +419,7 @@
     });
     const visorMesh = detail.children.find((o) => o.material === S.visor);
     const roles = new Map([[M.paint, 'paint'], [M.accent, 'accent'], [S.carbon, 'carbon'], [S.black, 'black'], [S.mirror, 'mirror']]);
-    consolidate(root, body, detail, (mat) => roles.get(mat), new Set([flap, fw, rw].filter(Boolean).length ? [flap] : []));
+    consolidate(root, body, detail, (mat) => roles.get(mat), new Set([flap]));
     return { root, body, detail, flap, wheels, discs, lightM, tyreKey: 'M', helm, visor: visorMesh, setCompound(c) { if (this.tyreKey !== c) { this.tyreKey = c; for (const wh of wheels) wh.rings.forEach((r) => (r.material = S.tyre[c])); } } };
   };
 

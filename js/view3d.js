@@ -11,7 +11,7 @@
 
   const TOD = {
     day:    { top: 0x2a64b8, hor: 0xc9ddef, ground: 0x46523f, sun: 0xfff1dc, sunI: 2.6, hemi: 0.55, sunDir: [0.45, 0.72, 0.3], fog: 0xbfd2e3, exposure: 0.82, tint: [1, 1, 1], night: 0, sunSize: 0.0005, cloud: 0xffffff },
-    golden: { top: 0x27386e, hor: 0xffa35a, ground: 0x45362c, sun: 0xffa45c, sunI: 2.9, hemi: 0.42, sunDir: [-0.85, 0.17, 0.35], fog: 0xd8935f, exposure: 0.9, tint: [1.05, 0.98, 0.9], night: 0, sunSize: 0.0012, cloud: 0xffc8a0 },
+    golden: { top: 0x27386e, hor: 0xffa35a, ground: 0x45362c, sun: 0xffa45c, sunI: 2.3, hemi: 0.42, sunDir: [-0.85, 0.17, 0.35], fog: 0xd8935f, exposure: 0.9, tint: [1.05, 0.98, 0.9], night: 0, sunSize: 0.0012, cloud: 0xffc8a0 },
     night:  { top: 0x02040b, hor: 0x0e1832, ground: 0x05070a, sun: 0xdfe6ff, sunI: 1.6, hemi: 0.4, sunDir: [0.25, 0.85, -0.35], fog: 0x070b16, exposure: 1.1, tint: [0.96, 0.99, 1.06], night: 1, sunSize: 0.0003, cloud: 0x2a3550 },
   };
   const THEME = {
@@ -875,7 +875,7 @@
     } else if (V.post) {
       const blur = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' ? PW.clamp((kmhF - 190) / 140, 0, 1) * (V.quality === 'ultra' ? 0.55 : 0.3) : 0;
       V.post.render(V.scene, V.camera, {
-        exposure: V.tod.exposure * (1 - rain * 0.15), bloom: V.todName === 'night' ? 0.9 : 0.45, threshold: V.todName === 'night' ? 0.9 : 1.4,
+        exposure: V.tod.exposure * (1 - rain * 0.15), bloom: V.todName === 'night' ? 0.9 : V.todName === 'golden' ? 0.3 : 0.45, threshold: V.todName === 'night' ? 0.9 : V.todName === 'golden' ? 2.2 : 1.4,
         vignette: cam === 'cockpit' ? 0.55 : 0.32, grain: V.quality === 'ultra' ? 0.03 : 0.015, blur,
         sat: 1.1 - rain * 0.25, contrast: 1.06, tint: tmpC.setRGB(...V.tod.tint),
       });
