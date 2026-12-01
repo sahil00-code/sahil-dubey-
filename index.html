@@ -228,7 +228,7 @@
       <div class="setup-sec">
         <h3>Event</h3>
         <div class="seg" id="eventPick">
-          <button data-v="single" class="on">Single race</button><button data-v="championship">🏆 Championship · 3 rounds</button><button data-v="tt">⏱ Time trial</button>
+          <button data-v="single" class="on">Single race</button><button data-v="championship">🏆 Championship</button><button data-v="tt">⏱ Time trial</button>
         </div>
       </div>
       <div class="setup-sec">
@@ -238,8 +238,12 @@
           <button class="mcard" data-v="strategist"><b>🎧 Strategist</b><span>Run the race from the pit wall. Call stops, tyres and pace while the driver drives.</span></button>
         </div>
       </div>
+      <div class="setup-sec hidden" id="calSec">
+        <h3>Championship calendar</h3>
+        <div class="seg" id="calPick"><button data-v="classic" class="on">Classic · 3 rounds</button><button data-v="world">🌍 World tour · 5 real circuits</button><button data-v="full">Full season · 8 rounds</button></div>
+      </div>
       <div class="setup-sec">
-        <h3>Circuit</h3>
+        <h3>Circuit <span class="muted ctoggle" id="circCount"></span></h3>
         <div class="circuits" id="circuitPick"></div>
       </div>
       <div class="setup-sec">

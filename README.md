@@ -23,6 +23,7 @@ gives you the best expected finish, along with the full spread of finishing posi
 ![Driver ratings](docs/ratings.png)
 ![Twilight](docs/twilight.png)
 ![Time trial](docs/time-trial.png)
+![Circuits](docs/circuits.png)
 
 ## Two ways to race
 
@@ -54,6 +55,20 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 - The **⟲ Replays** menu lists recent overtakes and pit stops. `Esc` skips.
 
 **Pit stop replays:** each car's pit state (stage, stop timer, tyre change, slow corner) is recorded too, so playback rebuilds the stop exactly: the crew sprints out, the car is jacked up, wheels are swapped, and the lollipop releases it. The script cuts from a camera up the lane as the car arrives, to an overhead shot of the crew, to a low shot from the fast lane, and back out as the car leaves. It runs at about 0.45× while the car is stationary (0.75× for very long stops), with a live stop timer in the banner. Slow stops and stops by front-runners can auto-replay.
+
+## Circuits
+
+Eight circuits: three originals (Porto Azul, Kaltberg Ring, Sakura Hills) and five real ones.
+
+| Circuit | Length | Character |
+| --- | --- | --- |
+| 🇮🇹 Monza | 5.793 km | Flat-out straights, first-gear chicanes, Lesmos, Ascari, Parabolica |
+| 🇧🇪 Spa-Francorchamps | 7.004 km | La Source, Eau Rouge/Raidillon, Kemmel, Pouhon, Blanchimont, Bus Stop |
+| 🇬🇧 Silverstone | 5.891 km | The Loop, Copse, Maggotts-Becketts-Chapel, Hangar straight, Stowe; hard on tyres |
+| 🇲🇨 Monaco | 3.337 km | Sainte Dévote, Casino, the hairpin, the tunnel, swimming pool, Rascasse |
+| 🇧🇷 Interlagos | 4.309 km | Anticlockwise: Senna S, back straight, twisty infield, climb to the line |
+
+The real layouts are hand-drawn approximations of the shape, corner sequence and length (flat, with no elevation). Each one is checked so no part of the track runs within 90 m of another, and its grip is calibrated so lap times land near real F1 pace (about 1:20 at Monza, 1:44 at Spa, 1:27 at Silverstone, 1:11 at Monaco and 1:10 at Interlagos). Pit loss and tyre wear follow each circuit, and the scenery matches: harbour, sea and city at Monaco; Ardennes pine forest at Spa; parkland at Monza; a city around Interlagos. Championships offer three calendars: **Classic** (3 originals), **World tour** (the 5 real circuits) or a **Full season** (all 8).
 
 ## Time trial
 

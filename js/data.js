@@ -33,6 +33,32 @@ window.PW = window.PW || {};
       blurb: 'Twenty-one turns and a long pit lane. Gentle on tyres, hard to pass — the one-stop rules.',
       points: [[20, 85], [50, 85], [75, 85], [90, 75], [85, 60], [70, 62], [60, 70], [50, 62], [55, 48], [72, 45], [88, 38], [85, 20], [68, 15], [55, 25], [40, 18], [25, 10], [10, 20], [15, 38], [30, 45], [28, 60], [12, 68]],
     },
+    // ---- real circuits (hand-drawn approximations: corner sequence, shape and length, no elevation) ----
+    {
+      id: 'monza', real: true, flag: '🇮🇹', name: 'Monza', place: 'Italy · Temple of Speed', length: 5793, pitLoss: 24, abrasion: 0.92, grip: 27.9,
+      blurb: 'Flat-out straights, first-gear chicanes, the Lesmos and the Parabolica. Low downforce, late braking, slipstream battles.',
+      points: [[70,85],[45,85],[24,85],[18,84],[16,81],[14,82],[11,80],[7,70],[7,55],[10,43],[12,39],[14,37],[13,33],[14,25],[18,19],[24,15],[30,17],[45,25],[60,33],[66,36],[69,40],[73,41],[77,45],[84,55],[89,65],[91,75],[87,83],[80,86]],
+    },
+    {
+      id: 'spa', real: true, flag: '🇧🇪', name: 'Spa-Francorchamps', place: 'Belgium · Ardennes forest', length: 7004, pitLoss: 18.5, abrasion: 1.05, grip: 30.6,
+      blurb: 'The longest lap: La Source hairpin, Eau Rouge and Raidillon, the Kemmel straight, Pouhon and Blanchimont. Famous for sudden rain.',
+      points: [[20,62],[18,50],[17,44],[19,40],[22,41],[23,45],[26,52],[29,57],[32,53],[45,38],[60,25],[70,17],[74,13],[77,15],[79,12],[83,15],[86,24],[84,30],[80,28],[75,35],[73,44],[77,51],[83,56],[84,61],[82,69],[75,74],[60,80],[45,84],[33,82],[28,78],[25,74],[22,71],[24,67],[21,64]],
+    },
+    {
+      id: 'silverstone', real: true, flag: '🇬🇧', name: 'Silverstone', place: 'Great Britain · former airfield', length: 5891, pitLoss: 20, abrasion: 1.2, grip: 25.6,
+      blurb: 'High-speed sweeps through Copse and Maggotts-Becketts-Chapel, the Hangar straight and Stowe. Hard on tyres.',
+      points: [[30,85],[45,84],[55,82],[62,82],[68,86],[72,90],[76,88],[74,84],[70,80],[76,70],[78,55],[78,48],[74,44],[70,44],[66,46],[63,42],[64,35],[62,25],[59,15],[54,10],[48,10],[43,13],[40,18],[36,22],[28,35],[20,50],[16,58],[17,64],[20,69],[18,75],[20,80],[25,84]],
+    },
+    {
+      id: 'monaco', real: true, flag: '🇲🇨', name: 'Monaco', place: 'Monte Carlo · street circuit', length: 3337, pitLoss: 19, abrasion: 0.7, grip: 20.7,
+      blurb: 'Sainte Dévote, Casino Square, the hairpin, the tunnel and the swimming pool. Barely any overtaking: qualifying and strategy decide it.',
+      points: [[20,75],[32,73],[42,70],[47,67],[48,62],[54,52],[60,42],[63,37],[67,34],[71,35],[73,39],[76,46],[74,50],[70,52],[67,56],[70,59],[74,57],[80,62],[82,67],[78,74],[68,80],[56,84],[50,84],[47,86],[44,84],[38,86],[34,84],[30,86],[27,88],[24,86],[20,88],[16,88],[13,85],[14,81],[16,77]],
+    },
+    {
+      id: 'interlagos', real: true, flag: '🇧🇷', name: 'Interlagos', place: 'Brazil · São Paulo', length: 4309, pitLoss: 21, abrasion: 1.05, grip: 19.7,
+      blurb: 'Anticlockwise: the Senna S, a long back straight, the twisty infield and the climb to the line. Great racing, changeable weather.',
+      points: [[70,20],[55,18],[42,20],[36,24],[34,30],[30,33],[26,40],[28,48],[40,62],[52,72],[58,76],[62,72],[68,64],[70,56],[66,50],[58,48],[52,44],[50,38],[55,36],[62,40],[70,46],[80,48],[86,40],[84,28],[78,22]],
+    },
   ];
 
   // life = laps to 100% wear in a full-length (52 lap) race; degK = s lost per lap of age.

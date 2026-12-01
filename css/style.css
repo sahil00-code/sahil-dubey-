@@ -384,7 +384,7 @@ body.drive #speedCtl button:not([data-speed="0"]):not([data-speed="1"]) { displa
 .setup-hero p { color: #b9c2d0; font-size: 15px; line-height: 1.55; margin: 0; max-width: 560px; }
 .setup-hero em { color: var(--accent2); font-style: normal; font-weight: 700; }
 .setup-sec h3 { font-size: 11px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); margin: 18px 0 8px; }
-.circuits { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.circuits { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .ccard, .tcard { background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; text-align: left; transition: border-color 0.15s, transform 0.15s; }
 .ccard:hover, .tcard:hover { border-color: var(--muted); }
 .ccard.on, .tcard.on { border-color: var(--accent2); box-shadow: 0 0 0 1px var(--accent2), 0 8px 24px rgba(225, 6, 0, 0.18); }
@@ -469,7 +469,11 @@ body.tt .tower, body.tt .chart, body.tt .radio, body.tt #carPanel, body.tt #weat
 .season-continue b { color: var(--yellow); }
 .circuits.season-mode .ccard { opacity: 0.85; pointer-events: none; }
 .ccard .rnd { display: none; font-weight: 900; font-size: 11px; color: #111; background: var(--yellow); border-radius: 4px; padding: 1px 6px; margin-right: 6px; }
-.circuits.season-mode .ccard .rnd { display: inline-block; }
+.circuits.season-mode .ccard .rnd:not(:empty) { display: inline-block; }
+.circuits.season-mode .ccard.off-cal { opacity: 0.3; }
+.real-tag { font-size: 9px; font-weight: 900; letter-spacing: 1px; color: #111; background: #e8ecf3; border-radius: 3px; padding: 1px 4px; vertical-align: middle; }
+.ctoggle { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.circuits { max-height: 470px; overflow-y: auto; padding-right: 4px; }
 .season-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
 .season-head h2 { margin: 0; font-size: 30px; font-weight: 900; font-style: italic; }
 .season-head .muted b { color: var(--text); }

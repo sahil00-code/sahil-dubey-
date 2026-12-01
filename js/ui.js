@@ -18,7 +18,7 @@
 
     // ======================= setup =======================
     init() {
-      this.sel = { circuit: 'porto', team: 'nov', laps: 25, weather: 'mixed', tyre: 'M', tod: 'day', mode: 'drive', assist: 'medium', event: 'single' };
+      this.sel = { circuit: 'porto', team: 'nov', laps: 25, weather: 'mixed', tyre: 'M', tod: 'day', mode: 'drive', assist: 'medium', event: 'single', calendar: 'classic' };
       this.view = PW.View3D.ok ? '3d' : 'map';
       this.ltQ = []; this.ltBusy = false;
       this.buildSetup();
@@ -47,7 +47,7 @@
       cp.innerHTML = PW.CIRCUITS.map((c) => `
         <button class="ccard" data-id="${c.id}">
           <canvas></canvas>
-          <div class="nm"><span class="rnd">R${PW.CIRCUITS.indexOf(c) + 1}</span>${esc(c.name)}</div><div class="pl">${esc(c.place)}</div>
+          <div class="nm"><span class="rnd"></span>${c.flag ? c.flag + ' ' : ''}${esc(c.name)}${c.real ? ' <span class="real-tag">REAL</span>' : ''}</div><div class="pl">${esc(c.place)}</div>
           <div class="bl">${esc(c.blurb)}</div>
           <div class="st"><span>${(c.length / 1000).toFixed(2)} km</span><span>pit loss ${c.pitLoss}s</span><span>wear ×${c.abrasion}</span></div>
         </button>`).join('');
@@ -70,7 +70,7 @@
       });
       seg('lapsPick', 'laps', true); seg('wxPick', 'weather'); seg('tyrePick', 'tyre'); seg('todPick', 'tod'); seg('assistPick', 'assist');
       document.querySelectorAll('#modePick .mcard').forEach((b) => (b.onclick = () => { this.sel.mode = b.dataset.v; this.refreshSetup(); }));
-      seg('eventPick', 'event');
+      seg('eventPick', 'event'); seg('calPick', 'calendar');
       $('startBtn').onclick = () => {
         if (this.sel.event === 'championship') {
           if (PW.Season.load() && !PW.Season.done() && !confirm('Start a new championship? Your current season will be replaced.')) return;
@@ -90,6 +90,15 @@
       document.querySelectorAll('#modePick .mcard').forEach((b) => b.classList.toggle('on', b.dataset.v === s.mode));
       mark('eventPick', s.event || 'single');
       $('circuitPick').classList.toggle('season-mode', s.event === 'championship');
+      $('calSec').classList.toggle('hidden', s.event !== 'championship');
+      mark('calPick', s.calendar || 'classic');
+      const cal = (PW.CALENDARS[s.calendar] || PW.CALENDARS.classic).ids;
+      document.querySelectorAll('#circuitPick .ccard').forEach((b) => {
+        const r = cal.indexOf(b.dataset.id);
+        b.querySelector('.rnd').textContent = r >= 0 ? 'R' + (r + 1) : '';
+        b.classList.toggle('off-cal', s.event === 'championship' && r < 0);
+      });
+      $('circCount').textContent = `· ${PW.CIRCUITS.filter((c) => c.real).length} real, ${PW.CIRCUITS.filter((c) => !c.real).length} original`;
       $('startBtn').textContent = s.event === 'championship' ? 'Start championship ▸' : s.event === 'tt' ? 'Start time trial ▸' : 'Lights out ▸';
       const sd = PW.Season.load(), sc = $('seasonContinue');
       if (sd && !PW.Season.done()) {

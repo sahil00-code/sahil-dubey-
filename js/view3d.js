@@ -19,6 +19,11 @@
   const THEME = {
     porto:  { grass: ['#5f8f3c', '#3e6b28'], trees: 'round', leaf: [0x3f7a33, 0x5a8f3a, 0x2f6a2a], sea: true, city: true, hills: 0x6f8aa3, snow: false },
     kalt:   { grass: ['#557f3b', '#34592a'], trees: 'pine', leaf: [0x23472a, 0x2e5a33, 0x1c3d24], sea: false, city: false, hills: 0x7d8ea3, snow: true },
+    monza: { grass: ['#5b8a3a', '#3d6a29'], trees: 'round', leaf: [0x2f5d2a, 0x3c6e31, 0x24502a], sea: false, city: false, hills: 0x8aa0b4, snow: false },
+    spa: { grass: ['#4f7d36', '#34592a'], trees: 'pine', leaf: [0x1f4226, 0x2a5530, 0x18381f], sea: false, city: false, hills: 0x5d7258, snow: false },
+    silverstone: { grass: ['#679845', '#477a30'], trees: 'round', leaf: [0x3f7a33, 0x4d8a3a], sea: false, city: false, hills: 0x93a6b6, snow: false },
+    monaco: { grass: ['#5f8f3c', '#3e6b28'], trees: 'round', leaf: [0x3d7a3a, 0x5a8f3a, 0x2f6a2a], sea: true, city: true, hills: 0x9a8f7c, snow: false },
+    interlagos: { grass: ['#6c9b47', '#4a7b33'], trees: 'round', leaf: [0x3f7a33, 0x2f6a2a, 0x5a8f3a], sea: false, city: true, hills: 0x7f907a, snow: false },
     sakura: { grass: ['#6c9b47', '#4a7b33'], trees: 'cherry', leaf: [0xf2a7c3, 0xf7c4d6, 0xe98fb3, 0x4f8a3a], sea: false, city: false, hills: 0x6e8a78, snow: false, torii: true },
   };
   const QUALITY = {
