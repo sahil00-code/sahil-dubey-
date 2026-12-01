@@ -74,6 +74,11 @@
           aheadGap: Infinity, aheadGapT: Infinity, zoneHit: null, chunkHit: false,
         });
         if (!C[tyre].slick) this.R.wetUsed = true;
+        const se = cfg.season;
+        if (se) { // championship: rival development + your team's R&D upgrades
+          c.perf += se.dev[c.team.id] || 0;
+          if (c.team.id === cfg.team) { c.perf += se.upgrades.perf; c.wearMul = se.upgrades.wearMul; c.stopMul = se.upgrades.stopMul; }
+        }
         c.target = this.lapTime(c) + 2.5;
       }
       this.player = this.cars.find((c) => c.isPlayer) || null;
@@ -244,7 +249,7 @@
       const tr = this.track;
       const slow = this.rnd() < 0.06;
       c.state = 'pit';
-      const stopT = slow ? 4 + this.rnd() * 6 : 2.0 + this.rnd() * 1.1;
+      const stopT = slow ? 4 + this.rnd() * 6 : (2.0 + this.rnd() * 1.1) * (c.stopMul || 1);
       // constant pit-lane speed, so where the box sits doesn't change the time lost
       c.pit = { box: c.dist + tr.boxOffset(PW.TEAMS.indexOf(c.team)), exit: c.dist + tr.pitLen, phase: 'in', stopT, stopT0: stopT, slow, slowCorner: slow ? Math.floor(this.rnd() * 4) : -1, c: c.pitCall, from: c.compound };
       c.passTarget = -1;

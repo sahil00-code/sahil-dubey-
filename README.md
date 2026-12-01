@@ -17,6 +17,7 @@ gives you the best expected finish, along with the full spread of finishing posi
 ![Pit stop](docs/pitstop.png)
 ![Pit stop replay](docs/pit-replay.png)
 ![Results with highlights](docs/results-highlights.png)
+![Championship](docs/championship.png)
 
 ## Two ways to race
 
@@ -48,6 +49,10 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 - The **⟲ Replays** menu lists recent overtakes and pit stops. `Esc` skips.
 
 **Pit stop replays:** each car's pit state (stage, stop timer, tyre change, slow corner) is recorded too, so playback rebuilds the stop exactly: the crew sprints out, the car is jacked up, wheels are swapped, and the lollipop releases it. The script cuts from a camera up the lane as the car arrives, to an overhead shot of the crew, to a low shot from the fast lane, and back out as the car leaves. It runs at about 0.45× while the car is stationary (0.75× for very long stops), with a live stop timer in the banner. Slow stops and stops by front-runners can auto-replay.
+
+## Championship season
+
+Pick **🏆 Championship** on the setup screen to race all three circuits in order: Porto Azul, Kaltberg Ring, then Sakura Hills. The time of day rotates each round from the one you chose. Points go 25-18-15-12-10-8-6-4-2-1, plus 1 for the fastest lap if that driver finishes in the top 10. The **championship hub** between rounds shows the calendar with each winner and your result, the drivers' standings with per-round finishes and movement arrows, and the constructors' standings. Before rounds 2 and 3 your team picks an **R&D upgrade**: an aero package (about 0.12 s a lap), tyre-friendly suspension (8% less wear) or pit crew training (stops about 15% quicker). Rival teams develop too, by a small random amount. The season is saved in your browser, so **Continue season** appears on the setup screen if you close the tab. After the final round the hub crowns the drivers' and constructors' champions.
 
 ## Highlights reel
 

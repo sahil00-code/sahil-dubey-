@@ -18,7 +18,7 @@
 
     // ======================= setup =======================
     init() {
-      this.sel = { circuit: 'porto', team: 'nov', laps: 25, weather: 'mixed', tyre: 'M', tod: 'day', mode: 'drive', assist: 'medium' };
+      this.sel = { circuit: 'porto', team: 'nov', laps: 25, weather: 'mixed', tyre: 'M', tod: 'day', mode: 'drive', assist: 'medium', event: 'single' };
       this.view = PW.View3D.ok ? '3d' : 'map';
       this.ltQ = []; this.ltBusy = false;
       this.buildSetup();
@@ -47,7 +47,7 @@
       cp.innerHTML = PW.CIRCUITS.map((c) => `
         <button class="ccard" data-id="${c.id}">
           <canvas></canvas>
-          <div class="nm">${esc(c.name)}</div><div class="pl">${esc(c.place)}</div>
+          <div class="nm"><span class="rnd">R${PW.CIRCUITS.indexOf(c) + 1}</span>${esc(c.name)}</div><div class="pl">${esc(c.place)}</div>
           <div class="bl">${esc(c.blurb)}</div>
           <div class="st"><span>${(c.length / 1000).toFixed(2)} km</span><span>pit loss ${c.pitLoss}s</span><span>wear ×${c.abrasion}</span></div>
         </button>`).join('');
@@ -70,7 +70,13 @@
       });
       seg('lapsPick', 'laps', true); seg('wxPick', 'weather'); seg('tyrePick', 'tyre'); seg('todPick', 'tod'); seg('assistPick', 'assist');
       document.querySelectorAll('#modePick .mcard').forEach((b) => (b.onclick = () => { this.sel.mode = b.dataset.v; this.refreshSetup(); }));
-      $('startBtn').onclick = () => this.start({ ...this.sel, autoEngineer: false });
+      seg('eventPick', 'event');
+      $('startBtn').onclick = () => {
+        if (this.sel.event === 'championship') {
+          if (PW.Season.load() && !PW.Season.done() && !confirm('Start a new championship? Your current season will be replaced.')) return;
+          PW.Season.create(this.sel); this.openHub();
+        } else this.start({ ...this.sel, autoEngineer: false });
+      };
       this.refreshSetup();
       requestAnimationFrame(() => this.drawPreviews());
     },
@@ -82,6 +88,16 @@
       const mark = (id, v) => $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v == v));
       mark('lapsPick', s.laps); mark('wxPick', s.weather); mark('tyrePick', s.tyre); mark('todPick', s.tod); mark('assistPick', s.assist);
       document.querySelectorAll('#modePick .mcard').forEach((b) => b.classList.toggle('on', b.dataset.v === s.mode));
+      mark('eventPick', s.event || 'single');
+      $('circuitPick').classList.toggle('season-mode', s.event === 'championship');
+      $('startBtn').textContent = s.event === 'championship' ? 'Start championship ▸' : 'Lights out ▸';
+      const sd = PW.Season.load(), sc = $('seasonContinue');
+      if (sd && !PW.Season.done()) {
+        const tm = PW.TEAMS.find((t) => t.id === sd.cfg.team);
+        sc.innerHTML = `<span>🏆 Championship in progress with <b>${esc(tm.name)}</b> · next: Round ${sd.round + 1} of ${sd.rounds.length}</span><button class="primary" id="seasonContinueBtn">Continue season ▸</button>`;
+        sc.classList.remove('hidden');
+        $('seasonContinueBtn').onclick = () => this.openHub();
+      } else sc.classList.add('hidden');
       $('assistSec').classList.toggle('hidden', s.mode !== 'drive');
       $('driveKeys').classList.toggle('hidden', false);
     },
@@ -155,7 +171,7 @@
       $('autoEng').checked = race.autoEngineer;
       const P = race.player;
       $('cpDriver').innerHTML = `<span style="color:${P.color}">■</span> ${esc(P.name)} · ${esc(P.team.name)}`;
-      $('hdrCircuit').textContent = `${race.def.name} — ${race.def.place}`;
+      $('hdrCircuit').textContent = cfg.season ? `Round ${cfg.season.round + 1}/${cfg.season.of} · ${race.def.name}` : `${race.def.name} — ${race.def.place}`;
       this.pitChoice = PW.bestDry(P, race.R, race.laps / 2);
       this.paused = false; this.setSpeed(this.speed || 4);
       this.layout();
@@ -1061,7 +1077,81 @@
     },
 
     // ======================= results =======================
+    // ======================= championship hub =======================
+    openHub() {
+      const S = PW.Season, d = S.data || S.load();
+      if (!d) return;
+      this.paused = true; this.syncSpeed();
+      PW.Audio.update(8000, 0, 1, 0);
+      ['setupModal', 'resultModal'].forEach((id) => $(id).classList.add('hidden'));
+      const st = S.standings(), D = S.drivers(), myTeam = PW.TEAMS.find((t) => t.id === d.cfg.team);
+      const me = D.find((x) => x.team.id === d.cfg.team && x.team.drivers[0][1] === x.code);
+      const nR = d.rounds.length, done = S.done();
+      const tod = { day: '☀ Day', golden: '🌅 Golden hour', night: '🌙 Night' };
+      const cal = d.rounds.map((r, i) => {
+        const c = PW.CIRCUITS.find((x) => x.id === r.circuit), res = d.results[i];
+        let stTxt;
+        if (res) {
+          const w = D[res.winner], mine = res.res.find((x) => x.id === me.id);
+          stTxt = `Winner <b>${esc(w.code)}</b> · you <b>${mine.dnf ? 'DNF' : 'P' + mine.pos}</b>${mine.pts ? ` (+${mine.pts})` : ''}`;
+        } else stTxt = i === d.round ? `<b style="color:var(--yellow)">NEXT</b> · ${tod[r.tod]} · ${d.cfg.laps} laps` : `${tod[r.tod]} · ${d.cfg.laps} laps`;
+        return `<div class="cal-round ${!done && i === d.round ? 'next' : ''}"><canvas data-c="${c.id}"></canvas><div><div class="nm">R${i + 1} · ${esc(c.name)}</div><div class="st">${stTxt}</div></div></div>`;
+      }).join('');
+      const arrow = (m) => (m > 0 ? `<span class="up">▲${m}</span>` : m < 0 ? `<span class="down">▼${-m}</span>` : '');
+      const rh = d.rounds.map((_, i) => `<th class="num">R${i + 1}</th>`).join('');
+      const drv = st.drivers.map((r) => `<tr class="${r.driver.id === me.id ? 'me' : ''}"><td><b>${r.rank}</b></td><td class="mv">${arrow(r.move || 0)}</td>
+          <td><span style="color:${r.driver.team.color}">■</span> ${esc(r.driver.name)}</td><td class="muted hide-sm">${esc(r.driver.team.name)}</td>
+          ${d.rounds.map((_, i) => `<td class="num">${r.res && r.res[i] != null ? r.res[i] : '·'}</td>`).join('')}<td class="num"><b>${r.pts}</b></td></tr>`).join('');
+      const tms = st.teams.map((r) => `<tr class="${r.team.id === d.cfg.team ? 'me' : ''}"><td><b>${r.rank}</b></td><td class="mv">${arrow(r.move || 0)}</td>
+          <td><span style="color:${r.team.color}">■</span> ${esc(r.team.name)}</td><td class="num">${r.wins}</td><td class="num"><b>${r.pts}</b></td></tr>`).join('');
+      let middle = '';
+      if (done) {
+        const ch = st.drivers[0], myRank = st.drivers.find((r) => r.driver.id === me.id).rank, tc = st.teams[0];
+        middle = `<div class="champ"><div class="tro">🏆</div><h3>${esc(ch.driver.name)} is champion</h3>
+          <div class="muted">${ch.pts} points · ${ch.wins} win${ch.wins === 1 ? '' : 's'} · ${esc(ch.driver.team.name)}. Constructors' title: <b style="color:var(--text)">${esc(tc.team.name)}</b>.</div>
+          <div style="margin-top:6px">You finished <b>P${myRank}</b> in the drivers' championship${ch.driver.id === me.id ? ' — <b style="color:var(--yellow)">WORLD CHAMPION!</b>' : ''}.</div></div>`;
+        PW.Audio.cheer(4, 0.35);
+      } else if (S.needsUpgrade()) {
+        middle = `<div class="season-sec"><h4>R&amp;D · choose an upgrade for ${esc(myTeam.name)} before Round ${d.round + 1}</h4><div class="upgrades">${PW.UPGRADES.map((u) => `<button class="upg" data-u="${u.id}"><b>${u.icon} ${esc(u.name)}</b><span>${esc(u.desc)}</span></button>`).join('')}</div></div>`;
+      } else if (d.upgrades.picks.length) {
+        middle = `<div class="upg-done">Upgrades fitted: ${d.upgrades.picks.map((id) => PW.UPGRADES.find((u) => u.id === id).name).join(' · ')}</div>`;
+      }
+      const next = !done && PW.CIRCUITS.find((x) => x.id === d.rounds[d.round].circuit);
+      $('seasonCard').innerHTML = `
+        <div class="season-head"><div><div class="muted">PITWALL CHAMPIONSHIP · ${esc(myTeam.name)} · ${esc(me.name)}</div>
+          <h2>${done ? 'Season complete' : `Round ${d.round + 1} of ${nR}: ${esc(next.name)}`}</h2></div>
+          <div class="muted">${d.results.length} of ${nR} rounds run · points 25-18-15-12-10-8-6-4-2-1 · <b>+1</b> fastest lap (top 10)</div></div>
+        ${middle}
+        <div class="season-grid">
+          <div class="season-sec"><h4>Calendar</h4><div class="cal">${cal}</div>
+            <h4>Constructors</h4><div class="scroll"><table class="stand"><thead><tr><th></th><th></th><th>Team</th><th class="num">Wins</th><th class="num">Pts</th></tr></thead><tbody>${tms}</tbody></table></div></div>
+          <div class="season-sec"><h4>Drivers' standings</h4><div class="scroll"><table class="stand"><thead><tr><th></th><th></th><th>Driver</th><th class="hide-sm">Team</th>${rh}<th class="num">Pts</th></tr></thead><tbody>${drv}</tbody></table></div></div>
+        </div>
+        <div class="season-foot">
+          <button class="ghost" id="hubQuit">${done ? 'Back to menu' : 'Abandon season'}</button>
+          ${done ? '<button class="primary" id="hubNew">New season ▸</button>' : `<button class="primary" id="hubStart" ${S.needsUpgrade() ? 'disabled style="opacity:.45"' : ''}>Start Round ${d.round + 1}: ${esc(next.name)} ▸</button>`}
+        </div>`;
+      $('seasonModal').classList.remove('hidden');
+      $('seasonCard').querySelectorAll('canvas[data-c]').forEach((cv) => {
+        const tr = this.getTrack(cv.dataset.c), w = 74, h = 50, dpr = DPR();
+        cv.width = w * dpr; cv.height = h * dpr;
+        const g = cv.getContext('2d'); g.scale(dpr, dpr);
+        const X = this.fit(tr, w, h, 5), path = new Path2D();
+        for (let i = 0; i <= tr.K; i += 4) { const k = i % tr.K, q = X(tr.x[k], tr.y[k]); i ? path.lineTo(q[0], q[1]) : path.moveTo(q[0], q[1]); }
+        path.closePath(); g.strokeStyle = '#e8ecf3'; g.lineWidth = 1.6; g.stroke(path);
+      });
+      $('seasonCard').querySelectorAll('.upg').forEach((b) => (b.onclick = () => { S.pickUpgrade(b.dataset.u); this.openHub(); }));
+      $('hubQuit').onclick = () => {
+        if (!done && !confirm('Abandon this championship? Results so far will be lost.')) return;
+        S.clear(); $('seasonModal').classList.add('hidden'); $('setupModal').classList.remove('hidden'); this.refreshSetup(); this.drawPreviews();
+      };
+      if (done) $('hubNew').onclick = () => { S.clear(); $('seasonModal').classList.add('hidden'); this.sel.event = 'championship'; $('setupModal').classList.remove('hidden'); this.refreshSetup(); this.drawPreviews(); };
+      else $('hubStart').onclick = () => { if (S.needsUpgrade()) return; $('seasonModal').classList.add('hidden'); this.start(S.raceCfg()); };
+    },
+
     showResults() {
+      const season = !!this.cfg.season && !!PW.Season.data;
+      if (season) PW.Season.record(this.race);
       const hl = PW.View3D.ok && PW.View3D.scene ? PW.Replay.highlights().length : 0;
       const race = this.race, order = race.order(), P = race.player, pi = order.indexOf(P);
       const win = order[0];
@@ -1071,7 +1161,8 @@
           const to = s.to ?? c.lap, len = Math.max(0.3, to - s.from);
           return `<i style="width:${(len / race.laps) * 100}%;background:${C[s.c].color}" title="${C[s.c].name}: laps ${s.from + 1}–${to}"></i>`;
         }).join('');
-        const pts = c.state === 'fin' ? PW.POINTS[i] || 0 : 0;
+        const fl = race.fastest && race.fastest.car === c && c.state === 'fin' && i < 10 ? 1 : 0;
+        const pts = c.state === 'fin' ? (PW.POINTS[i] || 0) + fl : 0;
         return `<tr class="${c.isPlayer ? 'me' : ''}"><td><b>${c.state === 'dnf' ? 'DNF' : i + 1}</b></td>
           <td><span style="color:${c.color}">■</span> ${esc(c.name)}</td><td class="hide-sm muted">${esc(c.team.name)}</td>
           <td class="mono">${c.state === 'dnf' ? esc(c.dnfReason) : total(c)}</td><td class="hide-sm">${c.grid}</td><td>${c.pits}</td>
@@ -1081,7 +1172,7 @@
       const gained = P ? P.grid - (pi + 1) : 0;
       $('resultCard').innerHTML = `
         <div class="res-head">
-          <div><div class="muted">${esc(race.def.name)} · ${race.laps} laps · ${esc(this.cfg.weather)} weather</div>
+          <div><div class="muted">${season ? `Round ${this.cfg.season.round + 1} of ${this.cfg.season.of} · ` : ''}${esc(race.def.name)} · ${race.laps} laps · ${esc(this.cfg.weather)} weather</div>
             <h2>🏆 ${esc(win.name)} wins</h2>
             <div class="muted">${esc(win.team.name)} · fastest lap ${race.fastest ? `${race.fastest.car.code} ${PW.fmtLap(race.fastest.t)}` : '—'}</div></div>
           <div class="res-you"><div class="muted">Your result · ${esc(P.name)}</div>
@@ -1089,10 +1180,13 @@
             <div>${youPts} pts · started P${P.grid}${P.state !== 'dnf' ? ` · ${gained >= 0 ? '+' : ''}${gained} places` : ''}</div></div>
         </div>
         <table class="restable"><thead><tr><th>Pos</th><th>Driver</th><th class="hide-sm">Team</th><th>Time</th><th class="hide-sm">Grid</th><th>Stops</th><th class="hide-sm">Strategy</th><th>Pts</th></tr></thead><tbody>${rows}</tbody></table>
-        <div class="res-foot">${hl ? `<button class="primary hl" id="resHighlights">★ Watch highlights <small>(${hl} clips)</small></button>` : ''}<button class="ghost" id="resSetup">Change setup</button><button class="primary" id="resAgain">Race again ▸</button></div>`;
+        <div class="res-foot">${hl ? `<button class="primary hl" id="resHighlights">★ Watch highlights <small>(${hl} clips)</small></button>` : ''}${season
+          ? `<button class="primary" id="resHub">${PW.Season.done() ? '🏆 Final standings ▸' : 'Championship standings ▸'}</button>`
+          : '<button class="ghost" id="resSetup">Change setup</button><button class="primary" id="resAgain">Race again ▸</button>'}</div>`;
       $('resultModal').classList.remove('hidden');
-      $('resAgain').onclick = () => { this.reel = null; this.start({ ...this.cfg }); };
       if (hl) $('resHighlights').onclick = () => this.playHighlights();
+      if (season) { $('resHub').onclick = () => { this.reel = null; this.openHub(); }; return; }
+      $('resAgain').onclick = () => { this.reel = null; this.start({ ...this.cfg }); };
       $('resSetup').onclick = () => { $('resultModal').classList.add('hidden'); $('setupModal').classList.remove('hidden'); this.drawPreviews(); };
     },
   });

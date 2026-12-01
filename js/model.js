@@ -14,7 +14,7 @@
   };
 
   PW.wearRate = function (car, R, w) {
-    let r = (100 / R.life[car.compound]) * PW.MODES[car.mode].wear * R.abrasion;
+    let r = (100 / R.life[car.compound]) * PW.MODES[car.mode].wear * R.abrasion * (car.wearMul || 1);
     if (!C[car.compound].slick && w < 0.35) r *= 1 + (0.35 - w) * 7; // wet tyres overheat on a drying track
     if (C[car.compound].slick && w > 0.2) r *= 0.7;
     if (car.dirty) r *= 1.06;

@@ -380,6 +380,41 @@ kbd { background: var(--panel2); border: 1px solid var(--line2); border-bottom-w
 .stintbar i { display: block; height: 100%; border-right: 2px solid #0c1017; }
 .res-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 
+/* ---------- championship ---------- */
+.season-continue { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 4px; padding: 12px 14px; border-radius: 10px; background: linear-gradient(90deg, rgba(255, 210, 63, 0.12), rgba(255, 210, 63, 0.02)); border: 1px solid rgba(255, 210, 63, 0.35); }
+.season-continue b { color: var(--yellow); }
+.circuits.season-mode .ccard { opacity: 0.85; pointer-events: none; }
+.ccard .rnd { display: none; font-weight: 900; font-size: 11px; color: #111; background: var(--yellow); border-radius: 4px; padding: 1px 6px; margin-right: 6px; }
+.circuits.season-mode .ccard .rnd { display: inline-block; }
+.season-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 16px; flex-wrap: wrap; }
+.season-head h2 { margin: 0; font-size: 30px; font-weight: 900; font-style: italic; }
+.season-head .muted b { color: var(--text); }
+.season-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr); gap: 18px; }
+.cal { display: flex; flex-direction: column; gap: 8px; }
+.cal-round { display: grid; grid-template-columns: 74px minmax(0, 1fr); gap: 10px; align-items: center; padding: 8px; border-radius: 10px; background: var(--bg2); border: 1px solid var(--line); }
+.cal-round.next { border-color: var(--yellow); box-shadow: 0 0 0 1px var(--yellow); }
+.cal-round canvas { width: 74px; height: 50px; display: block; }
+.cal-round .nm { font-weight: 900; }
+.cal-round .st { font-size: 12px; color: var(--muted); line-height: 1.45; }
+.cal-round .st b { color: var(--text); }
+.stand { width: 100%; border-collapse: collapse; font-size: 13px; }
+.stand th { text-align: left; color: var(--muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 1px; padding: 5px 6px; border-bottom: 1px solid var(--line2); }
+.stand td { padding: 4px 6px; border-bottom: 1px solid #161c27; white-space: nowrap; }
+.stand td.num, .stand th.num { text-align: right; font-family: var(--mono); }
+.stand tr.me td { background: rgba(225, 6, 0, 0.16); }
+.stand .mv { font-size: 10px; width: 26px; }
+.scroll { overflow-x: auto; }
+.upgrades { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 6px 0 4px; }
+.upg { text-align: left; background: var(--bg2); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.upg:hover { border-color: var(--yellow); }
+.upg b { font-size: 14px; } .upg span { font-size: 12px; color: #aab3c2; line-height: 1.4; }
+.upg-done { font-size: 12.5px; color: var(--muted); }
+.champ { text-align: center; padding: 18px; border-radius: 12px; margin-bottom: 16px; background: radial-gradient(ellipse at 50% 0%, rgba(255, 210, 63, 0.25), transparent 70%), var(--bg2); border: 1px solid rgba(255, 210, 63, 0.4); }
+.champ .tro { font-size: 44px; }
+.champ h3 { margin: 4px 0; font-size: 26px; font-weight: 900; font-style: italic; }
+.season-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+.season-sec h4 { font-size: 11px; text-transform: uppercase; letter-spacing: 2px; color: var(--muted); margin: 14px 0 8px; }
+
 /* ---------- responsive ---------- */
 @media (max-width: 1180px) {
   body { overflow: auto; }
@@ -404,6 +439,8 @@ kbd { background: var(--panel2); border: 1px solid var(--line2); border-bottom-w
   .touchpad button { width: 62px; height: 62px; }
   .teams { grid-template-columns: repeat(2, 1fr); }
   .setup-row { grid-template-columns: 1fr; gap: 0; }
+  .season-grid { grid-template-columns: 1fr; }
+  .upgrades { grid-template-columns: 1fr; }
   .setup-hero { flex-direction: column; align-items: flex-start; gap: 8px; }
   .logo.xl { font-size: 40px; }
   .restable .hide-sm { display: none; }

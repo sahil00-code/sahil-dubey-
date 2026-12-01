@@ -179,6 +179,13 @@
         <p>You are the race strategist. The driver drives — <em>you</em> win or lose the race from the pit wall.
           Manage tyres, fuel, rain and safety cars while the Strategy Oracle simulates the future.</p>
       </div>
+      <div class="season-continue hidden" id="seasonContinue"></div>
+      <div class="setup-sec">
+        <h3>Event</h3>
+        <div class="seg" id="eventPick">
+          <button data-v="single" class="on">Single race</button><button data-v="championship">🏆 Championship · 3 rounds</button>
+        </div>
+      </div>
       <div class="setup-sec">
         <h3>How do you want to race?</h3>
         <div class="modes" id="modePick">
@@ -233,6 +240,11 @@
     </div>
   </div>
 
+  <!-- Championship hub -->
+  <div class="modal hidden" id="seasonModal">
+    <div class="modal-card season" id="seasonCard"></div>
+  </div>
+
   <!-- Results -->
   <div class="modal hidden" id="resultModal">
     <div class="modal-card results" id="resultCard"></div>
@@ -250,6 +262,7 @@
   <script src="js/crew.js"></script>
   <script src="js/view3d.js"></script>
   <script src="js/replay.js"></script>
+  <script src="js/season.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/ui.js"></script>
 </body>

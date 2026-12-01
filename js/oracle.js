@@ -23,7 +23,7 @@
         compound = c.pit.c; wear = 0; tyreAge = 0; used.add(compound); outLap = true;
       }
       return {
-        id: c.id, isPlayer: c.isPlayer, perf: c.perf, skill: c.skill, cons: c.cons, aggr: c.aggr,
+        id: c.id, isPlayer: c.isPlayer, perf: c.perf, wearMul: c.wearMul || 1, skill: c.skill, cons: c.cons, aggr: c.aggr,
         compound, wear, tyreAge, used, outLap, fuel: c.fuel, mode: c.mode, dirty: false,
         pitCall: c.isPlayer ? null : (c.state === 'pit' ? null : c.pitCall), gap,
       };
