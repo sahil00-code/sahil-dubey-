@@ -306,6 +306,23 @@
       cv.addEventListener('contextmenu', (e) => { if (this.photo) e.preventDefault(); });
       cv.addEventListener('wheel', (e) => { if (!this.photo) return; e.preventDefault(); const P = PW.View3D.photo; P.dist = PW.clamp(P.dist * Math.exp(e.deltaY * 0.0012), 1.6, 120); }, { passive: false });
       $('photoClose').onclick = () => $('photoModal').classList.add('hidden');
+      // In the claude.ai viewer, saving goes through the 'downloads' capability; locally the link's own download works.
+      this.dl = null;
+      if (window.claude && typeof window.claude.use === 'function') window.claude.use('downloads').then((d) => (this.dl = d)).catch(() => {});
+      $('photoSave').onclick = async (e) => {
+        if (!this.dl) return; // plain <a download> fallback
+        e.preventDefault();
+        const p = this.photos[this.photoIdx], tip = document.querySelector('.pv-tip');
+        try {
+          const blob = await (await fetch(p.url)).blob();
+          await this.dl.save({ filename: p.name, data: blob });
+          tip.textContent = 'Saved.';
+        } catch (err) {
+          const c = err && err.code;
+          tip.textContent = c === 'declined' ? 'Save cancelled.' : c === 'rate_limited' ? 'Another save is in progress, try again in a moment.'
+            : 'Saving isn\'t available here. Right-click (or long-press) the image and choose “Save image”.';
+        }
+      };
       $('photoDel').onclick = () => { this.photos.splice(this.photoIdx, 1); $('photoModal').classList.add('hidden'); this.renderGallery(); };
     },
     enterPhoto(reset) {
@@ -395,6 +412,7 @@
       gal.querySelectorAll('img').forEach((im) => (im.onclick = () => {
         const p = this.photos[+im.dataset.i]; this.photoIdx = +im.dataset.i;
         $('photoBig').src = p.url; $('photoMeta').textContent = p.meta; $('photoSave').href = p.url; $('photoSave').download = p.name;
+        document.querySelector('.pv-tip').textContent = 'If saving doesn\'t start, right-click (or long-press) the image and choose “Save image”.';
         $('photoModal').classList.remove('hidden');
       }));
     },
