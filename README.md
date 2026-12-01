@@ -20,6 +20,7 @@ gives you the best expected finish, along with the full spread of finishing posi
 ![Results with highlights](docs/results-highlights.png)
 ![Championship](docs/championship.png)
 ![Photo mode](docs/photo-mode.png)
+![Driver ratings](docs/ratings.png)
 
 ## Two ways to race
 
@@ -51,6 +52,10 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 - The **⟲ Replays** menu lists recent overtakes and pit stops. `Esc` skips.
 
 **Pit stop replays:** each car's pit state (stage, stop timer, tyre change, slow corner) is recorded too, so playback rebuilds the stop exactly: the crew sprints out, the car is jacked up, wheels are swapped, and the lollipop releases it. The script cuts from a camera up the lane as the car arrives, to an overhead shot of the crew, to a low shot from the fast lane, and back out as the car leaves. It runs at about 0.45× while the car is stationary (0.75× for very long stops), with a live stop timer in the banner. Slow stops and stops by front-runners can auto-replay.
+
+## Driver ratings
+
+After every race each driver gets a mark out of 10, like a broadcaster's or newspaper's ratings. It starts at 6 and adds or subtracts for: the **result against what the car deserved** (pace-ranked car and driver, plus credit for where they actually finished and for wins and podiums), **places gained** from the grid, **pace against the team-mate** in the same car (best lap), **racecraft** (overtakes made minus times passed), **consistency** (spread of clean green-flag laps compared with the rest of the field, so rain and safety cars don't punish everyone) and **tyre care** (punctures, finishing far past the cliff). Crashes cap the mark low; mechanical retirements don't blame the driver. The results screen shows your rating card with each factor, a one-line verdict and **Driver of the Day**, plus a **Driver ratings** tab ranking the whole field. In a championship the standings show each driver's average rating.
 
 ## Photo mode
 

@@ -59,7 +59,8 @@
   };
 
   // Store a finished race, award points, move rival development on.
-  S.record = function (race) {
+  S.record = function (race, ratings) {
+    const rmap = new Map((ratings || []).map((r) => [r.id, r.rating]));
     const d = S.data;
     if (!d || race.seasonRecorded || d.round >= d.rounds.length) return;
     race.seasonRecorded = true;
@@ -68,7 +69,7 @@
       const fin = c.state === 'fin';
       let pts = fin ? PW.POINTS[i] || 0 : 0;
       const flPt = fin && c === fl && i < 10 ? 1 : 0;
-      return { id: c.id, pos: fin ? i + 1 : null, dnf: !fin, pts: pts + flPt, fl: c === fl };
+      return { id: c.id, pos: fin ? i + 1 : null, dnf: !fin, pts: pts + flPt, fl: c === fl, rating: rmap.get(c.id) };
     });
     d.results.push({ circuit: d.rounds[d.round].circuit, res, winner: order[0].id });
     d.round++;
@@ -86,6 +87,7 @@
       if (x.pos) row.best = Math.min(row.best, x.pos);
       row.per[ri] = (row.per[ri] || 0) + x.pts;
       row.res = row.res || []; row.res[ri] = x.dnf ? 'DNF' : x.pos;
+      if (x.rating != null) { row.rtg = (row.rtg || 0) + x.rating; row.rtgN = (row.rtgN || 0) + 1; }
     }));
     const list = [...rows.values()];
     if (!list.length) for (const k of new Set(S.drivers().map((x) => keyOf(x.id)))) list.push({ key: k, pts: 0, wins: 0, podiums: 0, best: 99, per: [], res: [] });

@@ -1262,7 +1262,7 @@
       const rh = d.rounds.map((_, i) => `<th class="num">R${i + 1}</th>`).join('');
       const drv = st.drivers.map((r) => `<tr class="${r.driver.id === me.id ? 'me' : ''}"><td><b>${r.rank}</b></td><td class="mv">${arrow(r.move || 0)}</td>
           <td><span style="color:${r.driver.team.color}">■</span> ${esc(r.driver.name)}</td><td class="muted hide-sm">${esc(r.driver.team.name)}</td>
-          ${d.rounds.map((_, i) => `<td class="num">${r.res && r.res[i] != null ? r.res[i] : '·'}</td>`).join('')}<td class="num"><b>${r.pts}</b></td></tr>`).join('');
+          ${d.rounds.map((_, i) => `<td class="num">${r.res && r.res[i] != null ? r.res[i] : '·'}</td>`).join('')}<td class="num hide-sm" style="color:${r.rtgN ? PW.Ratings.color(r.rtg / r.rtgN) : 'inherit'}">${r.rtgN ? (r.rtg / r.rtgN).toFixed(1) : '·'}</td><td class="num"><b>${r.pts}</b></td></tr>`).join('');
       const tms = st.teams.map((r) => `<tr class="${r.team.id === d.cfg.team ? 'me' : ''}"><td><b>${r.rank}</b></td><td class="mv">${arrow(r.move || 0)}</td>
           <td><span style="color:${r.team.color}">■</span> ${esc(r.team.name)}</td><td class="num">${r.wins}</td><td class="num"><b>${r.pts}</b></td></tr>`).join('');
       let middle = '';
@@ -1286,7 +1286,7 @@
         <div class="season-grid">
           <div class="season-sec"><h4>Calendar</h4><div class="cal">${cal}</div>
             <h4>Constructors</h4><div class="scroll"><table class="stand"><thead><tr><th></th><th></th><th>Team</th><th class="num">Wins</th><th class="num">Pts</th></tr></thead><tbody>${tms}</tbody></table></div></div>
-          <div class="season-sec"><h4>Drivers' standings</h4><div class="scroll"><table class="stand"><thead><tr><th></th><th></th><th>Driver</th><th class="hide-sm">Team</th>${rh}<th class="num">Pts</th></tr></thead><tbody>${drv}</tbody></table></div></div>
+          <div class="season-sec"><h4>Drivers' standings</h4><div class="scroll"><table class="stand"><thead><tr><th></th><th></th><th>Driver</th><th class="hide-sm">Team</th>${rh}<th class="num hide-sm">Rtg</th><th class="num">Pts</th></tr></thead><tbody>${drv}</tbody></table></div></div>
         </div>
         <div class="season-foot">
           <button class="ghost" id="hubQuit">${done ? 'Back to menu' : 'Abandon season'}</button>
@@ -1310,9 +1310,31 @@
       else $('hubStart').onclick = () => { if (S.needsUpgrade()) return; $('seasonModal').classList.add('hidden'); this.start(S.raceCfg()); };
     },
 
+    ratingsHTML(ratings, P) {
+      const me = ratings.find((r) => r.car === P), d = ratings.find((r) => r.dotd);
+      if (!me) return '';
+      const name = { result: 'Result vs car', gained: 'Places gained', pace: 'Pace vs team-mate', racecraft: 'Racecraft', consistency: 'Consistency', tyres: 'Tyre care' };
+      const chips = Object.entries(me.parts).map(([k, v]) => `<span class="rchip ${v > 0.05 ? 'up' : v < -0.05 ? 'down' : ''}">${name[k]} <b>${v > 0 ? '+' : ''}${v.toFixed(1)}</b></span>`).join('');
+      const rank = ratings.indexOf(me) + 1;
+      return `<div class="rate-card">
+        <div class="rate-big" style="--rc:${PW.Ratings.color(me.rating)}"><b>${me.rating.toFixed(1)}</b><small>/10</small></div>
+        <div class="rate-body"><div class="muted">Your driver rating · ${esc(P.name)} · ${rank}${['st', 'nd', 'rd'][rank - 1] || 'th'} best of ${ratings.length}</div>
+          <div class="rate-verdict">${esc(me.verdict)}</div><div class="rchips">${chips}</div>
+          <div class="muted small">Overtakes ${me.passes} · passed ${me.passed} time${me.passed === 1 ? '' : 's'}${me.sd != null ? ` · lap spread ±${me.sd.toFixed(2)}s` : ''} · car's pace ranked P${me.exp}</div></div>
+        ${d ? `<div class="dotd"><small>DRIVER OF THE DAY</small><b><span style="color:${d.car.color}">■</span> ${esc(d.car.name)}</b><span>${d.rating.toFixed(1)} · P${d.car.grid} → P${d.pos}</span></div>` : ''}
+      </div>`;
+    },
+    ratingTable(ratings) {
+      return `<table class="restable rate-table"><thead><tr><th></th><th>Driver</th><th>Rating</th><th class="hide-sm">Finish</th><th>Verdict</th></tr></thead><tbody>${ratings.map((r, i) => `
+        <tr class="${r.car.isPlayer ? 'me' : ''}"><td class="muted">${i + 1}</td><td><span style="color:${r.car.color}">■</span> ${esc(r.car.name)}${r.dotd ? ' <span class="dotd-tag">★ DOTD</span>' : ''}</td>
+        <td><span class="rbar"><i style="width:${r.rating * 10}%;background:${PW.Ratings.color(r.rating)}"></i></span><b class="mono" style="color:${PW.Ratings.color(r.rating)}">${r.rating.toFixed(1)}</b></td>
+        <td class="hide-sm mono">${r.fin ? 'P' + r.pos : 'DNF'} <span class="muted">(P${r.car.grid})</span></td><td class="rv">${esc(r.verdict)}</td></tr>`).join('')}</tbody></table>`;
+    },
+
     showResults() {
       const season = !!this.cfg.season && !!PW.Season.data;
-      if (season) PW.Season.record(this.race);
+      const ratings = PW.Ratings.compute(this.race);
+      if (season) PW.Season.record(this.race, ratings);
       const hl = PW.View3D.ok && PW.View3D.scene ? PW.Replay.highlights().length : 0;
       const race = this.race, order = race.order(), P = race.player, pi = order.indexOf(P);
       const win = order[0];
@@ -1340,11 +1362,18 @@
             <div class="big" style="color:${pi < 3 && P.state === 'fin' ? 'var(--yellow)' : 'var(--text)'}">${P.state === 'dnf' ? 'DNF' : 'P' + (pi + 1)}</div>
             <div>${youPts} pts · started P${P.grid}${P.state !== 'dnf' ? ` · ${gained >= 0 ? '+' : ''}${gained} places` : ''}</div></div>
         </div>
-        <table class="restable"><thead><tr><th>Pos</th><th>Driver</th><th class="hide-sm">Team</th><th>Time</th><th class="hide-sm">Grid</th><th>Stops</th><th class="hide-sm">Strategy</th><th>Pts</th></tr></thead><tbody>${rows}</tbody></table>
+        ${this.ratingsHTML(ratings, P)}
+        <div class="tabs res-tabs" id="resTabs"><button data-t="class" class="on">Classification</button><button data-t="rate">Driver ratings</button></div>
+        <div id="resRate" class="hidden">${this.ratingTable(ratings)}</div>
+        <div id="resClass"><table class="restable"><thead><tr><th>Pos</th><th>Driver</th><th class="hide-sm">Team</th><th>Time</th><th class="hide-sm">Grid</th><th>Stops</th><th class="hide-sm">Strategy</th><th>Pts</th></tr></thead><tbody>${rows}</tbody></table></div>
         <div class="res-foot">${hl ? `<button class="primary hl" id="resHighlights">★ Watch highlights <small>(${hl} clips)</small></button>` : ''}${season
           ? `<button class="primary" id="resHub">${PW.Season.done() ? '🏆 Final standings ▸' : 'Championship standings ▸'}</button>`
           : '<button class="ghost" id="resSetup">Change setup</button><button class="primary" id="resAgain">Race again ▸</button>'}</div>`;
       $('resultModal').classList.remove('hidden');
+      document.querySelectorAll('#resTabs button').forEach((b) => (b.onclick = () => {
+        document.querySelectorAll('#resTabs button').forEach((x) => x.classList.toggle('on', x === b));
+        $('resRate').classList.toggle('hidden', b.dataset.t !== 'rate'); $('resClass').classList.toggle('hidden', b.dataset.t === 'rate');
+      }));
       if (hl) $('resHighlights').onclick = () => this.playHighlights();
       if (season) { $('resHub').onclick = () => { this.reel = null; this.openHub(); }; return; }
       $('resAgain').onclick = () => { this.reel = null; this.start({ ...this.cfg }); };

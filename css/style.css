@@ -414,6 +414,25 @@ kbd { background: var(--panel2); border: 1px solid var(--line2); border-bottom-w
 .stintbar i { display: block; height: 100%; border-right: 2px solid #0c1017; }
 .res-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 
+/* ---------- driver ratings ---------- */
+.rate-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 14px; border-radius: 12px; background: var(--bg2); border: 1px solid var(--line); margin-bottom: 12px; }
+.rate-big { width: 92px; height: 92px; border-radius: 50%; display: flex; align-items: baseline; justify-content: center; padding-top: 22px; border: 5px solid var(--rc); box-shadow: 0 0 24px color-mix(in srgb, var(--rc) 35%, transparent); }
+.rate-big b { font-size: 34px; font-weight: 900; font-style: italic; line-height: 1; } .rate-big small { color: var(--muted); font-size: 12px; margin-left: 2px; }
+.rate-verdict { font-size: 17px; font-weight: 700; margin: 2px 0 6px; }
+.rchips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+.rchip { font-size: 11.5px; padding: 2px 8px; border-radius: 12px; background: #1a2030; color: var(--muted); }
+.rchip.up { background: rgba(47, 209, 97, 0.14); color: #8ff0b0; } .rchip.down { background: rgba(255, 51, 65, 0.14); color: #ff9aa2; }
+.rchip b { font-family: var(--mono); font-weight: 600; }
+.rate-card .small { font-size: 12px; }
+.dotd { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 2px; padding: 10px 14px; border-radius: 10px; background: linear-gradient(180deg, rgba(255, 210, 63, 0.16), rgba(255, 210, 63, 0.03)); border: 1px solid rgba(255, 210, 63, 0.4); min-width: 150px; }
+.dotd small { font-size: 9.5px; letter-spacing: 1.5px; color: var(--yellow); font-weight: 900; } .dotd b { font-size: 15px; } .dotd span { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+.dotd-tag { font-size: 9.5px; font-weight: 900; color: #111; background: var(--yellow); border-radius: 3px; padding: 0 4px; margin-left: 4px; }
+.res-tabs { margin: 4px 0 8px; }
+.rbar { display: inline-block; width: 80px; height: 6px; background: #1a2030; border-radius: 3px; overflow: hidden; vertical-align: middle; margin-right: 8px; }
+.rbar i { display: block; height: 100%; }
+.rate-table td.rv { white-space: normal; color: #c3cbd8; font-size: 12.5px; }
+@media (max-width: 700px) { .rate-card { grid-template-columns: auto minmax(0, 1fr); } .dotd { grid-column: 1 / -1; } .rbar { width: 44px; } }
+
 /* ---------- championship ---------- */
 .season-continue { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 14px 0 4px; padding: 12px 14px; border-radius: 10px; background: linear-gradient(90deg, rgba(255, 210, 63, 0.12), rgba(255, 210, 63, 0.02)); border: 1px solid rgba(255, 210, 63, 0.35); }
 .season-continue b { color: var(--yellow); }

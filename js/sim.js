@@ -146,6 +146,8 @@
       for (const c of this.cars) if (c.state === 'run' || c.state === 'pit') ld = Math.max(ld, c.dist);
       if (ld > -Infinity) this.leadDist = ld;
 
+      if (this.flag !== 'green') for (const c of this.cars) c.lapDirty = true;
+      for (const c of this.cars) if (c.state === 'pit') c.lapDirty = true;
       this.resolve(dt);
       this.incidents(dt);
       if (this.chequered && this.cars.every((c) => c.state === 'fin' || c.state === 'dnf')) this.finish();
@@ -174,6 +176,7 @@
       c.lap = n;
       const lt = tc - c.lapStart;
       c.lapStart = tc; c.lastLap = lt;
+      (c.lapLog = c.lapLog || []).push({ t: lt, clean: n > 1 && !c.lapDirty }); c.lapDirty = false;
       if (!c.best || lt < c.best) c.best = lt;
       if (n > 1 && (!this.fastest || lt < this.fastest.t)) {
         this.fastest = { t: lt, car: c, lap: n };
@@ -298,6 +301,7 @@
           const a = this.cars[c.passTarget];
           if (a.state !== 'run' || c.dist > a.dist + 3) {
             if (a.state === 'run') {
+              c.passes = (c.passes || 0) + 1; a.passed = (a.passed || 0) + 1;
               const pos = this.positionOf(c);
               if (c.isPlayer) this.say(`Great move! Past ${a.code}, up to P${pos}.`, 'player', c);
               else if (a.isPlayer) this.say(`${c.code} got past us. Now P${pos + 1}.`, 'player', a);
@@ -366,7 +370,7 @@
         if (this.flag !== 'green') pl *= 0.15;
         const per = dt / c.target;
         if (c.wear > 100 && !c.punct && this.rnd() < (c.wear - 100) * 0.02 * per) {
-          c.punct = true;
+          c.punct = true; c.punctures = (c.punctures || 0) + 1;
           c.target += 25;
           c.pitCall = c.pitCall || PW.chooseCompound(c, this.R, this.ctxFor(c));
           this.say(c.isPlayer ? 'PUNCTURE! Bring it home slowly, box this lap!' : `${c.code} has a puncture!`, c.isPlayer ? 'player' : 'dnf', c);
