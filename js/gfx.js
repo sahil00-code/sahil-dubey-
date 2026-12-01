@@ -177,6 +177,10 @@
       const o2 = { type, format: T.RGBAFormat, depthBuffer: false };
       this.h1 = new T.WebGLRenderTarget(4, 4, o2); this.h2 = new T.WebGLRenderTarget(4, 4, o2);
       this.q1 = new T.WebGLRenderTarget(4, 4, o2); this.q2 = new T.WebGLRenderTarget(4, 4, o2);
+      // depth of field (photo mode): packed depth pass + a wide half-res blur of the scene
+      this.dRT = new T.WebGLRenderTarget(4, 4, { type: T.UnsignedByteType, format: T.RGBAFormat, depthBuffer: true, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
+      this.e1 = new T.WebGLRenderTarget(4, 4, o2); this.e2 = new T.WebGLRenderTarget(4, 4, o2);
+      this.depthMat = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
       this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
       this.quad = new T.Mesh(new T.PlaneGeometry(2, 2));
       this.qs = new T.Scene(); this.qs.add(this.quad);
@@ -190,9 +194,12 @@
             gl_FragColor = vec4(c, 1.0); }` });
       this.comp = new T.ShaderMaterial({
         uniforms: { tScene: { value: null }, tB1: { value: null }, tB2: { value: null }, bloom: { value: 0.6 }, exposure: { value: 1 },
-          vignette: { value: 0.35 }, grain: { value: 0.025 }, time: { value: 0 }, blur: { value: 0 }, sat: { value: 1.08 }, contrast: { value: 1.06 }, tint: { value: new T.Color(1, 1, 1) } },
+          vignette: { value: 0.35 }, grain: { value: 0.025 }, time: { value: 0 }, blur: { value: 0 }, sat: { value: 1.08 }, contrast: { value: 1.06 }, tint: { value: new T.Color(1, 1, 1) },
+          tDepth: { value: null }, tDof: { value: null }, dof: { value: 0 }, focus: { value: 10 }, aperture: { value: 0.3 }, cNear: { value: 0.1 }, cFar: { value: 1000 } },
         vertexShader: quadVS,
         fragmentShader: `
+          #include <packing>
+          uniform sampler2D tDepth, tDof; uniform float dof, focus, aperture, cNear, cFar;
           uniform sampler2D tScene, tB1, tB2; uniform float bloom, exposure, vignette, grain, time, blur, sat, contrast; uniform vec3 tint; varying vec2 vUv;
           vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
           void main(){
@@ -202,6 +209,12 @@
               vec3 acc = c;
               for (int i = 1; i < 7; i++) acc += texture2D(tScene, uv - dv * blur * r * float(i) * 0.01).rgb;
               c = acc / 7.0;
+            }
+            if (dof > 0.001) {
+              float vz = -perspectiveDepthToViewZ(unpackRGBAToDepth(texture2D(tDepth, uv)), cNear, cFar);
+              float band = max(2.6, focus * 0.18); // keep the whole subject car sharp
+              float coc = clamp((abs(vz - focus) - band) / max(1.0, focus * aperture), 0.0, 1.0);
+              c = mix(c, texture2D(tDof, uv).rgb, smoothstep(0.05, 1.0, coc) * dof);
             }
             c += (texture2D(tB1, uv).rgb * 0.55 + texture2D(tB2, uv).rgb * 0.9) * bloom;
             c = aces(c * exposure);
@@ -220,6 +233,7 @@
       const hw = Math.max(2, w >> 1), hh = Math.max(2, h >> 1), qw = Math.max(2, w >> 2), qh = Math.max(2, h >> 2);
       this.h1.setSize(hw, hh); this.h2.setSize(hw, hh); this.q1.setSize(qw, qh); this.q2.setSize(qw, qh);
       this.hs = [1 / hw, 1 / hh]; this.qsz = [1 / qw, 1 / qh];
+      this.dRT.setSize(w, h); this.e1.setSize(hw, hh); this.e2.setSize(hw, hh);
     }
     pass(mat, target) { this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.qs, this.cam); }
     render(scene, camera, p) {
@@ -235,13 +249,28 @@
       B.t.value = this.q2.texture; B.dir.value.set(this.qsz[0] * 3, 0); this.pass(this.blur, this.q1);
       B.t.value = this.q1.texture; B.dir.value.set(0, this.qsz[1] * 3); this.pass(this.blur, this.q2);
       const U = this.comp.uniforms;
+      U.dof.value = 0;
+      if (p.dof) { // depth pass with sky/particles hidden, then blur the sharp scene wide
+        const hide = (p.hide || []).filter(Boolean); hide.forEach((o) => { o.userData.v = o.visible; o.visible = false; });
+        const oc = r.getClearColor(new T.Color()), oa = r.getClearAlpha(), au = r.shadowMap.autoUpdate;
+        r.shadowMap.autoUpdate = false; scene.overrideMaterial = this.depthMat; r.setClearColor(0xffffff, 1);
+        r.setRenderTarget(this.dRT); r.render(scene, camera);
+        scene.overrideMaterial = null; r.setClearColor(oc, oa); r.shadowMap.autoUpdate = au;
+        hide.forEach((o) => (o.visible = o.userData.v));
+        B.t.value = this.scene.texture; B.dir.value.set(this.hs[0] * 2, 0); this.pass(this.blur, this.e1);
+        B.t.value = this.e1.texture; B.dir.value.set(0, this.hs[1] * 2); this.pass(this.blur, this.e2);
+        B.t.value = this.e2.texture; B.dir.value.set(this.hs[0] * 4.5, 0); this.pass(this.blur, this.e1);
+        B.t.value = this.e1.texture; B.dir.value.set(0, this.hs[1] * 4.5); this.pass(this.blur, this.e2);
+        Object.assign(U.tDepth, { value: this.dRT.texture }); U.tDof.value = this.e2.texture;
+        U.dof.value = p.dof; U.focus.value = p.focus; U.aperture.value = p.aperture; U.cNear.value = camera.near; U.cFar.value = camera.far;
+      }
       U.tScene.value = this.scene.texture; U.tB1.value = this.h1.texture; U.tB2.value = this.q2.texture;
       for (const k of ['bloom', 'exposure', 'vignette', 'grain', 'blur', 'sat', 'contrast']) if (p[k] != null) U[k].value = p[k];
       if (p.tint) U.tint.value.copy(p.tint);
       U.time.value = (U.time.value + 0.013) % 1;
       this.pass(this.comp, null);
     }
-    dispose() { [this.scene, this.h1, this.h2, this.q1, this.q2].forEach((t) => t.dispose()); }
+    dispose() { [this.scene, this.h1, this.h2, this.q1, this.q2, this.dRT, this.e1, this.e2].forEach((t) => t.dispose()); }
   };
 
   // ---------- particles ----------

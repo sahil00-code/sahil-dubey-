@@ -196,10 +196,10 @@
       if (!race) return;
       let simDt = 0, rp = null;
       if (PW.Replay.active) {
-        rp = PW.Replay.update(this.paused ? 0 : dt);
+        rp = PW.Replay.update(this.paused || this.photo ? 0 : dt);
         if (!rp) this.endReplay(); else this.replayHud(rp);
       }
-      if (rp) { /* the race waits while the replay plays */ }
+      if (rp || this.photo) { /* the race waits while a replay plays or a photo is being set up */ }
       else if (this.startSeq) this.stepLights(dt);
       else if (!this.paused && !race.over) {
         let sim = (simDt = dt * this.speed);
@@ -261,6 +261,144 @@
       this.focusKey = null;
       if (this.cfg && this.cfg.drive && PW.View3D.ok) this.setCam(PW.View3D.mode);
     },
+    // ----- photo mode -----
+    bindPhoto() {
+      this.photos = [];
+      const PRESETS = {
+        Natural: { exposure: 1, sat: 1.08, contrast: 1.06, vignette: 0.3, grain: 0.015, tint: [1, 1, 1], bloom: 1 },
+        Vivid: { exposure: 1.05, sat: 1.4, contrast: 1.16, vignette: 0.35, grain: 0.01, tint: [1, 1, 1], bloom: 1.1 },
+        Cinematic: { exposure: 0.92, sat: 0.85, contrast: 1.2, vignette: 0.75, grain: 0.035, tint: [1.04, 1.0, 0.92], bloom: 1.2, letterbox: true },
+        Noir: { exposure: 1.0, sat: 0, contrast: 1.3, vignette: 0.9, grain: 0.06, tint: [1, 1, 1], bloom: 0.8 },
+        Golden: { exposure: 1.05, sat: 1.15, contrast: 1.08, vignette: 0.45, grain: 0.02, tint: [1.12, 1.0, 0.82], bloom: 1.3 },
+        Retro: { exposure: 1.05, sat: 0.75, contrast: 0.9, vignette: 0.8, grain: 0.09, tint: [1.08, 1.0, 0.86], bloom: 0.9 },
+      };
+      this.photoPresets = PRESETS;
+      $('photoPresets').innerHTML = Object.keys(PRESETS).map((k) => `<button data-p="${k}">${k}</button>`).join('');
+      $('photoPresets').querySelectorAll('button').forEach((b) => (b.onclick = () => this.applyPreset(b.dataset.p)));
+      $('photoBtn').onclick = () => (this.photo ? this.exitPhoto() : this.enterPhoto());
+      $('photoExit').onclick = () => this.exitPhoto();
+      $('photoShoot').onclick = () => this.capturePhoto();
+      $('photoReset').onclick = () => { if (this.photo) { this.enterPhoto(true); } };
+      document.querySelectorAll('#photoPanel [data-car]').forEach((b) => (b.onclick = () => this.photoCar(+b.dataset.car)));
+      const sliders = { fov: [(v) => v + '°'], roll: [(v) => v + '°'], height: [(v) => (+v).toFixed(1) + 'm'], dof: [(v) => Math.round(v * 100) + '%'], aperture: [(v) => (+v).toFixed(2)],
+        exposure: [(v) => (+v).toFixed(2)], sat: [(v) => (+v).toFixed(2)], contrast: [(v) => (+v).toFixed(2)], vignette: [(v) => (+v).toFixed(2)], grain: [(v) => (+v).toFixed(3)] };
+      this.photoFmt = sliders;
+      for (const k in sliders) $('ph-' + k).oninput = (e) => {
+        const P = PW.View3D.photo; if (!P) return;
+        P[k] = k === 'roll' ? (+e.target.value * Math.PI) / 180 : +e.target.value;
+        e.target.nextElementSibling.textContent = sliders[k][0](e.target.value);
+        $('photoPresets').querySelectorAll('button').forEach((b) => b.classList.remove('on'));
+      };
+      $('ph-letterbox').onchange = (e) => $('letterbox').classList.toggle('hidden', !e.target.checked);
+      $('ph-hideui').onchange = (e) => $('trackwrap').classList.toggle('hide-ui', e.target.checked);
+      // orbit / zoom / pan on the 3D canvas
+      const cv = $('view3d'); let drag = null;
+      cv.addEventListener('pointerdown', (e) => { if (!this.photo) return; drag = { x: e.clientX, y: e.clientY, pan: e.shiftKey || e.button === 2 }; cv.setPointerCapture(e.pointerId); });
+      cv.addEventListener('pointermove', (e) => {
+        if (!drag || !this.photo) return;
+        const P = PW.View3D.photo, dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY;
+        if (drag.pan) {
+          const s = P.dist * 0.0025, cy = Math.cos(P.yaw), sy = Math.sin(P.yaw);
+          P.pan.x += (sy * dx) * s; P.pan.z += (-cy * dx) * s; P.height = PW.clamp(P.height + dy * s, -0.3, 3); this.syncPhotoSliders();
+        } else { P.yaw += dx * 0.008; P.pitch = PW.clamp(P.pitch + dy * 0.006, -0.05, 1.45); }
+      });
+      cv.addEventListener('pointerup', () => (drag = null));
+      cv.addEventListener('contextmenu', (e) => { if (this.photo) e.preventDefault(); });
+      cv.addEventListener('wheel', (e) => { if (!this.photo) return; e.preventDefault(); const P = PW.View3D.photo; P.dist = PW.clamp(P.dist * Math.exp(e.deltaY * 0.0012), 1.6, 120); }, { passive: false });
+      $('photoClose').onclick = () => $('photoModal').classList.add('hidden');
+      $('photoDel').onclick = () => { this.photos.splice(this.photoIdx, 1); $('photoModal').classList.add('hidden'); this.renderGallery(); };
+    },
+    enterPhoto(reset) {
+      const V = PW.View3D, race = this.race;
+      if (!V.ok || !V.scene || !race || this.startSeq) return;
+      if (this.view !== '3d') this.setView('3d');
+      const fid = V.photo ? V.photo.focus : (V.focusId != null ? V.focusId : race.player.id);
+      const m = V.cars.get(fid), p = m.root.position, off = V.camera.position.clone().sub(p);
+      const dist = reset ? 10 : PW.clamp(off.length(), 6, 40);
+      this.photoPrev = this.photoPrev || { paused: this.paused };
+      V.photo = { focus: fid, yaw: reset ? m.yaw + Math.PI * 0.8 : Math.atan2(off.z, off.x), pitch: reset ? 0.12 : PW.clamp(Math.asin(PW.clamp(off.y / Math.max(0.01, off.length()), -1, 1)), -0.05, 1.3),
+        dist, fov: reset ? 34 : PW.clamp(Math.round(V.camera.fov), 8, 90), roll: 0, height: 0.5, pan: new THREE.Vector3(), dof: V.post ? 0.8 : 0, aperture: 0.6 };
+      this.photo = true;
+      this.applyPreset('Natural', true);
+      $('trackwrap').classList.add('photo-on'); $('trackwrap').classList.toggle('hide-ui', $('ph-hideui').checked);
+      $('photoPanel').classList.remove('hidden'); $('photoHint').classList.remove('hidden');
+      $('photoBtn').textContent = '✕ Exit photo';
+      $('photoNote').textContent = V.post ? 'The race is frozen. Pick a subject, frame the shot, then capture.' : 'Depth of field and colour filters need the High or Ultra graphics setting (Q). Exposure and saturation still work.';
+      document.querySelectorAll('#photoPanel .dof').forEach((el) => el.classList.toggle('hidden', !V.post));
+      PW.Audio.update(8000, 0, 1, 0);
+      this.photoCar(0); this.syncPhotoSliders(); this.renderGallery();
+    },
+    exitPhoto() {
+      const V = PW.View3D;
+      V.photo = null; this.photo = false; this.photoPrev = null;
+      $('trackwrap').classList.remove('photo-on', 'hide-ui');
+      ['photoPanel', 'photoHint', 'letterbox'].forEach((id) => $(id).classList.add('hidden'));
+      $('ph-letterbox').checked = false;
+      $('view3d').style.filter = '';
+      $('photoBtn').textContent = '📷 Photo';
+      this.focusKey = null;
+    },
+    applyPreset(name, silent) {
+      const P = PW.View3D.photo, pr = this.photoPresets[name]; if (!P || !pr) return;
+      Object.assign(P, { exposure: pr.exposure, sat: pr.sat, contrast: pr.contrast, vignette: pr.vignette, grain: pr.grain, tint: pr.tint, bloom: pr.bloom });
+      $('ph-letterbox').checked = !!pr.letterbox; $('letterbox').classList.toggle('hidden', !pr.letterbox);
+      $('photoPresets').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.p === name));
+      this.syncPhotoSliders();
+      void silent;
+    },
+    syncPhotoSliders() {
+      const P = PW.View3D.photo; if (!P) return;
+      for (const k in this.photoFmt) {
+        const el = $('ph-' + k), v = k === 'roll' ? Math.round((P.roll * 180) / Math.PI) : P[k];
+        el.value = v; el.nextElementSibling.textContent = this.photoFmt[k][0](v);
+      }
+      if (!PW.View3D.post) $('view3d').style.filter = this.photoCSSFilter(); // no post pipeline: CSS fallback
+    },
+    photoCSSFilter() { const P = PW.View3D.photo; return P ? `brightness(${P.exposure}) saturate(${P.sat}) contrast(${P.contrast})` : ''; },
+    photoCar(step) {
+      const V = PW.View3D, P = V.photo, race = this.race; if (!P) return;
+      const order = race.order().filter((c) => c.state !== 'dnf' || race.t - c.dnfT < 150);
+      let i = order.findIndex((c) => c.id === P.focus); if (i < 0) i = 0;
+      const c = order[(i + step + order.length) % order.length];
+      P.focus = c.id; P.pan.set(0, 0, 0);
+      $('photoCar').textContent = `${c.code} · P${race.positionOf(c)}`;
+    },
+    capturePhoto() {
+      const V = PW.View3D, race = this.race; if (!this.photo) return;
+      V.render(0, 0, performance.now(), true, PW.Replay.active ? PW.Replay.update(0) : null); // fresh frame, read back in the same task
+      const src = $('view3d'), w = src.width, h = src.height, out = document.createElement('canvas');
+      out.width = w; out.height = h;
+      const g = out.getContext('2d');
+      if (!V.post) g.filter = this.photoCSSFilter();
+      g.drawImage(src, 0, 0); g.filter = 'none';
+      const lb = $('ph-letterbox').checked, bar = Math.round(h * 0.11);
+      if (lb) { g.fillStyle = '#000'; g.fillRect(0, 0, w, bar); g.fillRect(0, h - bar, w, bar); }
+      if ($('ph-stamp').checked) {
+        const c = race.cars[V.photo.focus], s = h / 900, y = lb ? h - bar / 2 : h - 34 * s;
+        g.font = `900 italic ${Math.round(26 * s)}px Titillium Web, Arial`; g.textBaseline = 'middle'; g.fillStyle = '#fff';
+        g.shadowColor = 'rgba(0,0,0,0.6)'; g.shadowBlur = 8 * s;
+        g.fillText('PIT', 26 * s, y); const pw = g.measureText('PIT').width; g.fillStyle = '#ff2a1f'; g.fillText('WALL', 26 * s + pw, y);
+        g.font = `600 ${Math.round(16 * s)}px Titillium Web, Arial`; g.fillStyle = '#e8ecf3'; g.textAlign = 'right';
+        g.fillText(`${c.name} · ${c.team.name} · ${race.def.name} · Lap ${Math.min(race.laps, c.lap + 1)}`, w - 26 * s, y);
+        g.textAlign = 'left'; g.shadowBlur = 0;
+      }
+      const url = out.toDataURL('image/png');
+      this.photos.unshift({ url, meta: `${race.cars[V.photo.focus].name} · ${race.def.name} · ${w}×${h}`, name: `pitwall-${race.def.id}-${Date.now()}.png` });
+      if (this.photos.length > 12) this.photos.pop();
+      const fl = $('photoFlash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
+      PW.Audio.beep(1800, 0.05, 0.15); setTimeout(() => PW.Audio.beep(900, 0.08, 0.1), 60);
+      this.renderGallery();
+    },
+    renderGallery() {
+      const gal = $('photoGallery');
+      gal.innerHTML = this.photos.map((p, i) => `<img src="${p.url}" data-i="${i}" alt="Photo ${i + 1}">`).join('');
+      gal.querySelectorAll('img').forEach((im) => (im.onclick = () => {
+        const p = this.photos[+im.dataset.i]; this.photoIdx = +im.dataset.i;
+        $('photoBig').src = p.url; $('photoMeta').textContent = p.meta; $('photoSave').href = p.url; $('photoSave').download = p.name;
+        $('photoModal').classList.remove('hidden');
+      }));
+    },
+
     // ----- highlights reel -----
     playHighlights() {
       const list = PW.Replay.highlights();
@@ -379,6 +517,7 @@
       document.addEventListener('click', (e) => { if (!e.target.closest('.replay-wrap')) $('replayMenu').classList.add('hidden'); });
       $('replaySkip').onclick = () => { PW.Replay.stop(); this.endReplay(); };
       $('reelExit').onclick = () => this.endReel();
+      this.bindPhoto();
       $('qualityBtn').onclick = () => {
         const V = PW.View3D; if (!V.ok || !V.renderer) return;
         const order = ['low', 'high', 'ultra'];
@@ -401,7 +540,7 @@
     render3d(dt, simDt, ts, rp) {
       const V = PW.View3D, race = this.race;
       if (!V.ok || !V.scene) return;
-      const res = V.render(dt, simDt, ts, this.paused || !!this.startSeq, rp);
+      const res = V.render(dt, simDt, ts, this.paused || !!this.startSeq || !!this.photo, rp);
       if (!res || !res.focus) return;
       const f = res.focus, tel = res.tel;
       // HUD
@@ -422,7 +561,7 @@
         this.pitTimerHud();
         const ht = $('hudTyre'); ht.className = 'tyre-ico ' + f.compound; ht.textContent = f.compound;
         $('hudWear').textContent = Math.round(f.wear) + '%';
-        const camName = { rpitin: 'Pit lane replay', rpitwide: 'Pit lane replay', rpitover: 'Overhead replay', rpitside: 'Pit lane replay', pitcam: 'Pit lane', tv: 'TV camera', chase: 'Chase cam', cockpit: 'Cockpit', onboard: 'T-cam', heli: 'Helicopter', grid: 'Starting grid' }[res.cam] || '';
+        const camName = { photo: 'Photo mode', rpitin: 'Pit lane replay', rpitwide: 'Pit lane replay', rpitover: 'Overhead replay', rpitside: 'Pit lane replay', pitcam: 'Pit lane', tv: 'TV camera', chase: 'Chase cam', cockpit: 'Cockpit', onboard: 'T-cam', heli: 'Helicopter', grid: 'Starting grid' }[res.cam] || '';
         const key = f.id + res.cam;
         if (this.focusKey !== key) {
           this.focusKey = key;
@@ -441,7 +580,7 @@
         else if (res.cam === 'chase') vol = 0.8;
         else if (res.cam === 'grid') vol = 0.7;
         else { vol = PW.clamp(45 / Math.max(1, d), 0.05, 0.9); dop = PW.clamp(340 / (340 + vr), 0.75, 1.3); }
-        if (this.paused || (race.over && !rp)) vol = 0;
+        if (this.paused || this.photo || (race.over && !rp)) vol = 0;
         if (this.speed > 8) vol *= 0.35;
         let rpm = this.startSeq ? 9000 + Math.sin(ts / 90) * 1500 + this.startSeq.lit * 300 : tel.rpm;
         if (rp) { rpm *= 0.5 + 0.5 * rp.speed; dop *= 0.6 + 0.4 * rp.speed; } // slow-mo drops the pitch
@@ -517,6 +656,7 @@
       document.addEventListener('click', (e) => { if (!e.target.closest('.replay-wrap')) $('replayMenu').classList.add('hidden'); });
       $('replaySkip').onclick = () => { PW.Replay.stop(); this.endReplay(); };
       $('reelExit').onclick = () => this.endReel();
+      this.bindPhoto();
       $('qualityBtn').onclick = () => {
         const V = PW.View3D; if (!V.ok || !V.renderer) return;
         const order = ['low', 'high', 'ultra'];
@@ -561,7 +701,10 @@
         else if (e.key === 'o' || e.key === 'O') this.runOracle();
         else if (e.key === 't' || e.key === 'T') $('theaterBtn').click();
         else if (e.key === 'q' || e.key === 'Q') $('qualityBtn').click();
+        else if (e.key === 'f' || e.key === 'F') this.photo ? this.exitPhoto() : this.enterPhoto();
+        else if (e.key === 'Enter' && this.photo) { e.preventDefault(); this.capturePhoto(); }
         else if (e.key === 'p' || e.key === 'P') { const ev = PW.Replay.events[PW.Replay.events.length - 1]; if (ev) this.startReplay(ev); }
+        else if (e.key === 'Escape' && this.photo) this.exitPhoto();
         else if (e.key === 'Escape' && this.reel) this.endReel();
         else if (e.key === 'Escape' && PW.Replay.active) { PW.Replay.stop(); this.endReplay(); }
         else if ((e.key === 'r' || e.key === 'R') && this.cfg && this.cfg.drive) PW.Drive.recover(this.race, this.race.player);

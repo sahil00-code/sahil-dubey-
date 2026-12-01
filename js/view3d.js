@@ -603,7 +603,7 @@
     if (type === 'ot' || type === 'dnf') { V.focusId = car.id; V.dir.mode = 'tv'; V.spot = null; V.dir.t = 0; V.dir.next = 6; }
   };
 
-  const tmpV = new T.Vector3(), tmpV2 = new T.Vector3(), tmpC = new T.Color();
+  const tmpV = new T.Vector3(), tmpV2 = new T.Vector3(), tmpC = new T.Color(), tmpC2 = new T.Color();
   // rp (optional) = a replay frame from PW.Replay.update(): cars are drawn from it instead of the live sim
   V.render = function (dtReal, simDt, ts, paused, rp) {
     const race = V.race;
@@ -839,9 +839,20 @@
         V.wheel.g.rotation.z = -(focus.manual ? PW.Drive.input.steer : m.steer / 0.3) * 1.4;
       } else V.wheel.g.visible = false;
     }
+    if (V.photo) { // free orbit camera around the chosen car
+      const P = V.photo, fc = race.cars[P.focus] || focus, m = V.cars.get(fc.id);
+      focus = fc; cam = 'photo';
+      const t = tmpV.copy(m.root.position).add(P.pan).setY(m.root.position.y + P.height);
+      const cp = Math.cos(P.pitch);
+      V.camPos.set(t.x + Math.cos(P.yaw) * cp * P.dist, Math.max(0.15, t.y + Math.sin(P.pitch) * P.dist), t.z + Math.sin(P.yaw) * cp * P.dist);
+      V.camLook.copy(t);
+      V.camera.fov = P.fov;
+      V.wheel.g.visible = false;
+    }
     V.activeCam = cam;
     V.camera.position.copy(V.camPos);
     V.camera.lookAt(V.camLook);
+    if (V.photo) V.camera.rotateZ(V.photo.roll);
     V.camera.updateProjectionMatrix();
     V.sky.position.copy(V.camera.position);
 
@@ -867,7 +878,14 @@
     if (V.lens) V.lens.update(pDt, rain, focus ? focus.speed || 0 : 0, cam === 'cockpit' || cam === 'onboard' || cam === 'chase');
 
     const kmhF = focus ? (focus.speed || 0) * 3.6 : 0;
-    if (V.post && rp) {
+    if (V.post && V.photo) {
+      const P = V.photo;
+      V.post.render(V.scene, V.camera, {
+        exposure: V.tod.exposure * P.exposure, bloom: (V.todName === 'night' ? 0.9 : 0.4) * P.bloom, threshold: V.todName === 'night' ? 0.9 : 1.6,
+        vignette: P.vignette, grain: P.grain, blur: 0, sat: P.sat, contrast: P.contrast, tint: tmpC.setRGB(...V.tod.tint).multiply(tmpC2.setRGB(...P.tint)),
+        dof: P.dof, focus: V.camPos.distanceTo(V.camLook), aperture: P.aperture, hide: [V.sky, V.clouds, V.rain, V.smoke.points, V.sparks.points],
+      });
+    } else if (V.post && rp) {
       V.post.render(V.scene, V.camera, {
         exposure: V.tod.exposure * 0.95 * (1 - rain * 0.15), bloom: V.todName === 'night' ? 0.85 : 0.35, threshold: V.todName === 'night' ? 0.95 : 1.8,
         vignette: 0.6, grain: 0.035, blur: 0, sat: 0.92 - rain * 0.2, contrast: 1.12, tint: tmpC.setRGB(...V.tod.tint),

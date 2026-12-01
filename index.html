@@ -49,6 +49,7 @@
         </div>
         <div class="vb-right">
           <span class="replay-wrap"><button class="ghost small" id="replayBtn" title="Replays: overtakes &amp; pit stops (P)">⟲ Replays <b id="replayCount">0</b></button><div class="replay-menu hidden" id="replayMenu"></div></span>
+          <button class="ghost small" id="photoBtn" title="Photo mode (F)">📷 Photo</button>
           <button class="ghost small" id="qualityBtn" title="Graphics quality (Q)">HIGH</button>
           <button class="ghost small" id="soundBtn" title="Sound on/off (M)">🔊</button>
           <button class="ghost small" id="theaterBtn" title="Theatre mode (T)">⛶</button>
@@ -79,6 +80,33 @@
         <button class="ghost small hidden" id="reelExit">Exit ✕</button>
         <i class="rb-bar"><i id="replayBar"></i></i>
       </div>
+      <div class="letterbox hidden" id="letterbox"><i></i><i></i></div>
+      <div class="photo-hint hidden" id="photoHint">Drag to orbit · scroll to zoom · Shift+drag to pan</div>
+      <aside class="photo-panel hidden" id="photoPanel">
+        <div class="pp-head"><b>📷 Photo mode</b><button class="ghost small" id="photoExit">Exit ✕</button></div>
+        <div class="pp-row"><span>Subject</span><div class="pp-car"><button class="ghost small" data-car="-1">◀</button><b id="photoCar">—</b><button class="ghost small" data-car="1">▶</button></div></div>
+        <div class="pp-label">Look</div>
+        <div class="pp-presets" id="photoPresets"></div>
+        <label class="pp-slider"><span>Field of view</span><input type="range" id="ph-fov" min="8" max="90" step="1"><em></em></label>
+        <label class="pp-slider"><span>Roll</span><input type="range" id="ph-roll" min="-30" max="30" step="1"><em></em></label>
+        <label class="pp-slider"><span>Height</span><input type="range" id="ph-height" min="-0.3" max="3" step="0.05"><em></em></label>
+        <label class="pp-slider dof"><span>Depth of field</span><input type="range" id="ph-dof" min="0" max="1" step="0.05"><em></em></label>
+        <label class="pp-slider dof"><span>Focus falloff</span><input type="range" id="ph-aperture" min="0.05" max="1" step="0.05"><em></em></label>
+        <label class="pp-slider"><span>Exposure</span><input type="range" id="ph-exposure" min="0.4" max="1.8" step="0.05"><em></em></label>
+        <label class="pp-slider"><span>Saturation</span><input type="range" id="ph-sat" min="0" max="1.8" step="0.05"><em></em></label>
+        <label class="pp-slider"><span>Contrast</span><input type="range" id="ph-contrast" min="0.7" max="1.5" step="0.02"><em></em></label>
+        <label class="pp-slider"><span>Vignette</span><input type="range" id="ph-vignette" min="0" max="1.4" step="0.05"><em></em></label>
+        <label class="pp-slider"><span>Grain</span><input type="range" id="ph-grain" min="0" max="0.12" step="0.005"><em></em></label>
+        <div class="pp-toggles">
+          <label><input type="checkbox" id="ph-letterbox"> Cinema bars</label>
+          <label><input type="checkbox" id="ph-hideui" checked> Hide overlays</label>
+          <label><input type="checkbox" id="ph-stamp" checked> Caption</label>
+        </div>
+        <div class="pp-note muted" id="photoNote"></div>
+        <div class="pp-actions"><button class="ghost small" id="photoReset">Reset</button><button class="primary" id="photoShoot">📸 Capture <small>(Enter)</small></button></div>
+        <div class="pp-gallery" id="photoGallery"></div>
+      </aside>
+      <div class="photo-flash" id="photoFlash"></div>
       <div class="stinger" id="stinger"><span>PIT<b>WALL</b></span></div>
       <div class="touchpad hidden" id="touchpad">
         <div class="tp-l"><button data-t="left" aria-label="Steer left">◀</button><button data-t="right" aria-label="Steer right">▶</button></div>
@@ -234,7 +262,7 @@
         </div>
       </div>
       <div class="setup-foot">
-        <div class="muted keys" id="driveKeys">Drive: <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>R</kbd> recover · gamepad supported<br>Keys: <kbd>Space</kbd> pause · <kbd>B</kbd> box · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> mode · <kbd>O</kbd> oracle · <kbd>C</kbd> camera · <kbd>T</kbd> theatre · <kbd>Q</kbd> quality · <kbd>P</kbd> replay · <kbd>M</kbd> sound</div>
+        <div class="muted keys" id="driveKeys">Drive: <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>R</kbd> recover · gamepad supported<br>Keys: <kbd>Space</kbd> pause · <kbd>B</kbd> box · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> mode · <kbd>O</kbd> oracle · <kbd>C</kbd> camera · <kbd>T</kbd> theatre · <kbd>Q</kbd> quality · <kbd>P</kbd> replay · <kbd>F</kbd> photo · <kbd>M</kbd> sound</div>
         <button class="primary" id="startBtn">Lights out ▸</button>
       </div>
     </div>
@@ -243,6 +271,16 @@
   <!-- Championship hub -->
   <div class="modal hidden" id="seasonModal">
     <div class="modal-card season" id="seasonCard"></div>
+  </div>
+
+  <!-- Photo viewer -->
+  <div class="modal hidden" id="photoModal">
+    <div class="modal-card photo-view">
+      <img id="photoBig" alt="Captured race photo">
+      <div class="pv-foot"><span class="muted" id="photoMeta"></span>
+        <span><a class="ghost small" id="photoSave" download="pitwall-photo.png">⬇ Save PNG</a><button class="ghost small" id="photoDel">Delete</button><button class="primary" id="photoClose">Close</button></span></div>
+      <div class="muted pv-tip">If the download doesn't start, right-click (or long-press) the image and choose “Save image”.</div>
+    </div>
   </div>
 
   <!-- Results -->

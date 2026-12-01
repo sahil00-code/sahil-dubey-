@@ -19,6 +19,7 @@ gives you the best expected finish, along with the full spread of finishing posi
 ![Pit stop replay](docs/pit-replay.png)
 ![Results with highlights](docs/results-highlights.png)
 ![Championship](docs/championship.png)
+![Photo mode](docs/photo-mode.png)
 
 ## Two ways to race
 
@@ -50,6 +51,10 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 - The **⟲ Replays** menu lists recent overtakes and pit stops. `Esc` skips.
 
 **Pit stop replays:** each car's pit state (stage, stop timer, tyre change, slow corner) is recorded too, so playback rebuilds the stop exactly: the crew sprints out, the car is jacked up, wheels are swapped, and the lollipop releases it. The script cuts from a camera up the lane as the car arrives, to an overhead shot of the crew, to a low shot from the fast lane, and back out as the car leaves. It runs at about 0.45× while the car is stationary (0.75× for very long stops), with a live stop timer in the banner. Slow stops and stops by front-runners can auto-replay.
+
+## Photo mode
+
+Press **📷 Photo** or `F` at any time, including during a replay or the highlights reel. The race freezes and a free camera orbits the car you pick (◀ ▶ cycles through the field). Drag to orbit, scroll to zoom, and Shift+drag to pan. You can set field of view, roll and camera height. **Depth of field** is real: a packed depth pass measures every pixel's distance, so things nearer or farther than your subject blur by how far they are from it, with an adjustable falloff. Six looks (Natural, Vivid, Cinematic, Noir, Golden, Retro) plus sliders for exposure, saturation, contrast, vignette and grain. Optional cinema bars, a hide-overlays switch and a caption stamp (PITWALL logo, driver, team, circuit, lap). **Capture** (`Enter`) saves the frame at full canvas resolution into a gallery of the last 12 shots, where you can view, save as PNG or delete them. On the Low graphics setting, depth of field and tint aren't available, but exposure, saturation and contrast still apply.
 
 ## Championship season
 
@@ -107,6 +112,7 @@ Then go to http://localhost:8000.
 | `M` | Sound on / off |
 | `Q` | Graphics quality |
 | `P` | Replay the last overtake |
+| `F` | Photo mode (`Enter` captures) |
 | `Esc` | Skip replay |
 
 The **AI race engineer** toggle hands pit calls to the built-in strategist. Watch it, then try to beat it.
