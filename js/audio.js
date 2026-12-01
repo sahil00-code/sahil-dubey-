@@ -55,6 +55,16 @@
     o.connect(g); g.connect(A.master); o.start(t); o.stop(t + dur + 0.02);
   };
 
+  A.thunder = function () {
+    if (!A.ctx || A.muted) return;
+    const t = A.ctx.currentTime, s = A.ctx.createBufferSource(), f = A.ctx.createBiquadFilter(), g = A.ctx.createGain();
+    s.buffer = A.noiseBuf; s.loop = true; s.playbackRate.value = 0.5;
+    f.type = 'lowpass'; f.frequency.setValueAtTime(900, t); f.frequency.exponentialRampToValueAtTime(90, t + 2.5);
+    g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.08); g.gain.exponentialRampToValueAtTime(0.35, t + 0.6);
+    g.gain.exponentialRampToValueAtTime(0.5, t + 0.9); g.gain.exponentialRampToValueAtTime(0.001, t + 3.6);
+    s.connect(f); f.connect(g); g.connect(A.master); s.start(t); s.stop(t + 3.7);
+  };
+
   A.cheer = function (dur = 3, gain = 0.35) {
     if (!A.ctx || A.muted) return;
     const s = A.ctx.createBufferSource(), f = A.ctx.createBiquadFilter(), g = A.ctx.createGain(), t = A.ctx.currentTime;

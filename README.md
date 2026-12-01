@@ -21,6 +21,7 @@ gives you the best expected finish, along with the full spread of finishing posi
 ![Championship](docs/championship.png)
 ![Photo mode](docs/photo-mode.png)
 ![Driver ratings](docs/ratings.png)
+![Twilight](docs/twilight.png)
 
 ## Two ways to race
 
@@ -52,6 +53,14 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 - The **⟲ Replays** menu lists recent overtakes and pit stops. `Esc` skips.
 
 **Pit stop replays:** each car's pit state (stage, stop timer, tyre change, slow corner) is recorded too, so playback rebuilds the stop exactly: the crew sprints out, the car is jacked up, wheels are swapped, and the lollipop releases it. The script cuts from a camera up the lane as the car arrives, to an overhead shot of the crew, to a low shot from the fast lane, and back out as the car leaves. It runs at about 0.45× while the car is stationary (0.75× for very long stops), with a live stop timer in the banner. Slow stops and stops by front-runners can auto-replay.
+
+## Lighting and weather
+
+- **Twilight races:** pick *Twilight* on the setup screen. The race starts at golden hour and ends under the lights: sky, sun, fog, ambient light and exposure blend from sunset to night as the leader covers the distance, the reflection map is re-baked as it changes, and floodlights, garages, signage and city windows switch on as it gets dark.
+- **Floodlit nights:** a dim moon, with pools of floodlight on the tarmac under each tower.
+- **Sun flare:** a warm glow, streak and lens ghosts when the camera looks toward a day or golden-hour sun, fading in rain and included in photo captures.
+- **Storms:** a low, dark cloud deck rolls in with heavy rain; lightning lights up the whole scene and is followed by synthesised thunder after a delay.
+- **Drying track:** when the rain stops, the racing line dries first and shows as a lighter strip, while glossy puddles off the line keep reflecting the sky until the track is nearly dry.
 
 ## Driver ratings
 

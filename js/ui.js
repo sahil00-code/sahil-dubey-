@@ -388,6 +388,7 @@
       const g = out.getContext('2d');
       if (!V.post) g.filter = this.photoCSSFilter();
       g.drawImage(src, 0, 0); g.filter = 'none';
+      g.drawImage($('flare'), 0, 0, w, h); // sun flare overlay
       const lb = $('ph-letterbox').checked, bar = Math.round(h * 0.11);
       if (lb) { g.fillStyle = '#000'; g.fillRect(0, 0, w, bar); g.fillRect(0, h - bar, w, bar); }
       if ($('ph-stamp').checked) {
@@ -1248,7 +1249,7 @@
       const st = S.standings(), D = S.drivers(), myTeam = PW.TEAMS.find((t) => t.id === d.cfg.team);
       const me = D.find((x) => x.team.id === d.cfg.team && x.team.drivers[0][1] === x.code);
       const nR = d.rounds.length, done = S.done();
-      const tod = { day: '☀ Day', golden: '🌅 Golden hour', night: '🌙 Night' };
+      const tod = { day: '☀ Day', golden: '🌅 Golden hour', dusk: '🌆 Twilight', night: '🌙 Night' };
       const cal = d.rounds.map((r, i) => {
         const c = PW.CIRCUITS.find((x) => x.id === r.circuit), res = d.results[i];
         let stTxt;

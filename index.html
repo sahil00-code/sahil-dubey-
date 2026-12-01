@@ -41,6 +41,7 @@
     <section class="panel trackwrap" id="trackwrap">
       <canvas id="view3d"></canvas>
       <canvas id="lens"></canvas>
+      <canvas id="flare"></canvas>
       <canvas id="trackCanvas" class="hidden"></canvas>
       <div class="viewbar">
         <div class="seg small" id="viewTabs"><button data-v="3d" class="on">Broadcast</button><button data-v="map">Map</button></div>
@@ -245,7 +246,7 @@
         <div class="setup-sec">
           <h3>Time of day</h3>
           <div class="seg" id="todPick">
-            <button data-v="day" class="on">Day</button><button data-v="golden">Golden hour</button><button data-v="night">Night</button>
+            <button data-v="day" class="on">Day</button><button data-v="golden">Golden hour</button><button data-v="dusk">Twilight</button><button data-v="night">Night</button>
           </div>
         </div>
         <div class="setup-sec" id="assistSec">
@@ -297,6 +298,7 @@
   <script src="js/drive.js"></script>
   <script src="js/gfx.js"></script>
   <script src="js/car3d.js"></script>
+  <script src="js/atmos.js"></script>
   <script src="js/crew.js"></script>
   <script src="js/view3d.js"></script>
   <script src="js/replay.js"></script>

@@ -12,8 +12,10 @@
   const TOD = {
     day:    { top: 0x2a64b8, hor: 0xc9ddef, ground: 0x46523f, sun: 0xfff1dc, sunI: 2.6, hemi: 0.55, sunDir: [0.45, 0.72, 0.3], fog: 0xbfd2e3, exposure: 0.82, tint: [1, 1, 1], night: 0, sunSize: 0.0005, cloud: 0xffffff },
     golden: { top: 0x27386e, hor: 0xffa35a, ground: 0x45362c, sun: 0xffa45c, sunI: 2.3, hemi: 0.42, sunDir: [-0.85, 0.17, 0.35], fog: 0xd8935f, exposure: 0.9, tint: [1.05, 0.98, 0.9], night: 0, sunSize: 0.0012, cloud: 0xffc8a0 },
-    night:  { top: 0x02040b, hor: 0x0e1832, ground: 0x05070a, sun: 0xdfe6ff, sunI: 1.6, hemi: 0.4, sunDir: [0.25, 0.85, -0.35], fog: 0x070b16, exposure: 1.1, tint: [0.96, 0.99, 1.06], night: 1, sunSize: 0.0003, cloud: 0x2a3550 },
+    dusk: null, // twilight: built from golden + night and blended through the race (see atmos.js)
+    night:  { top: 0x02040b, hor: 0x0e1832, ground: 0x05070a, sun: 0xc9d6ff, sunI: 0.55, hemi: 0.5, sunDir: [0.25, 0.85, -0.35], fog: 0x070b16, exposure: 1.1, tint: [0.96, 0.99, 1.06], night: 1, sunSize: 0.0003, cloud: 0x2a3550 },
   };
+  TOD.dusk = TOD.golden;
   const THEME = {
     porto:  { grass: ['#5f8f3c', '#3e6b28'], trees: 'round', leaf: [0x3f7a33, 0x5a8f3a, 0x2f6a2a], sea: true, city: true, hills: 0x6f8aa3, snow: false },
     kalt:   { grass: ['#557f3b', '#34592a'], trees: 'pine', leaf: [0x23472a, 0x2e5a33, 0x1c3d24], sea: false, city: false, hills: 0x7d8ea3, snow: true },
@@ -88,7 +90,7 @@
     const tr = race.track, scene = (V.scene = new T.Scene());
     const b = tr.bbox, cx = (b.minx + b.maxx) / 2, cy = (b.miny + b.maxy) / 2;
     const P = (V.P = (s, lat) => { const p = tr.posAt(s); return { x: p.x - cx + p.nx * lat, z: p.y - cy + p.ny * lat, h: p.h, nx: p.nx, nz: p.ny }; });
-    const night = L.night > 0;
+    const night = L.night > 0, lit = night || tod === 'dusk'; // lit: floodlights / signage built switched on
 
     // ---- sky + image based lighting ----
     V.skyMat = Gx.skyMaterial({ top: L.top, hor: L.hor, ground: L.ground, sunDir: L.sunDir, sunCol: L.sun, sunSize: L.sunSize, night: L.night });
@@ -119,6 +121,7 @@
     gr.map.repeat.set(gw / 50, gh / 50); gr.normal.repeat.set(gw / 50, gh / 50);
     const ground = new T.Mesh(new T.PlaneGeometry(gw, gh), new T.MeshStandardMaterial({ map: gr.map, normalMap: gr.normal, normalScale: new T.Vector2(0.6, 0.6), roughness: 0.95, envMapIntensity: 0.5, color: night ? 0x8a9a88 : 0xffffff }));
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+    V.groundMat = ground.material;
 
     // ---- geometry helpers ----
     const ribbon = (s0, s1, step, la, lb, ya, yb, mat, uLen = 20, opts = {}) => {
@@ -289,9 +292,9 @@
     const roof = new T.Mesh(new T.BoxGeometry(pLen * 0.75, 0.5, 18), facade); roof.position.set(pb.x, 13.7, pb.z); roof.rotation.y = -pb.h; scene.add(roof);
     for (let gi = 0; gi < nG; gi++) {
       const s = pIn + tr.boxOffset(gi), q = P(s, ps * 31.9);
-      const door = new T.Mesh(new T.PlaneGeometry(gW - 1.2, 5.2), new T.MeshStandardMaterial({ color: 0x111316, emissive: night ? 0xfff2dd : 0x000000, emissiveIntensity: night ? 0.6 : 0, roughness: 0.6, side: T.DoubleSide }));
+      const door = new T.Mesh(new T.PlaneGeometry(gW - 1.2, 5.2), new T.MeshStandardMaterial({ color: 0x111316, emissive: lit ? 0xfff2dd : 0x000000, emissiveIntensity: lit ? 0.6 : 0, roughness: 0.6, side: T.DoubleSide }));
       door.position.set(q.x, 2.7, q.z); door.rotation.y = -q.h + Math.PI / 2; scene.add(door);
-      const band = new T.Mesh(new T.PlaneGeometry(gW - 0.4, 1.1), new T.MeshStandardMaterial({ color: PW.TEAMS[gi].color, emissive: PW.TEAMS[gi].color, emissiveIntensity: night ? 0.7 : 0.15, roughness: 0.5, side: T.DoubleSide }));
+      const band = new T.Mesh(new T.PlaneGeometry(gW - 0.4, 1.1), new T.MeshStandardMaterial({ color: PW.TEAMS[gi].color, emissive: PW.TEAMS[gi].color, emissiveIntensity: lit ? 0.7 : 0.15, roughness: 0.5, side: T.DoubleSide }));
       band.position.set(q.x, 6.4, q.z); band.rotation.y = door.rotation.y; scene.add(band);
       const bx = P(s, ps * 24);
       const box = new T.Mesh(new T.PlaneGeometry(gW * 0.6, 4), new T.MeshStandardMaterial({ color: PW.TEAMS[gi].color, roughness: 0.6, transparent: true, opacity: 0.35 }));
@@ -304,7 +307,7 @@
       const sw = w / ads.length;
       ads.forEach(([t, bg, fg], i) => { g.fillStyle = bg; g.fillRect(i * sw, 0, sw, h); g.fillStyle = fg; g.font = '900 italic 34px Titillium Web, Arial'; g.textAlign = 'center'; g.fillText(t, i * sw + sw / 2, 45); });
     });
-    const adMat = (side) => new T.MeshStandardMaterial({ map: adT, roughness: 0.55, side, emissive: 0xffffff, emissiveMap: adT, emissiveIntensity: night ? 0.45 : 0.04 });
+    const adMat = (side) => new T.MeshStandardMaterial({ map: adT, roughness: 0.55, side, emissive: 0xffffff, emissiveMap: adT, emissiveIntensity: lit ? 0.45 : 0.04 });
     const backF = new T.MeshStandardMaterial({ color: 0xa6abb2, roughness: 0.9 });
     const backB = new T.MeshStandardMaterial({ color: 0xa6abb2, roughness: 0.9, side: T.BackSide });
     const fenceT = Gx.tex(64, 64, (g) => {
@@ -377,7 +380,7 @@
       const deck = new T.Mesh(new T.BoxGeometry(3, 1.6, 40), facade); deck.position.y = 8; deck.castShadow = true; br.add(deck);
       const brT = Gx.tex(512, 64, (g) => { g.fillStyle = '#0b1b3a'; g.fillRect(0, 0, 512, 64); g.fillStyle = '#ffd23f'; g.font = '900 italic 42px Titillium Web, Arial'; g.textAlign = 'center'; g.fillText('VELOCE OIL', 256, 47); }, { repeat: false });
       [-1, 1].forEach((sd) => {
-        const pnl = new T.Mesh(new T.PlaneGeometry(36, 1.5), new T.MeshStandardMaterial({ map: brT, emissive: 0xffffff, emissiveMap: brT, emissiveIntensity: night ? 0.5 : 0.03 }));
+        const pnl = new T.Mesh(new T.PlaneGeometry(36, 1.5), new T.MeshStandardMaterial({ map: brT, emissive: 0xffffff, emissiveMap: brT, emissiveIntensity: lit ? 0.5 : 0.03 }));
         pnl.position.set(sd * 1.52, 8, 0); pnl.rotation.y = (sd * Math.PI) / 2; br.add(pnl);
       });
       [-19, 19].forEach((z) => { const t = new T.Mesh(new T.BoxGeometry(3, 8, 3), facade); t.position.set(0, 4, z); t.castShadow = true; br.add(t); });
@@ -386,7 +389,7 @@
     // ---- floodlight towers, marshal posts ----
     const poleN = Math.floor(Lm / 110);
     const poleI = new T.InstancedMesh(new T.CylinderGeometry(0.3, 0.4, 24, 6), steel, poleN);
-    const headI = new T.InstancedMesh(new T.BoxGeometry(3.2, 1.2, 1.4), new T.MeshBasicMaterial({ color: night ? new T.Color(14, 13, 11) : new T.Color(0x50555e) }), poleN);
+    const headI = new T.InstancedMesh(new T.BoxGeometry(3.2, 1.2, 1.4), new T.MeshBasicMaterial({ color: lit ? new T.Color(14, 13, 11) : new T.Color(0x50555e) }), poleN);
     for (let i = 0; i < poleN; i++) {
       const q = P(i * 110, (i % 2 ? 1 : -1) * 22);
       m4.compose(v3.set(q.x, 12, q.z), qn.identity(), s3.set(1, 1, 1)); poleI.setMatrixAt(i, m4);
@@ -467,9 +470,9 @@
     if (TH.city) {
       const winT = Gx.tex(64, 128, (g) => {
         g.fillStyle = '#3c4654'; g.fillRect(0, 0, 64, 128);
-        for (let y = 4; y < 128; y += 10) for (let x = 4; x < 64; x += 10) { g.fillStyle = rnd() < (night ? 0.55 : 0.2) ? '#ffe7a8' : '#1b2430'; g.fillRect(x, y, 6, 6); }
+        for (let y = 4; y < 128; y += 10) for (let x = 4; x < 64; x += 10) { g.fillStyle = rnd() < (lit ? 0.55 : 0.2) ? '#ffe7a8' : '#1b2430'; g.fillRect(x, y, 6, 6); }
       });
-      const bM = new T.MeshStandardMaterial({ map: winT, emissive: 0xffffff, emissiveMap: winT, emissiveIntensity: night ? 1.4 : 0.0, roughness: 0.5, metalness: 0.3 });
+      const bM = new T.MeshStandardMaterial({ map: winT, emissive: 0xffffff, emissiveMap: winT, emissiveIntensity: lit ? 1.4 : 0.0, roughness: 0.5, metalness: 0.3 });
       const city = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), bM, 240);
       let cn = 0;
       for (let i = 0; i < 2000 && cn < 240; i++) {
@@ -542,6 +545,7 @@
     V.camPos = new T.Vector3(0, 200, 0); V.camLook = new T.Vector3();
     V.heliA = 0; V.gridT = 0;
     V.shot = 'grid';
+    PW.Atmos.build(V, scene, race, P, TOD, tod);
     V.setStartLights(0);
     V.resize();
   };
@@ -714,6 +718,7 @@
     V.trackMat.normalScale.setScalar(0.7 * (1 - w * 0.75));
     if (V.water) { V.water.offset.x += pDt * 0.004; V.water.offset.y += pDt * 0.002; }
     if (V.clouds && V.clouds.visible) for (const c of V.clouds.children) c.material.color.set(V.tod.cloud).lerp(grey, rain * 0.8);
+    PW.Atmos.update(V, race, dtReal, paused);
 
     // director & cameras
     let focus = race.cars[V.focusId] || race.player, cam = 'grid';
@@ -855,6 +860,7 @@
     if (V.photo) V.camera.rotateZ(V.photo.roll);
     V.camera.updateProjectionMatrix();
     V.sky.position.copy(V.camera.position);
+    PW.Atmos.flareDraw(V, rain, V.photo && V.photo.noFlare);
 
     const tight = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' || cam === 'grid';
     const scam = V.sun.shadow.camera, ext = tight ? 40 : 70;
