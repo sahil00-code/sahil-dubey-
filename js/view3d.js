@@ -304,10 +304,22 @@
     const nG = PW.TEAMS.length, gW = (pLen * 0.62) / nG;
     const glass = new T.MeshStandardMaterial({ color: 0x1a2a3a, metalness: 0.95, roughness: 0.05 });
     const facade = new T.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.5 });
-    const pb = P(pIn + pLen * 0.5, ps * 40);
-    const bld = new T.Mesh(new T.BoxGeometry(pLen * 0.72, 9, 16), facade); bld.position.set(pb.x, 4.5, pb.z); bld.rotation.y = -pb.h; bld.castShadow = bld.receiveShadow = true; scene.add(bld);
-    const upf = new T.Mesh(new T.BoxGeometry(pLen * 0.72, 4.5, 15), glass); upf.position.set(pb.x, 11.2, pb.z); upf.rotation.y = -pb.h; upf.castShadow = true; scene.add(upf);
-    const roof = new T.Mesh(new T.BoxGeometry(pLen * 0.75, 0.5, 18), facade); roof.position.set(pb.x, 13.7, pb.z); roof.rotation.y = -pb.h; scene.add(roof);
+    // Pit building in short sections that follow the pit straight's curve (one long
+    // box would swing its ends into the track on a curved straight). Sections that
+    // would sit near any other part of the circuit are left out.
+    const clearOf = (x, z, need) => {
+      for (let k = 0; k < tr.K; k += 3) { const dx = tr.x[k] - cx - x, dz = tr.y[k] - cy - z; if (dx * dx + dz * dz < need * need) return false; }
+      return true;
+    };
+    const bLen = pLen * 0.72, nSeg = Math.max(4, Math.ceil(bLen / 9)), segL = bLen / nSeg, s0b = pIn + pLen * 0.14;
+    const segGeo = [new T.BoxGeometry(segL * 1.12, 9, 16), new T.BoxGeometry(segL * 1.12, 4.5, 15), new T.BoxGeometry(segL * 1.16, 0.5, 18)];
+    for (let i = 0; i < nSeg; i++) {
+      const pb = P(s0b + (i + 0.5) * segL, ps * 40);
+      if (!clearOf(pb.x, pb.z, 31)) continue;
+      [[segGeo[0], facade, 4.5], [segGeo[1], glass, 11.2], [segGeo[2], facade, 13.7]].forEach(([g, m, y], j) => {
+        const b = new T.Mesh(g, m); b.position.set(pb.x, y, pb.z); b.rotation.y = -pb.h; b.castShadow = j < 2; b.receiveShadow = j === 0; scene.add(b);
+      });
+    }
     for (let gi = 0; gi < nG; gi++) {
       const s = pIn + tr.boxOffset(gi), q = P(s, ps * 31.9);
       const door = new T.Mesh(new T.PlaneGeometry(gW - 1.2, 5.2), new T.MeshStandardMaterial({ color: 0x111316, emissive: lit ? 0xfff2dd : 0x000000, emissiveIntensity: lit ? 0.6 : 0, roughness: 0.6, side: T.DoubleSide }));
@@ -393,8 +405,13 @@
     const stands = [pIn + 60, pIn + 180, pIn + 300, pIn + 420].map((s) => [s, -ps * 33]);
     tr.zones.forEach((z) => stands.push([z.s0 + 120, ps * 33]));
     tr.corners.filter((c) => c.slow).slice(0, 3).forEach((c) => stands.push([c.s, c.out * 35]));
+    const upY = new T.Vector3(0, 1, 0), tmpS = new T.Vector3();
     stands.forEach(([s, lat]) => {
-      const q = P(s, lat), len = 110, away = Math.sign(lat);
+      const q = P(s, lat), away = Math.sign(lat);
+      // longest stand (110 → 40 m) whose whole footprint stays 20 m clear of the circuit
+      const fits = (L) => { for (let x = -L / 2; x <= L / 2 + 0.1; x += L / 6) for (const z of [0, 8, 16]) { tmpS.set(x, 0, away * z).applyAxisAngle(upY, -q.h); if (!clearOf(q.x + tmpS.x, q.z + tmpS.z, 20)) return false; } return true; };
+      const len = [110, 80, 60, 40].find(fits);
+      if (!len) return;
       const g = new T.Group(); g.position.set(q.x, 0, q.z); g.rotation.y = -q.h; scene.add(g);
       for (let row = 0; row < 7; row++) {
         const st2 = new T.Mesh(new T.BoxGeometry(len, 1.3 + row * 1.3, 2.4), standM);
