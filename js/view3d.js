@@ -648,6 +648,7 @@
   };
 
   const tmpV = new T.Vector3(), tmpV2 = new T.Vector3(), tmpC = new T.Color(), tmpC2 = new T.Color();
+  const tmpV3 = new T.Vector3(), tmpC4 = new T.Color(), sunUv = new T.Vector2();
   // rp (optional) = a replay frame from PW.Replay.update(): cars are drawn from it instead of the live sim
   V.render = function (dtReal, simDt, ts, paused, rp) {
     const race = V.race;
@@ -852,7 +853,7 @@
       if (cam === 'chase') {
         const drv = focus.manual;
         V.camera.fov += ((PW.Settings ? PW.Settings.get('fov') : 56) + kmh * 0.045 - V.camera.fov) * ease(3);
-        V.camPos.lerp(p.clone().addScaledVector(fw, drv ? -8.2 : -10).setY(p.y + drv ? 2.6 : 3.2), ease(drv ? 9 : 5));
+        V.camPos.lerp(p.clone().addScaledVector(fw, drv ? -8.2 : -10).setY(p.y + (drv ? 2.6 : 3.2)), ease(drv ? 9 : 5));
         V.camLook.lerp(p.clone().addScaledVector(fw, 8).setY(p.y + 1.0), ease(drv ? 14 : 8));
         const sh = drv && PW.Drive ? PW.Drive.hud.impact * 0.5 + (PW.Drive.hud.off ? 0.06 : 0) : 0;
         if (sh) V.camPos.add(tmpV2.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh));
@@ -950,11 +951,24 @@
         vignette: 0.6, grain: 0.035, blur: 0, sat: 0.92 - rain * 0.2, contrast: 1.12, tint: tmpC.setRGB(...V.tod.tint),
       });
     } else if (V.post) {
+      // sun shafts, sharpening and speed fringing
+      const SG = PW.Settings ? PW.Settings.get : () => true;
+      let rays = 0;
+      if (SG('sunRays') !== false && V.todName !== 'night') {
+        const sp = tmpV3.copy(V.camera.position).addScaledVector(V.sunDir, 1000).project(V.camera);
+        const edge = 1 - PW.clamp((Math.max(Math.abs(sp.x), Math.abs(sp.y)) - 0.9) / 0.7, 0, 1);
+        if (sp.z < 1 && edge > 0) {
+          rays = edge * (1 - (PW.Atmos.nf || 0)) * (1 - PW.clamp(rain * 3, 0, 1)) * (V.todName === 'golden' ? 0.9 : V.todName === 'dusk' ? 0.7 : 0.45);
+          sunUv.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5);
+        }
+      }
+      const fast = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' ? PW.clamp((kmhF - 220) / 120, 0, 1) : 0;
+      V.postFx = { sun: sunUv, rays, rayCol: tmpC2.set(V.sun.color).lerp(tmpC4.setRGB(1, 1, 1), 0.25), sharp: SG('sharpen') !== false ? (V.quality === 'ultra' ? 0.55 : 0.4) : 0, ca: 0.0012 + fast * 0.006 };
       const blur = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' ? PW.clamp((kmhF - 190) / 140, 0, 1) * (V.quality === 'ultra' ? 0.55 : 0.3) * (!PW.Settings || PW.Settings.get('motionBlur') ? 1 : 0) : 0;
       V.post.render(V.scene, V.camera, {
         exposure: V.tod.exposure * (1 - rain * 0.15), bloom: V.todName === 'night' ? 0.9 : V.todName === 'golden' ? 0.3 : 0.45, threshold: V.todName === 'night' ? 0.9 : V.todName === 'golden' ? 2.2 : 1.4,
         vignette: cam === 'cockpit' ? 0.55 : 0.32, grain: V.quality === 'ultra' ? 0.03 : 0.015, blur,
-        sat: 1.1 - rain * 0.25, contrast: 1.06, tint: tmpC.setRGB(...V.tod.tint),
+        sat: 1.1 - rain * 0.25, contrast: 1.06, tint: tmpC.setRGB(...V.tod.tint), ...V.postFx,
       });
     } else {
       V.renderer.setRenderTarget(null);

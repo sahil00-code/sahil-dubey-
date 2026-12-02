@@ -2,9 +2,9 @@
 (function (PW) {
   const KEY = 'pitwall.settings.v1', PKEY = 'pitwall.profile.v1';
   const DEFAULTS = {
-    assist: 'medium', autoReplay: true, oracleAuto: true,
+    assist: 'medium', autoReplay: true, oracleAuto: true, quali: 'lap', penalties: true,
     control: 'auto', steer: 100, accel: 50, brake: 50,
-    quality: 'high', fov: 56, motionBlur: true, lensRain: true, racingLine: true,
+    quality: 'high', fov: 56, motionBlur: true, lensRain: true, racingLine: true, sunRays: true, sharpen: true,
     master: 80, engine: 80, fx: 80, muted: false,
     units: 'kmh', hudScale: 100, minimap: true, tower: true, radioBubbles: true,
   };
@@ -49,6 +49,8 @@
   S.SCHEMA = {
     gameplay: [
       seg('assist', 'Driving assists', [['full', 'Full'], ['medium', 'Medium'], ['off', 'Off']], 'Full steers and brakes for you. Medium brakes for you. Off is fastest.'),
+      seg('quali', 'Qualifying (Driver mode)', [['lap', 'Two hot laps'], ['skip', 'Skip']], 'Drive two flying laps before the race to set your grid slot, or skip it and get a simulated grid.'),
+      tog('penalties', 'Penalties', 'Track-limits warnings, 5-second penalties and jump-start penalties.'),
       tog('autoReplay', 'Auto replays', 'Replay big overtakes and slow stops automatically in Strategist mode.'),
       tog('oracleAuto', 'Strategy Oracle every lap', 'Simulate the race futures automatically at the end of each lap.'),
     ],
@@ -63,6 +65,8 @@
       seg('quality', 'Graphics quality', [['low', 'Low'], ['high', 'High'], ['ultra', 'Ultra']], 'Low for phones and older laptops; Ultra adds detail, sharper shadows and depth of field.'),
       sl('fov', 'Chase camera field of view', 40, 80, 'Wider shows more of the track; narrower feels closer to the car.', '°'),
       tog('motionBlur', 'Speed blur', 'Radial blur on the onboard and chase cameras at high speed.'),
+      tog('sunRays', 'Sun rays', 'Light shafts streaming from the sun through trees and grandstands (High and Ultra).'),
+      tog('sharpen', 'Sharpening', 'Crisper edges and textures after anti-aliasing.'),
       tog('lensRain', 'Raindrops on the lens', 'Droplets on onboard and chase cameras in the wet.'),
       tog('racingLine', 'Racing line', 'Coloured braking guide on the track when assists are on (next race).'),
     ],

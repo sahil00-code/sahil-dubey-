@@ -181,6 +181,18 @@
       this.dRT = new T.WebGLRenderTarget(4, 4, { type: T.UnsignedByteType, format: T.RGBAFormat, depthBuffer: true, minFilter: T.NearestFilter, magFilter: T.NearestFilter });
       this.e1 = new T.WebGLRenderTarget(4, 4, o2); this.e2 = new T.WebGLRenderTarget(4, 4, o2);
       this.depthMat = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking });
+      // sun shafts: bright sky near the sun, smeared radially towards it (occluders stay dark, so they cut the beams)
+      this.r1 = new T.WebGLRenderTarget(4, 4, o2); this.r2 = new T.WebGLRenderTarget(4, 4, o2);
+      this.raySrc = new T.ShaderMaterial({ uniforms: { t: { value: null }, sun: { value: new T.Vector2() }, asp: { value: 1 } }, vertexShader: quadVS,
+        fragmentShader: `uniform sampler2D t; uniform vec2 sun; uniform float asp; varying vec2 vUv;
+          void main(){ vec3 c = texture2D(t, vUv).rgb; float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+            vec2 d = vUv - sun; d.x *= asp; float fall = exp(-dot(d, d) * 7.0);
+            gl_FragColor = vec4(min(c, vec3(6.0)) * smoothstep(0.55, 1.6, l) * fall, 1.0); }` });
+      this.rays = new T.ShaderMaterial({ uniforms: { t: { value: null }, sun: { value: new T.Vector2() }, len: { value: 1 } }, vertexShader: quadVS,
+        fragmentShader: `uniform sampler2D t; uniform vec2 sun; uniform float len; varying vec2 vUv;
+          void main(){ vec2 d = (vUv - sun) * (len / 32.0); vec2 uv = vUv; vec3 c = vec3(0.0); float w = 1.0, sw = 0.0;
+            for (int i = 0; i < 32; i++) { c += texture2D(t, uv).rgb * w; sw += w; w *= 0.955; uv -= d; }
+            gl_FragColor = vec4(c / sw, 1.0); }` });
       this.cam = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
       this.quad = new T.Mesh(new T.PlaneGeometry(2, 2));
       this.qs = new T.Scene(); this.qs.add(this.quad);
@@ -195,15 +207,26 @@
       this.comp = new T.ShaderMaterial({
         uniforms: { tScene: { value: null }, tB1: { value: null }, tB2: { value: null }, bloom: { value: 0.6 }, exposure: { value: 1 },
           vignette: { value: 0.35 }, grain: { value: 0.025 }, time: { value: 0 }, blur: { value: 0 }, sat: { value: 1.08 }, contrast: { value: 1.06 }, tint: { value: new T.Color(1, 1, 1) },
-          tDepth: { value: null }, tDof: { value: null }, dof: { value: 0 }, focus: { value: 10 }, aperture: { value: 0.3 }, cNear: { value: 0.1 }, cFar: { value: 1000 } },
+          tDepth: { value: null }, tDof: { value: null }, dof: { value: 0 }, focus: { value: 10 }, aperture: { value: 0.3 }, cNear: { value: 0.1 }, cFar: { value: 1000 },
+          tRay: { value: null }, rays: { value: 0 }, rayCol: { value: new T.Color(1, 0.95, 0.85) }, ca: { value: 0 }, sharp: { value: 0 }, texel: { value: new T.Vector2(1, 1) } },
         vertexShader: quadVS,
         fragmentShader: `
           #include <packing>
           uniform sampler2D tDepth, tDof; uniform float dof, focus, aperture, cNear, cFar;
+          uniform sampler2D tRay; uniform float rays, ca, sharp; uniform vec3 rayCol; uniform vec2 texel;
           uniform sampler2D tScene, tB1, tB2; uniform float bloom, exposure, vignette, grain, time, blur, sat, contrast; uniform vec3 tint; varying vec2 vUv;
           vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
           void main(){
             vec2 uv = vUv; vec3 c = texture2D(tScene, uv).rgb;
+            if (ca > 0.0001) { // lens colour fringing, stronger towards the edges
+              vec2 o = (uv - 0.5) * ca;
+              c.r = texture2D(tScene, uv + o).r; c.b = texture2D(tScene, uv - o).b;
+            }
+            if (sharp > 0.001) { // unsharp mask, clamped so it never rings on hot highlights
+              vec3 n = texture2D(tScene, uv + vec2(texel.x, 0.0)).rgb + texture2D(tScene, uv - vec2(texel.x, 0.0)).rgb
+                     + texture2D(tScene, uv + vec2(0.0, texel.y)).rgb + texture2D(tScene, uv - vec2(0.0, texel.y)).rgb;
+              c = max(c + clamp(c - n * 0.25, -0.12, 0.12) * sharp, 0.0);
+            }
             if (blur > 0.001) {
               vec2 dv = uv - vec2(0.5, 0.55); float r = smoothstep(0.15, 0.75, length(dv));
               vec3 acc = c;
@@ -217,6 +240,7 @@
               c = mix(c, texture2D(tDof, uv).rgb, smoothstep(0.05, 1.0, coc) * dof);
             }
             c += (texture2D(tB1, uv).rgb * 0.55 + texture2D(tB2, uv).rgb * 0.9) * bloom;
+            if (rays > 0.001) c += texture2D(tRay, uv).rgb * rayCol * rays;
             c = aces(c * exposure);
             float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
             c = mix(vec3(l), c, sat);
@@ -234,6 +258,8 @@
       this.h1.setSize(hw, hh); this.h2.setSize(hw, hh); this.q1.setSize(qw, qh); this.q2.setSize(qw, qh);
       this.hs = [1 / hw, 1 / hh]; this.qsz = [1 / qw, 1 / qh];
       this.dRT.setSize(w, h); this.e1.setSize(hw, hh); this.e2.setSize(hw, hh);
+      this.r1.setSize(hw, hh); this.r2.setSize(hw, hh);
+      this.comp.uniforms.texel.value.set(1 / w, 1 / h); this.asp = w / h;
     }
     pass(mat, target) { this.quad.material = mat; this.r.setRenderTarget(target); this.r.render(this.qs, this.cam); }
     render(scene, camera, p) {
@@ -264,13 +290,24 @@
         Object.assign(U.tDepth, { value: this.dRT.texture }); U.tDof.value = this.e2.texture;
         U.dof.value = p.dof; U.focus.value = p.focus; U.aperture.value = p.aperture; U.cNear.value = camera.near; U.cFar.value = camera.far;
       }
+      U.rays.value = 0;
+      if (p.rays > 0.001 && p.sun) { // two radial passes = 64 taps of smear for little cost
+        const R = this.raySrc.uniforms; R.t.value = this.scene.texture; R.sun.value.copy(p.sun); R.asp.value = this.asp || 1;
+        this.pass(this.raySrc, this.r1);
+        const Y = this.rays.uniforms; Y.sun.value.copy(p.sun);
+        Y.t.value = this.r1.texture; Y.len.value = 0.85; this.pass(this.rays, this.r2);
+        Y.t.value = this.r2.texture; Y.len.value = 0.3; this.pass(this.rays, this.r1);
+        U.tRay.value = this.r1.texture; U.rays.value = p.rays;
+        if (p.rayCol) U.rayCol.value.copy(p.rayCol);
+      }
+      U.ca.value = p.ca || 0; U.sharp.value = p.sharp || 0;
       U.tScene.value = this.scene.texture; U.tB1.value = this.h1.texture; U.tB2.value = this.q2.texture;
       for (const k of ['bloom', 'exposure', 'vignette', 'grain', 'blur', 'sat', 'contrast']) if (p[k] != null) U[k].value = p[k];
       if (p.tint) U.tint.value.copy(p.tint);
       U.time.value = (U.time.value + 0.013) % 1;
       this.pass(this.comp, null);
     }
-    dispose() { [this.scene, this.h1, this.h2, this.q1, this.q2, this.dRT, this.e1, this.e2].forEach((t) => t.dispose()); }
+    dispose() { [this.scene, this.h1, this.h2, this.q1, this.q2, this.dRT, this.e1, this.e2, this.r1, this.r2].forEach((t) => t.dispose()); }
   };
 
   // ---------- particles ----------

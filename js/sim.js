@@ -58,6 +58,7 @@
       }
       // Qualifying
       const q = this.cars.map((c) => ({ c, t: this.R.refLap + c.perf + c.skill + PW.gauss(r) * 0.22 }));
+      if (cfg.playerQ != null) { const pe = q.find((e) => e.c.isPlayer); if (pe) { pe.t = cfg.playerQ; pe.c.qDriven = true; } } // your own qualifying lap
       q.sort((a, b) => a.t - b.t);
       q.forEach((e, i) => { e.c.grid = i + 1; e.c.qTime = e.t; });
       this.poleTime = q[0].t;
@@ -93,6 +94,7 @@
       this.player = this.cars.find((c) => c.isPlayer) || null;
       if (this.player && cfg.drive && PW.Drive) { this.player.manual = true; PW.Drive.place(this.player); }
       this.say(`Lights out at ${this.def.name}! ${this.laps} laps.`, 'flag');
+      if (this.player && this.player.qDriven) this.say(this.player.qTime > 1e3 ? 'No valid qualifying lap, so we start from the back.' : `Qualified P${this.player.grid}. Let's make it count.`, 'player', this.player);
       if (this.wetSwap) this.say(`Engineer: track is soaked, we've fitted ${C[this.wetSwap].name}s instead of slicks.`, 'player', this.player);
     }
 
@@ -204,10 +206,12 @@
 
       if (this.chequered || n >= this.laps) {
         if (!this.chequered) { this.chequered = true; this.say(`🏁 Chequered flag! ${c.name} wins the ${this.def.name} Grand Prix!`, 'flag', c); }
-        c.state = 'fin'; c.finishT = tc;
+        c.state = 'fin'; c.finishT = tc + (c.pen || 0); // time penalties are added at the flag
         c.stints[c.stints.length - 1].to = n;
         this.finishOrder.push(c);
-        if (c.isPlayer) this.say(`Finished P${this.finishOrder.length}. ${this.finishOrder.length <= 3 ? 'Podium! Incredible job, team.' : this.finishOrder.length <= 10 ? 'Points on the board.' : 'Tough one. We regroup.'}`, 'player', c);
+        this.finishOrder.sort((a, b) => b.lap - a.lap || a.finishT - b.finishT);
+        const fp = this.finishOrder.indexOf(c) + 1;
+        if (c.isPlayer) this.say(`Finished P${fp}${c.pen ? ` after a ${c.pen} s penalty` : ''}. ${fp <= 3 ? 'Podium! Incredible job, team.' : fp <= 10 ? 'Points on the board.' : 'Tough one. We regroup.'}`, 'player', c);
         return;
       }
       if (isLeader) this.onLeaderLap(n);

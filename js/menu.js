@@ -180,7 +180,7 @@
   };
 
   // ---------------------------------------------------------------- setup wizard
-  const STEPS = { mode: 'Race type', circuit: 'Circuit', team: 'Team', options: 'Settings' };
+  const STEPS = { mode: 'Race type', circuit: 'Circuit', team: 'Team', setup: 'Car setup', options: 'Settings' };
   UI.buildWizard = function () {
     const sec = (id) => $(id).closest('.setup-sec');
     this.wz = {

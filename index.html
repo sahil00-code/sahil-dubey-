@@ -69,7 +69,12 @@
         <div class="rt-row"><span class="rt-k">POS</span><b class="rt-pos" id="hudPos">P–</b><span class="rt-of" id="rtOf">/20</span></div>
         <div class="rt-lap" id="hudLap">LAP –</div>
         <div class="rt-gaps"><span id="rtAhead"></span><span id="rtBehind"></span></div>
+        <div class="rt-pen" id="rtPen"></div>
         <div class="rt-cam" id="rtCam"></div>
+      </div>
+      <div class="quali-bar hidden" id="qualiBar">
+        <span class="qb-tag">QUALIFYING</span><span id="qbLap"></span><span id="qbBest"></span><span class="qb-pole" id="qbPole"></span>
+        <button class="qb-end" id="qbEnd">End session ▸</button>
       </div>
       <div class="hud" id="hud">
         <div class="hud-wing left">
@@ -374,6 +379,11 @@
     </div>
   </div>
 
+  <!-- Qualifying classification -->
+  <div class="modal hidden" id="qualiModal">
+    <div class="modal-card quali-card" id="qualiCard"></div>
+  </div>
+
   <!-- Results -->
   <div class="modal hidden" id="resultModal">
     <div class="modal-card results" id="resultCard"></div>
@@ -400,5 +410,6 @@
   <script src="js/ui.js"></script>
   <script src="js/showroom.js"></script>
   <script src="js/menu.js"></script>
+  <script src="js/weekend.js"></script>
 </body>
 </html>

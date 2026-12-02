@@ -72,7 +72,8 @@
     // The same lap-time model the AI uses decides how much grip & power you have.
     const kf = PW.clamp(R.refLap / c.target, 0.55, 1.04);
     const off = Math.abs(lat) > 7.6;
-    const grip = race.def.grip * kf * kf * (off ? 0.55 : 1);
+    const su = D.setupFx || { grip: 1, vmax: 1, acc: 1, steer: 1 }; // car setup from the garage
+    const grip = race.def.grip * kf * kf * (off ? 0.55 : 1) * su.grip;
     let thr = I.thr, brk = I.brk;
 
     // DRS + slipstream
@@ -80,7 +81,7 @@
     const inZone = tr.zones.some((z) => ss > z.s0 && ss < z.s1);
     H.drs = race.flag === 'green' && race.leaderLap >= 2 && inZone && c.aheadGapT < 1.0;
     H.tow = race.flag === 'green' && c.aheadGapT < 0.9 && c.aheadGap > 7 && Math.abs(k) < 1 / 400;
-    const vmax = 92 * kf * (H.drs ? 1.035 : 1) * (H.tow ? 1.02 : 1);
+    const vmax = 92 * kf * su.vmax * (H.drs ? 1.035 : 1) * (H.tow ? 1.02 : 1);
 
     // assists
     const assistCost = D.assist === 'full' ? 0.965 : D.assist === 'medium' ? 0.985 : 1; // assists are safe, not fast
@@ -92,7 +93,7 @@
     if (v > cap) { thr = 0; brk = Math.max(brk, 0.35); }
 
     // steering (angle in rad), speed-sensitive for keyboards
-    const steerMax = (0.3 / (1 + v / 28)) * PW.clamp(0.75 + 0.25 * ((D.tune && D.tune.steer) || 1), 0.8, 1.15);
+    const steerMax = su.steer * (0.3 / (1 + v / 28)) * PW.clamp(0.75 + 0.25 * ((D.tune && D.tune.steer) || 1), 0.8, 1.15);
     let ang = I.steer * steerMax;
     const kAhead = tr.kap[Math.floor(PW.mod(s0 + Math.max(6, v * 0.35), L) / tr.ds) % tr.K];
     if (D.assist === 'full') {
@@ -110,7 +111,7 @@
     }
 
     // longitudinal
-    let acc = thr * (16 * (1 - v / vmax) + 1) * kf * kf - brk * 42 * (off ? 0.55 : 1) - (1 - thr) * (0.0006 * v * v + 0.4);
+    let acc = thr * (16 * su.acc * (1 - v / vmax) + 1) * kf * kf - brk * 42 * (off ? 0.55 : 1) - (1 - thr) * (0.0006 * v * v + 0.4);
     if (off) acc -= 3 + v * 0.07;
     if (c.fuel <= 0) acc -= 1.2;
     v = Math.max(0, v + acc * dt);
@@ -152,6 +153,15 @@
 
     c.dlat = lat; c.psi = psi; c.speed = v;
     H.off = Math.abs(lat) > 7.6;
+    // track limits: three warnings, then a 5-second time penalty (and every fourth strike after that)
+    if (!race.cfg.timeTrial && race.flag === 'green' && !race.chequered && (!PW.Settings || PW.Settings.get('penalties') !== false)) {
+      const out = Math.abs(lat) > 8.6 && v > 15;
+      if (out && !c.tlOut) {
+        c.tlOut = true; c.tl = (c.tl || 0) + 1;
+        if (c.tl % 4 === 0) { c.pen = (c.pen || 0) + 5; race.say(`PENALTY: 5 seconds for track limits (${c.pen} s in total).`, 'flag', c); D.onPenalty && D.onPenalty('TRACK LIMITS · +5 s'); }
+        else { race.say(`Track limits warning ${c.tl % 4}/3. Keep it inside the white lines.`, 'player', c); D.onPenalty && D.onPenalty(`TRACK LIMITS ${c.tl % 4}/3`, true); }
+      } else if (!out && Math.abs(lat) < 7.6) c.tlOut = false;
+    }
     H.spun = Math.abs(psi) > 1.7;
     H.impact = Math.max(0, H.impact - dt * 2);
   };

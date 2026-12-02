@@ -11,6 +11,8 @@ gives you the best expected finish, along with the full spread of finishing posi
 ![Track select](docs/track-select.png)
 ![Options](docs/options.png)
 ![Race HUD](docs/hud.png)
+![Car setup](docs/setup-car.png)
+![Qualifying](docs/qualifying.png)
 ![Cars](docs/cars.png)
 ![Driver mode](docs/driver.png)
 ![TV camera](docs/race.png)
@@ -66,6 +68,11 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 - **Options** (⚙ or `O`, also in the pause menu): tabs for Gameplay (assists, auto replays, Oracle), Controls (control mode: automatic, keyboard, touch buttons or gamepad; steer sensitivity, accelerator and brake pressure; controller mapping), Video (quality, chase-camera FOV, speed blur, lens rain, racing line), Audio (master, engine and effects volume, mute) and Display (km/h or mph, dashboard size, mini map, timing tower, radio pop-ups). Everything is saved in your browser and applies straight away.
 - **Step-by-step setup:** race type → **track select** (circuit list beside a large map with sectors, DRS zones, corner numbers and a dot lapping at reference pace, plus length, corners, pit loss, tyre wear and your best time-trial lap) → team → race settings. `Enter` goes forward, `Esc` goes back.
 - **Loading screen** with the circuit outline and a racing tip.
+- **Race weekend (Driver mode):**
+  - **Car setup:** set wings, gearing and suspension per circuit. You can see the effect on top speed, grip, acceleration, turn-in and tyre wear, or use the engineer's pick for that track.
+  - **Qualifying:** two flying laps set your grid slot against the rest of the field. Skip it in Options if you prefer a simulated grid.
+  - **Start and penalties:** jump starts get a 5 s penalty, and your reaction time is shown at lights out. Three track-limits warnings, then a 5 s time penalty, which is added at the chequered flag.
+- **Graphics:** sun rays through the scenery, sharpening, and lens colour fringing at high speed. Turn them off under Options → Video.
 - **Race HUD:** a race tag top-left (big position, field size, lap, gaps to the cars ahead and behind, current camera) and a round dashboard bottom-centre: shift lights above a red rev ring with gear and speed inside, a tyre-wear and lap-time wing on the left, and a DRS light with throttle and brake bars on the right. Timing tower, mini map, camera bar and drawer share the same charcoal-and-red style.
 - **In-race layout:** full-screen 3D under a slim broadcast top bar, a timing tower on the left, the strategy panels in a slide-out **drawer** (`Tab`), and race charts with team radio as an overlay (`G`).
 - **Pause menu** (`Esc`): Resume, Restart, graphics and sound, and Quit to main menu. Results screens add **Main menu**.
