@@ -1049,3 +1049,5 @@ body.game.drive .lights { padding-top: 40px; }
 }
 body.game.drive .lowerthird { top: 14px; bottom: auto; left: 50%; transform: translateX(-50%); max-width: min(460px, 46%); }
 body.game.drive.tt .lowerthird, body.game.drive.quali .lowerthird { top: 64px; }
+body.game.drive.quali .tt-hud { top: 58px; }
+@media (max-width: 860px), (max-height: 500px) { body.game.drive.quali .tt-hud { top: 50px; scale: 0.85; } }

@@ -127,6 +127,7 @@
     const fx = cfg.mode === 'drive' || cfg.event === 'tt' ? SU.fx(SU.get(this.race.def.id)) : null;
     PW.Drive.setupFx = fx;
     if (fx && P) P.wearMul = (P.wearMul || 1) * fx.wear;
+    if (this.cfg && this.cfg.drive && PW.View3D.ok && PW.View3D.scene) this.setCam(PW.Settings.get('driveCam') || 'chase');
     PW.Drive.onPenalty = (txt, warn) => this.flashDrive(txt, warn ? 'warn' : 'bad', 2600);
     this.react = null; this.lastPen = 0;
   };
@@ -207,6 +208,7 @@
     if (drive && q.lit >= 5 && this.startSeq) $('lightsTxt').textContent = q.jump ? 'JUMP START!' : 'HOLD… wait for lights out';
     if (drive && !this.startSeq) { // lights just went out
       const P = this.race.player;
+      if (PW.View3D.ok && PW.View3D.scene) this.setCam(PW.Settings.get('driveCam') || 'chase');
       this.react = { t: 0, done: false };
       if (q.jump && PW.Settings.get('penalties') !== false) {
         P.pen = (P.pen || 0) + 5;
@@ -252,6 +254,7 @@
     if (!PW.View3D.ok || !PW.View3D.scene) return;
     const next = CAMS[(CAMS.indexOf(PW.View3D.mode) + 1) % CAMS.length];
     this.setCam(next);
+    if (this.cfg && this.cfg.drive) PW.Settings.set('driveCam', next); // the player's choice sticks
     this.flashDrive('🎥 ' + CAMN[next], 'info', 1000);
   };
   UI.bindRaceControls = function () {

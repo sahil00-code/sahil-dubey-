@@ -4,7 +4,7 @@
   const DEFAULTS = {
     assist: 'medium', autoReplay: true, oracleAuto: true, quali: 'lap', penalties: true,
     control: 'auto', steer: 100, accel: 50, brake: 50,
-    quality: 'high', fov: 56, motionBlur: true, lensRain: true, racingLine: true, sunRays: true, sharpen: true,
+    quality: 'high', driveCam: 'chase', fov: 56, motionBlur: true, lensRain: true, racingLine: true, sunRays: true, sharpen: true,
     master: 80, engine: 80, fx: 80, muted: false,
     units: 'kmh', hudScale: 100, minimap: true, tower: true, radioBubbles: true,
   };
@@ -63,6 +63,7 @@
     ],
     video: [
       seg('quality', 'Graphics quality', [['low', 'Low'], ['high', 'High'], ['ultra', 'Ultra']], 'Low for phones and older laptops; Ultra adds detail, sharper shadows and depth of field.'),
+      seg('driveCam', 'Driving camera', [['chase', 'Chase'], ['cockpit', 'Cockpit'], ['onboard', 'T-cam'], ['tv', 'TV']], 'The camera you drive with. The 🎥 button in a race changes it, and your choice is remembered.'),
       sl('fov', 'Chase camera field of view', 40, 80, 'Wider shows more of the track; narrower feels closer to the car.', '°'),
       tog('motionBlur', 'Speed blur', 'Radial blur on the onboard and chase cameras at high speed.'),
       tog('sunRays', 'Sun rays', 'Light shafts streaming from the sun through trees and grandstands (High and Ultra).'),
