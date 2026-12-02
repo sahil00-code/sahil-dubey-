@@ -398,8 +398,9 @@
     PW.Settings.apply();
     if (!cfg.drive && !cfg.timeTrial) PW.Replay.auto = PW.Settings.get('autoReplay');
     this.applyControlMode();
-    this.setCam(cfg.drive ? 'chase' : 'director');
-    this.toggleDrawer(!cfg.drive && !cfg.timeTrial && window.innerWidth > 1100);
+    const drv = cfg.mode === 'drive' || cfg.event === 'tt' || cfg.timeTrial; // cfg.drive isn't filled in yet here
+    this.setCam(drv ? 'chase' : 'director');
+    this.toggleDrawer(!drv && window.innerWidth > 1100);
     document.body.classList.remove('dataview');
   };
   const basePush = UI.pushRadio;

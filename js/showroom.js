@@ -74,14 +74,18 @@
     }
 
     // floor: glossy and partly transparent so the mirrored world reads as a reflection
-    const floor = new T.Mesh(new T.CircleGeometry(40, 64), new T.MeshStandardMaterial({ color: 0x07080c, roughness: 0.22, metalness: 0.35, transparent: true, opacity: 0.8 }));
+    const floor = new T.Mesh(new T.CircleGeometry(40, 64), new T.MeshStandardMaterial({ color: 0x0a1c4a, roughness: 0.18, metalness: 0.4, transparent: true, opacity: 0.78 }));
     floor.rotation.x = -Math.PI / 2; scene.add(floor);
-    const gridT = Gx.tex(512, 512, (g) => { g.strokeStyle = 'rgba(120,140,190,0.12)'; g.lineWidth = 2; for (let i = 0; i <= 512; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); } });
+    const gridT = Gx.tex(512, 512, (g) => { g.strokeStyle = 'rgba(90,150,255,0.16)'; g.lineWidth = 2; for (let i = 0; i <= 512; i += 64) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 512); g.moveTo(0, i); g.lineTo(512, i); g.stroke(); } });
     gridT.repeat.set(10, 10);
     const grid = new T.Mesh(new T.CircleGeometry(40, 64), new T.MeshBasicMaterial({ map: gridT, transparent: true, depthWrite: false }));
     grid.rotation.x = -Math.PI / 2; grid.position.y = 0.004; scene.add(grid);
     SR.glowM = new T.MeshBasicMaterial({ map: Gx.soft('rgba(255,255,255,0.85)', 'rgba(255,255,255,0)'), transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.55 });
     const glow = new T.Mesh(new T.PlaneGeometry(12, 12), SR.glowM); glow.rotation.x = -Math.PI / 2; glow.position.y = 0.01; scene.add(glow);
+    // the blue light pool the whole line-up stands in
+    const pool = new T.Mesh(new T.PlaneGeometry(34, 16), new T.MeshBasicMaterial({ map: Gx.soft('rgba(60,120,255,0.9)', 'rgba(20,60,255,0)'), transparent: true, depthWrite: false, blending: T.AdditiveBlending, opacity: 0.55, color: new T.Color(1, 1, 1).multiplyScalar(V.post ? 1.4 : 0.8) }));
+    pool.rotation.x = -Math.PI / 2; pool.position.set(0, 0.008, -1); scene.add(pool);
+    const blueFill = new T.PointLight(0x3b6bff, 1.6, 30); blueFill.position.set(0, 1.2, 6); scene.add(blueFill);
     // turntable
     SR.ringM = new T.MeshBasicMaterial({ color: new T.Color(0xff2a1f).multiplyScalar(hdr * 0.6) });
     const ring = new T.Mesh(new T.TorusGeometry(3.4, 0.035, 6, 96), SR.ringM); ring.rotation.x = Math.PI / 2; ring.position.y = 0.03; scene.add(ring);
@@ -89,7 +93,7 @@
     plate.position.y = 0.02; scene.add(plate);
     const shadowM = new T.MeshBasicMaterial({ map: Gx.soft('rgba(0,0,0,0.85)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false });
     SR.shadow = (x, z, r) => { const s = new T.Mesh(new T.PlaneGeometry(7, 3), shadowM); s.rotation.x = -Math.PI / 2; s.rotation.z = r; s.position.set(x, 0.06, z); scene.add(s); };
-    SR.shadow(-5.4, -2.6, -0.5); SR.shadow(5.4, -2.6, 0.5);
+    SR.shadow(-5.9, -1.4, -0.6); SR.shadow(5.9, -1.4, 0.6);
 
     // side cars (fixed), centre car set per team
     SR.world = world; SR.mirrorG = mirror;
@@ -110,10 +114,10 @@
     const rivals = [PW.TEAMS[(idx + 1) % PW.TEAMS.length], PW.TEAMS[(idx + 2) % PW.TEAMS.length]];
     SR.side = [];
     rivals.forEach((t, k) => {
-      const x = k ? 5.4 : -5.4, yaw = k ? 2.35 : 0.8;
+      const x = k ? 5.9 : -5.9, yaw = k ? 2.55 : 0.6;
       for (const mir of [false, true]) {
         const m = mkCar(t, PW.TEAMS.indexOf(t), mir);
-        m.root.position.set(x, 0, -2.6); m.root.rotation.y = yaw; SR.scene.add(m.root); SR.side.push(m);
+        m.root.position.set(x, 0, -1.4); m.root.rotation.y = yaw; SR.scene.add(m.root); SR.side.push(m);
       }
     });
     const c = new T.Color(team.color);
@@ -133,11 +137,11 @@
     for (const m of [SR.centre, SR.centreM]) if (m) m.root.rotation.y = SR.spin;
     for (const tb of SR.tubeMats) tb.m.color.copy(tb.base).multiplyScalar(0.75 + 0.25 * Math.sin(SR.t * 1.4 + tb.ph));
     const narrow = SR.w / SR.h < 0.9;
-    const a = Math.sin(SR.t * 0.12) * 0.22, r = narrow ? 15 : 11.2;
+    const a = Math.sin(SR.t * 0.12) * 0.16, r = narrow ? 17 : 14.5;
     const cam = SR.camera;
-    cam.aspect = SR.w / SR.h; cam.fov = narrow ? 44 : 32;
-    cam.position.set(Math.sin(a) * r, (narrow ? 3.4 : 2.1) + Math.sin(SR.t * 0.2) * 0.25, Math.cos(a) * r);
-    cam.lookAt(0, narrow ? -2.2 : 0.55, -0.6); // on tall screens aim low so the car sits above the menu
+    cam.aspect = SR.w / SR.h; cam.fov = narrow ? 46 : 34;
+    cam.position.set(Math.sin(a) * r, (narrow ? 3.6 : 2.6) + Math.sin(SR.t * 0.2) * 0.2, Math.cos(a) * r);
+    cam.lookAt(0, narrow ? -2.4 : 1.0, -0.8); // on tall screens aim low so the car sits above the menu
     cam.updateProjectionMatrix();
     if (V.post) {
       V.post.render(SR.scene, cam, { exposure: 1.05, bloom: 0.9, threshold: 1.0, vignette: 0.7, grain: 0.02, blur: 0, sat: 1.12, contrast: 1.1, tint: new T.Color(1, 1, 1) });

@@ -245,6 +245,26 @@
     if (P && P.pen && you && !you.querySelector('.res-pen')) you.insertAdjacentHTML('beforeend', `<div class="res-pen">Includes a ${P.pen} s time penalty</div>`);
   };
 
+  // ================================================================ game-style race controls (Driver mode)
+  const CAMS = ['chase', 'cockpit', 'onboard', 'tv', 'heli', 'director'];
+  const CAMN = { chase: 'Chase cam', cockpit: 'Cockpit', onboard: 'T-cam', tv: 'TV camera', heli: 'Helicopter', director: 'TV director' };
+  UI.cycleCam = function () {
+    if (!PW.View3D.ok || !PW.View3D.scene) return;
+    const next = CAMS[(CAMS.indexOf(PW.View3D.mode) + 1) % CAMS.length];
+    this.setCam(next);
+    this.flashDrive('🎥 ' + CAMN[next], 'info', 1000);
+  };
+  UI.bindRaceControls = function () {
+    $('rcCam').onclick = () => this.cycleCam();
+    $('rcPause').onclick = () => this.openPause();
+    $('rcStrat').onclick = () => this.toggleDrawer();
+    $('msHelp2').onclick = () => this.menuPanel('howtoPanel');
+    const close = (f) => () => { this.closePause(); f(); };
+    $('pCam').onclick = close(() => this.cycleCam());
+    $('pPhoto').onclick = close(() => $('photoBtn').click());
+    $('pStrat').onclick = close(() => this.toggleDrawer(true));
+  };
+
   const baseInit = UI.init;
-  UI.init = function () { baseInit.call(this); this.buildCarSetup(); };
+  UI.init = function () { baseInit.call(this); this.buildCarSetup(); this.bindRaceControls(); };
 })(window.PW);

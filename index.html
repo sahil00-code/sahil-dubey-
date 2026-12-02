@@ -72,6 +72,9 @@
         <div class="rt-pen" id="rtPen"></div>
         <div class="rt-cam" id="rtCam"></div>
       </div>
+      <div class="rc-bar" id="rcBar">
+        <button id="rcStrat" title="Strategy &amp; pit calls (Tab)">☰</button><button id="rcCam" title="Change camera (C)">🎥</button><button id="rcPause" class="rc-pause" title="Pause (Esc)">❚❚</button>
+      </div>
       <div class="quali-bar hidden" id="qualiBar">
         <span class="qb-tag">QUALIFYING</span><span id="qbLap"></span><span id="qbBest"></span><span class="qb-pole" id="qbPole"></span>
         <button class="qb-end" id="qbEnd">End session ▸</button>
@@ -254,6 +257,8 @@
       <nav class="ms-modes" id="menuList"></nav>
       <div class="ms-hint muted"><kbd>←</kbd><kbd>→</kbd> mode · <kbd>↑</kbd><kbd>↓</kbd> team · <kbd>Enter</kbd> race · <kbd>O</kbd> options</div>
     </div>
+    <div class="ms-corner ms-cl"><button class="ms-chip" id="msHelp2">? HOW TO PLAY</button></div>
+    <div class="ms-corner ms-cr"><span class="ms-ver">V 2.2</span></div>
     <div class="ms-panel wide hidden" id="howtoPanel"><h3>How to play</h3><div class="howto" id="howtoBody"></div><button class="ghost mp-back">◀ Back</button></div>
   </div>
 
@@ -284,6 +289,9 @@
       <div class="muted" id="pauseTitle"></div>
       <button class="pbtn" id="pResume">▶ Resume</button>
       <button class="pbtn" id="pRestart">⟲ Restart</button>
+      <button class="pbtn" id="pCam">🎥 Change camera</button>
+      <button class="pbtn" id="pPhoto">📷 Photo mode</button>
+      <button class="pbtn" id="pStrat">☰ Strategy &amp; pit calls</button>
       <button class="pbtn" id="pOptions">⚙ Options</button>
       <button class="pbtn ghosty" id="pMenu">⌂ Quit to main menu</button>
     </div>

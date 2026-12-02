@@ -11,6 +11,7 @@ gives you the best expected finish, along with the full spread of finishing posi
 ![Track select](docs/track-select.png)
 ![Options](docs/options.png)
 ![Race HUD](docs/hud.png)
+![Race on a phone](docs/race-phone.png)
 ![Car setup](docs/setup-car.png)
 ![Qualifying](docs/qualifying.png)
 ![Cars](docs/cars.png)
@@ -68,6 +69,7 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 - **Options** (⚙ or `O`, also in the pause menu): tabs for Gameplay (assists, auto replays, Oracle), Controls (control mode: automatic, keyboard, touch buttons or gamepad; steer sensitivity, accelerator and brake pressure; controller mapping), Video (quality, chase-camera FOV, speed blur, lens rain, racing line), Audio (master, engine and effects volume, mute) and Display (km/h or mph, dashboard size, mini map, timing tower, radio pop-ups). Everything is saved in your browser and applies straight away.
 - **Step-by-step setup:** race type → **track select** (circuit list beside a large map with sectors, DRS zones, corner numbers and a dot lapping at reference pace, plus length, corners, pit loss, tyre wear and your best time-trial lap) → team → race settings. `Enter` goes forward, `Esc` goes back.
 - **Loading screen** with the circuit outline and a racing tip.
+- **Game-style screens:** the main menu has a chrome logo, three cars on a blue neon garage floor and silver slanted mode buttons. In Driver mode the race fills the whole screen with only the race tag, mini map, dashboard and three buttons (strategy, camera, pause). The pause menu has camera, photo mode and strategy.
 - **Race weekend (Driver mode):**
   - **Car setup:** set wings, gearing and suspension per circuit. You can see the effect on top speed, grip, acceleration, turn-in and tyre wear, or use the engineer's pick for that track.
   - **Qualifying:** two flying laps set your grid slot against the rest of the field. Skip it in Options if you prefer a simulated grid.

@@ -970,3 +970,82 @@ body.quali #ttPanel { display: none !important; }
 .cs-stats p { font-size: 11.5px; margin: 6px 0 0; }
 @media (max-width: 760px) { .cs { grid-template-columns: 1fr; } }
 .res-pen { margin-top: 4px; color: #ff6a5f; font-weight: 700; font-size: 12.5px; }
+
+/* =====================================================================
+   GAME LOOK PASS: main menu plates, options smoke, clean race screen
+   ===================================================================== */
+/* --- main menu --- */
+body.attract .race-tag, body.attract .quali-bar, body.attract .rc-bar { display: none !important; }
+.ms-top .ms-logo .logo { font-size: clamp(44px, 7vw, 92px); font-weight: 900; font-style: italic; letter-spacing: -1px; line-height: 1;
+  background: linear-gradient(180deg, #ffffff 0%, #e9ecf2 45%, #9aa1ad 52%, #f4f5f8 100%); -webkit-background-clip: text; background-clip: text; color: transparent;
+  filter: drop-shadow(0 2px 0 #1a1c22) drop-shadow(0 6px 24px rgba(0, 0, 0, 0.7)); text-shadow: none; }
+.ms-top .ms-logo .logo b { background: linear-gradient(180deg, #ff6a5f 0%, #ff2a1f 48%, #a30500 54%, #ff3b30 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ms-top .ms-logo small { opacity: 0.7; }
+.ms-shade { background: linear-gradient(180deg, rgba(4, 5, 9, 0.55) 0%, transparent 18%, transparent 70%, rgba(4, 5, 9, 0.75) 100%) !important; }
+.ms-modes { gap: clamp(10px, 1.6vw, 22px); flex-wrap: nowrap; }
+.ms-modes .mi { position: relative; min-width: 0; width: clamp(150px, 17vw, 250px); padding: 11px 18px 11px 56px; justify-content: center; border: 0 !important;
+  background: linear-gradient(180deg, #ffffff 0%, #e4e7ec 55%, #b8bdc7 100%) !important; color: #15171c !important; transform: skewX(-24deg);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.55), inset 0 -3px 0 rgba(0, 0, 0, 0.18); transition: transform 0.15s, box-shadow 0.15s; animation: fadeUp 0.4s both; }
+.ms-modes .mi > * { transform: skewX(24deg); }
+.ms-modes .mi .mi-ic { position: absolute; left: 12px; top: 50%; width: 30px; height: 22px; margin-top: -11px; font-size: 0; transform: none; background: linear-gradient(180deg, #ff3b30, #b30600);
+  clip-path: polygon(0 0, 55% 0, 100% 50%, 55% 100%, 0 100%, 38% 50%); }
+.ms-modes .mi .mi-tx { text-align: center; }
+.ms-modes .mi b { font-size: clamp(13px, 1.35vw, 18px); font-weight: 900; font-style: normal; letter-spacing: 0.5px; text-transform: uppercase; color: #15171c; }
+.ms-modes .mi small { display: none; }
+.ms-modes .mi.focus, .ms-modes .mi:hover { transform: skewX(-24deg) translateY(-4px); box-shadow: 0 0 0 2px #ff2a1f, 0 10px 30px rgba(255, 42, 31, 0.55), inset 0 -3px 0 rgba(0, 0, 0, 0.18); padding-left: 56px; }
+.ms-hint { opacity: 0.6; }
+.ms-team { position: absolute; right: max(3vw, 16px); bottom: 50px; margin: 0; transform: scale(0.82); transform-origin: right bottom; z-index: 1; }
+.ms-plate { min-width: 0; }
+.ms-bottom { margin-top: auto; margin-bottom: 64px; }
+.ms-corner { position: absolute; bottom: 14px; z-index: 1; display: flex; align-items: center; gap: 10px; }
+.ms-cl { left: max(3vw, 16px); } .ms-cr { right: max(3vw, 16px); }
+.ms-chip { border: 0; background: rgba(10, 12, 18, 0.75); color: #e8ecf3; font-size: 11px; font-weight: 800; letter-spacing: 1.5px; padding: 6px 14px; transform: skewX(-18deg); border-bottom: 2px solid var(--accent); }
+.ms-chip:hover { background: var(--accent); }
+.ms-ver { font-size: 11px; font-weight: 700; letter-spacing: 1.5px; color: #c3cbd8; }
+.menu-screen.splash .ms-corner, .menu-screen.splash .ms-team { display: none; }
+@media (max-width: 860px), (max-height: 500px) {
+  .ms-modes .mi { width: auto; padding: 9px 14px 9px 44px; } .ms-modes .mi.focus, .ms-modes .mi:hover { padding-left: 44px; }
+  .ms-modes .mi .mi-ic { left: 9px; width: 24px; height: 18px; margin-top: -9px; }
+  .ms-modes .mi b { font-size: 12px; }
+  .ms-team { bottom: 40px; transform: scale(0.62); } .ms-bottom { margin-bottom: 92px; } .ms-hint { display: none; }
+}
+@media (max-width: 560px) { .ms-modes { flex-wrap: wrap; } .ms-team { right: 50%; transform: translateX(50%) scale(0.7); transform-origin: center bottom; bottom: 44px; } .ms-bottom { margin-bottom: 110px; } }
+
+/* --- options: smoky red backdrop --- */
+.opts { background:
+  radial-gradient(ellipse 60% 40% at 15% 10%, rgba(150, 10, 14, 0.45), transparent 70%),
+  radial-gradient(ellipse 50% 35% at 85% 25%, rgba(120, 8, 12, 0.35), transparent 70%),
+  radial-gradient(ellipse 70% 50% at 50% 95%, rgba(90, 6, 10, 0.4), transparent 70%),
+  radial-gradient(ellipse 40% 30% at 30% 60%, rgba(60, 10, 14, 0.35), transparent 70%),
+  linear-gradient(180deg, #170709, #0b0a0d 60%, #120709) !important; }
+.opts-card { background: rgba(12, 9, 11, 0.72) !important; border-color: #4a1e22 !important; }
+
+/* --- Driver mode: full-screen race, no web chrome --- */
+.rc-bar { display: none; }
+body.game.drive .topbar, body.game.drive .viewbar { display: none !important; }
+body.game.drive .trackwrap.photo-on .viewbar { display: flex !important; }
+body.game.drive .trackwrap, body.game.drive .console { top: 0; }
+body.game.drive .rc-bar { display: flex; position: absolute; top: 12px; right: 12px; z-index: 5; gap: 6px; }
+.rc-bar button { width: 48px; height: 40px; border: 0; background: rgba(12, 12, 16, 0.82); color: #fff; font-size: 16px; font-weight: 900; transform: skewX(-14deg); border-bottom: 2px solid var(--accent); cursor: pointer; }
+.rc-bar button:hover { background: #2a1416; }
+.rc-bar .rc-pause { background: linear-gradient(180deg, #e10600, #8f0400); }
+body.game.drive.drawer .rc-bar { right: 392px; }
+body.game.drive #minimap { top: 62px; }
+body.game.drive .race-tag, body.game.drive .quali-bar { top: 12px; }
+body.game.drive .tt-hud { top: 12px; }
+body.game.drive .tower { top: 206px; max-height: calc(100vh - 320px); }
+body.game.drive .lights { padding-top: 40px; }
+@media (max-width: 860px), (max-height: 500px) {
+  body.game.drive .race-tag { top: 8px; left: 8px; scale: 0.82; transform-origin: left top; }
+  body.game.drive .rc-bar { top: 8px; right: 8px; } .rc-bar button { width: 42px; height: 36px; font-size: 14px; }
+  body.game.drive.drawer .rc-bar { right: 8px; }
+  body.game.drive .lowerthird { top: 54px; bottom: auto; left: 50%; transform: translateX(-50%); max-width: min(420px, 52%); }
+  body.game.drive .quali-bar { top: 8px; bottom: auto; }
+}
+@media (orientation: landscape) and (max-height: 500px) {
+  body.game.touch-drive .hud { bottom: 4px !important; scale: calc(var(--hud-scale, 1) * 0.6) !important; }
+  body.game.drive .tower { display: none; }
+  body.game.drive .quali-bar { left: 50%; } body.game.drive .quali-bar .qb-pole { display: none; }
+}
+body.game.drive .lowerthird { top: 14px; bottom: auto; left: 50%; transform: translateX(-50%); max-width: min(460px, 46%); }
+body.game.drive.tt .lowerthird, body.game.drive.quali .lowerthird { top: 64px; }
