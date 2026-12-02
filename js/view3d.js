@@ -654,7 +654,7 @@
     const race = V.race;
     if (!race || !V.scene) return null;
     const tr = race.track, L = tr.L, w = race.wx.w, rain = race.wx.rain;
-    const green = race.flag === 'green', drsOn = green && race.leaderLap >= 2;
+    const green = race.flag === 'green', drsOn = green;
     const hdr = V.post ? 1 : 0, camP = V.camera.position, detailD = V.Q.detail, pDt = paused ? 0 : dtReal;
 
     const shown = [];
@@ -697,8 +697,10 @@
       for (const wh of m.wheels) { wh.w.rotation.z = -m.spin; if (wh.front) wh.pivot.rotation.y = -m.steer; }
       m.setCompound(pv ? pv.compound : c.compound);
       const ss = PW.mod(s, L), inZone = tr.zones.some((z) => ss > z.s0 && ss < z.s1);
-      m.drs = R ? R.drs : manual ? PW.Drive.hud.drs : drsOn && inZone && c.state === 'run' && c.aheadGapT < 1.0;
-      m.flap.rotation.z = m.drs ? 0.6 : 0;
+      // 2026 active aero: every car's wings go flat in the straight-mode zones
+      m.drs = R ? R.drs : manual ? PW.Drive.hud.drs : drsOn && inZone && c.state === 'run';
+      m.aero += ((m.drs ? 1 : 0) - m.aero) * Math.min(1, dtReal * 7);
+      m.flap.rotation.z = m.aero * 0.62; if (m.fflap) m.fflap.rotation.z = m.aero * 0.32;
       m.heat = PW.clamp(m.heat + (m.brk > 0.5 && v > 30 ? dtReal * 2.2 : -dtReal * 0.6), 0, 1);
       for (const d of m.discs) d.emissiveIntensity = m.heat * (hdr ? 4 : 1);
       const blink = (w > 0.25 || c.state === 'pit' || race.flag !== 'green') && Math.floor(ts / 160) % 2;

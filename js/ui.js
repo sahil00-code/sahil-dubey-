@@ -630,6 +630,7 @@
         $('rtAhead').innerHTML = ah && !this.cfg.timeTrial ? `<em>▲</em>${ah.code} <b>${ia == null ? '—' : '+' + ia.toFixed(1)}</b>` : '';
         $('rtBehind').innerHTML = bh && bh.state !== 'dnf' && !this.cfg.timeTrial ? `<em>▼</em>${bh.code} <b>${ib == null ? '—' : '−' + ib.toFixed(1)}</b>` : '';
         $('hudDrs').classList.toggle('on', f.manual ? PW.Drive.hud.drs : !!res.drs);
+        if (f.manual) { const H = PW.Drive.hud; $('hudErs').style.height = Math.round(H.soc * 100) + '%'; $('hudErs').parentNode.className = 'ers' + (H.clip ? ' clip' : H.boost ? ' boost' : ''); $('hudOvt').className = 'ovt' + (H.ovt ? ' on' : '') + (H.boost ? ' fire' : ''); }
         if (!rp) $('hudTime').textContent = f.state === 'run' || f.state === 'pit' ? PW.fmtLap(Math.max(0, race.t - f.lapStart)).replace(/\d$/, '') : '—';
         if (!rp) this.driveStatus();
         if (this.cfg.timeTrial) this.ttHud();
@@ -1059,14 +1060,14 @@
         g.fillStyle = Math.floor(i / 4) % 2 ? '#e10600' : '#f2f2f2';
         g.fillRect(q[0] + p.nx * sg * 7.5 - 1.2, q[1] + p.ny * sg * 7.5 - 1.2, 2.4, 2.4);
       }
-      // DRS zones
+      // active-aero (straight mode) zones
       for (const z of tr.zones) {
         const zp = new Path2D();
         for (let s = z.s0; s <= z.s1; s += 6) { const p = tr.posAt(s), q = X(p.x, p.y); s === z.s0 ? zp.moveTo(q[0], q[1]) : zp.lineTo(q[0], q[1]); }
         g.strokeStyle = 'rgba(47,209,97,0.22)'; g.lineWidth = 13; g.lineCap = 'butt'; g.stroke(zp); g.lineCap = 'round';
         const p = tr.posAt(z.s0 + 40), q = X(p.x, p.y);
         g.font = '700 9px Titillium Web, sans-serif'; g.fillStyle = '#2fd161';
-        g.fillText('DRS', q[0] - p.nx * tr.pitSide * 18 - 9, q[1] - p.ny * tr.pitSide * 18 + 3);
+        g.fillText('AERO', q[0] - p.nx * tr.pitSide * 18 - 9, q[1] - p.ny * tr.pitSide * 18 + 3);
       }
       // sector lines
       [tr.sectors[1], tr.sectors[2]].forEach((s, i) => {

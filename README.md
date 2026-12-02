@@ -12,6 +12,7 @@ gives you the best expected finish, along with the full spread of finishing posi
 ![Options](docs/options.png)
 ![Race HUD](docs/hud.png)
 ![Race on a phone](docs/race-phone.png)
+![2026 cars](docs/car-2026.png)
 ![Car setup](docs/setup-car.png)
 ![Qualifying](docs/qualifying.png)
 ![Cars](docs/cars.png)
@@ -69,6 +70,18 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 - **Options** (⚙ or `O`, also in the pause menu): tabs for Gameplay (assists, auto replays, Oracle), Controls (control mode: automatic, keyboard, touch buttons or gamepad; steer sensitivity, accelerator and brake pressure; controller mapping), Video (quality, chase-camera FOV, speed blur, lens rain, racing line), Audio (master, engine and effects volume, mute) and Display (km/h or mph, dashboard size, mini map, timing tower, radio pop-ups). Everything is saved in your browser and applies straight away.
 - **Step-by-step setup:** race type → **track select** (circuit list beside a large map with sectors, DRS zones, corner numbers and a dot lapping at reference pace, plus length, corners, pit loss, tyre wear and your best time-trial lap) → team → race settings. `Enter` goes forward, `Esc` goes back.
 - **Loading screen** with the circuit outline and a racing tip.
+- **2026-spec cars:**
+  - **Model:** follows the current rules: a shorter 3.4 m wheelbase, 1.9 m width, narrower tyres, simpler wings with no beam wing, no front wheel covers, and boards ahead of the sidepods. The teams and liveries are original.
+  - **Active aero:** in the straight-mode zones, every car's front and rear wing flaps open flat for less drag. They close again for the corners.
+  - **Battery:** throttle drains it and braking or lifting off recharges it. Run it flat and the car "clips" and loses power. Hold **BOOST** (Shift / E / X, gamepad X or RB, or the touch button) for extra power. Being within a second of the car ahead at a zone unlocks **Overtake mode**, a stronger boost that uses less battery.
+  - **Setup:** F1-style setup with five tabs:
+    - Aerodynamics: front and rear wing angle, 0–50
+    - Transmission: differential on and off throttle
+    - Suspension: springs, anti-roll bars, front and rear ride height
+    - Brakes: pressure and front bias
+    - Tyres: front and rear pressures in psi
+
+    It shows the engineer's pick for each circuit and a live car-balance readout covering top speed, grip, traction, turn-in, stability, braking and tyre wear.
 - **Game-style screens:** the main menu has a chrome logo, three cars on a blue neon garage floor and silver slanted mode buttons. In Driver mode the race fills the whole screen with only the race tag, mini map, dashboard and three buttons (strategy, camera, pause). The pause menu has camera, photo mode and strategy.
 - **Race weekend (Driver mode):**
   - **Car setup:** set wings, gearing and suspension per circuit. You can see the effect on top speed, grip, acceleration, turn-in and tyre wear, or use the engineer's pick for that track.

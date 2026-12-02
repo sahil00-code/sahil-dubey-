@@ -1,4 +1,4 @@
-// PITWALL — race weekend: car setup in the garage, a two-lap qualifying session
+// PITWALL — race weekend: F1-style car setup in the garage, a two-lap qualifying session
 // that sets your grid slot, jump-start detection with reaction times, and the
 // penalty display. Loaded after menu.js; it wraps the UI rather than editing it.
 (function (PW) {
@@ -6,26 +6,58 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
   const QLAPS = 2;
 
-  // ================================================================ car setup
+  // ================================================================ car setup (F1-style)
   const SU = (PW.Setup = {});
-  const KEY = (id) => 'pitwall.setup.v1.' + id;
-  SU.ROWS = [
-    { k: 'wing', name: 'Wings', lo: 'Low drag', hi: 'High downforce', help: 'More wing = more grip in corners, less top speed.' },
-    { k: 'gear', name: 'Gearing', lo: 'Short', hi: 'Long', help: 'Short gears accelerate harder; long gears reach a higher top speed.' },
-    { k: 'susp', name: 'Suspension', lo: 'Soft', hi: 'Stiff', help: 'Stiff turns in sharper but uses the tyres more; soft is grippy and kind to tyres.' },
+  const KEY = (id) => 'pitwall.setup.v2.' + id;
+  // The same adjustments a real team makes on the car, with the usual ranges.
+  SU.GROUPS = [
+    { id: 'aero', name: 'Aerodynamics', icon: '🪽', rows: [
+      { k: 'fw', name: 'Front wing angle', min: 0, max: 50, step: 1, help: 'More front wing: sharper turn-in, more drag.' },
+      { k: 'rw', name: 'Rear wing angle', min: 0, max: 50, step: 1, help: 'More rear wing: a stable rear and grip in fast corners, less top speed.' },
+    ] },
+    { id: 'trans', name: 'Transmission', icon: '⚙️', rows: [
+      { k: 'diffOn', name: 'Differential on throttle', min: 10, max: 100, step: 5, unit: '%', help: 'Locked: better traction out of slow corners but understeer. Open: rotates the car.' },
+      { k: 'diffOff', name: 'Differential off throttle', min: 10, max: 100, step: 5, unit: '%', help: 'Locked: stable under braking and lift-off. Open: helps the car turn into corners.' },
+    ] },
+    { id: 'susp', name: 'Suspension', icon: '🔩', rows: [
+      { k: 'suspF', name: 'Front suspension', min: 1, max: 41, step: 1, help: 'Stiffer front: quicker response, harder on the front tyres.' },
+      { k: 'suspR', name: 'Rear suspension', min: 1, max: 41, step: 1, help: 'Stiffer rear: sharper, but less traction over bumps and kerbs.' },
+      { k: 'arbF', name: 'Front anti-roll bar', min: 1, max: 21, step: 1, help: 'Stiffer: less body roll, more understeer.' },
+      { k: 'arbR', name: 'Rear anti-roll bar', min: 1, max: 21, step: 1, help: 'Stiffer: less body roll, more oversteer.' },
+      { k: 'rideF', name: 'Front ride height', min: 15, max: 35, step: 1, unit: ' mm', help: 'Lower: more downforce, but too low and the floor bottoms out.' },
+      { k: 'rideR', name: 'Rear ride height', min: 40, max: 75, step: 1, unit: ' mm', help: 'Higher than the front gives rake: more rotation, less stability.' },
+    ] },
+    { id: 'brakes', name: 'Brakes', icon: '🛑', rows: [
+      { k: 'bPress', name: 'Brake pressure', min: 80, max: 100, step: 1, unit: '%', help: 'More pressure stops harder, but locks the wheels sooner.' },
+      { k: 'bBias', name: 'Front brake bias', min: 50, max: 70, step: 1, unit: '%', help: 'About 56% is balanced. More front is stable; more rear rotates but can spin.' },
+    ] },
+    { id: 'tyres', name: 'Tyres', icon: '🛞', rows: [
+      { k: 'pF', name: 'Front tyre pressure', min: 22.5, max: 29.5, step: 0.1, unit: ' psi', help: 'Lower: more grip, more wear. Higher: less rolling resistance.' },
+      { k: 'pR', name: 'Rear tyre pressure', min: 20.5, max: 26.5, step: 0.1, unit: ' psi', help: 'Lower: more traction, the tyres overheat sooner.' },
+    ] },
   ];
-  // What suits a circuit: lots of straights → less wing and longer gears, abrasive tarmac → softer.
+  SU.ROWS = SU.GROUPS.flatMap((g) => g.rows);
+  const R1 = (x, step) => Math.round(x / step) * step;
+  // Engineer's pick for a circuit: low wing where it's straight, softer and higher where it's bumpy and abrasive.
   SU.recommended = function (id) {
     const def = PW.CIRCUITS.find((c) => c.id === id) || PW.CIRCUITS[0], tr = UI.getTrack(def.id);
     let straight = 0;
     for (let i = 0; i < tr.K; i++) if (Math.abs(tr.kap[i]) < 1 / 600) straight++;
-    const frac = straight / tr.K, avg = tr.L / tr.refLap;
-    const r = (x) => Math.round(PW.clamp(x, 1, 11));
-    return { wing: r(6 + (0.5 - frac) * 22), gear: r(6 + (avg - 58) / 3.5), susp: r(6 - (def.abrasion - 1) * 12) };
+    const frac = straight / tr.K, ab = def.abrasion - 1;
+    const rw = PW.clamp(Math.round(25 + (0.5 - frac) * 90), 2, 50);
+    const street = /monaco|singapore|porto|melbourne|montreal/.test(def.id);
+    return {
+      fw: PW.clamp(rw + 3, 0, 50), rw, diffOn: street ? 50 : 60, diffOff: 55,
+      suspF: street ? 12 : 21, suspR: street ? 9 : 17, arbF: street ? 8 : 12, arbR: street ? 6 : 9,
+      rideF: street ? 26 : 22, rideR: street ? 60 : 55, bPress: 100, bBias: street ? 57 : 56,
+      pF: +PW.clamp(25.5 + ab * 6, 22.5, 29.5).toFixed(1), pR: +PW.clamp(23 + ab * 5, 20.5, 26.5).toFixed(1),
+    };
   };
   SU.get = function (id) {
-    try { const v = JSON.parse(localStorage.getItem(KEY(id)) || 'null'); if (v && v.wing) return v; } catch (e) { /* storage blocked */ }
-    return SU.mem && SU.mem[id] ? SU.mem[id] : SU.recommended(id);
+    const rec = SU.recommended(id);
+    let v = SU.mem && SU.mem[id];
+    if (!v) try { v = JSON.parse(localStorage.getItem(KEY(id)) || 'null'); } catch (e) { /* storage blocked */ }
+    return { ...rec, ...(v || {}) };
   };
   SU.set = function (id, v) {
     (SU.mem = SU.mem || {})[id] = v;
@@ -33,32 +65,53 @@
   };
   SU.custom = (id) => { try { return !!localStorage.getItem(KEY(id)) || !!(SU.mem && SU.mem[id]); } catch (e) { return !!(SU.mem && SU.mem[id]); } };
   SU.reset = function (id) { if (SU.mem) delete SU.mem[id]; try { localStorage.removeItem(KEY(id)); } catch (e) { /* ignore */ } };
-  // multipliers the driving model reads
+  // multipliers the driving model reads (1 = neutral)
   SU.fx = function (v) {
-    const w = (v.wing - 6) / 5, g = (v.gear - 6) / 5, s = (v.susp - 6) / 5;
-    return { grip: (1 + 0.07 * w) * (1 - 0.015 * s), vmax: (1 - 0.035 * w) * (1 + 0.025 * g), acc: 1 - 0.1 * g, steer: 1 + 0.1 * s, wear: 1 + 0.1 * s };
+    const n = (x, lo, hi) => ((x - lo) / (hi - lo)) * 2 - 1; // −1 … +1
+    const aero = n((v.fw + v.rw) / 2, 0, 50), bal = (v.fw - v.rw) / 50;
+    const dOn = n(v.diffOn, 10, 100), dOff = n(v.diffOff, 10, 100);
+    const sp = n((v.suspF + v.suspR) / 2, 1, 41), arb = n((v.arbF + v.arbR) / 2, 1, 21), arbBal = (v.arbF - v.arbR) / 20;
+    const ride = n((v.rideF - 15) / 20 + (v.rideR - 40) / 35, 0, 2), rake = n(v.rideR - v.rideF, 15, 55);
+    const bottom = Math.max(0, -ride - 0.55) / 0.45; // floor scraping when very low
+    const tp = (n(v.pF, 22.5, 29.5) + n(v.pR, 20.5, 26.5)) / 2;
+    const biasOff = (v.bBias - 56) / 14;
+    return {
+      grip: (1 + 0.075 * aero) * (1 - 0.03 * ride) * (1 - 0.06 * bottom) * (1 - 0.015 * sp) * (1 - 0.035 * tp),
+      vmax: (1 - 0.04 * aero) * (1 - 0.008 * ride) * (1 + 0.006 * tp),
+      acc: (1 + 0.05 * dOn) * (1 - 0.02 * Math.max(0, n(v.suspR, 1, 41))),
+      steer: (1 + 0.12 * bal) * (1 - 0.05 * dOn) * (1 - 0.03 * dOff) * (1 + 0.06 * sp) * (1 - 0.05 * arbBal) * (1 + 0.04 * rake),
+      brake: (v.bPress / 100) * (1 - biasOff * biasOff * 0.35),
+      wear: (1 + 0.06 * sp) * (1 + 0.03 * arb) * (1 + 0.03 * dOn) * (1 - 0.09 * tp) * (1 + 0.04 * bottom),
+      stab: (1 - 0.1 * bal) * (1 + 0.06 * dOff) * (1 - 0.06 * rake) * (1 + 0.08 * biasOff),
+    };
   };
 
   UI.buildCarSetup = function () {
     const sec = document.createElement('div');
     sec.className = 'setup-sec hidden'; sec.id = 'carSetupSec';
     sec.innerHTML = `<h3>Car setup <span class="muted" id="csCirc"></span></h3>
+      <div class="cs-tabs" id="csTabs">${SU.GROUPS.map((g, i) => `<button data-g="${g.id}" class="${i ? '' : 'on'}"><span>${g.icon}</span>${g.name}</button>`).join('')}</div>
       <div class="cs">
-        <div class="cs-rows">${SU.ROWS.map((r) => `<div class="cs-row" data-k="${r.k}">
+        <div class="cs-rows">${SU.GROUPS.map((g, i) => `<div class="cs-group${i ? ' hidden' : ''}" data-g="${g.id}">${g.rows.map((r) => `<div class="cs-row" data-k="${r.k}">
           <div class="cs-h"><b>${r.name}</b><span class="cs-v" id="csv_${r.k}"></span></div>
-          <div class="cs-sl"><small>${r.lo}</small><input type="range" min="1" max="11" step="1" id="cs_${r.k}" aria-label="${r.name}"><small>${r.hi}</small></div>
-          <div class="muted cs-help">${r.help}</div></div>`).join('')}
+          <div class="cs-sl"><button class="cs-step" data-k="${r.k}" data-d="-1" aria-label="Less">−</button><input type="range" min="${r.min}" max="${r.max}" step="${r.step}" id="cs_${r.k}" aria-label="${r.name}"><button class="cs-step" data-k="${r.k}" data-d="1" aria-label="More">+</button></div>
+          <div class="muted cs-help">${r.help}</div></div>`).join('')}</div>`).join('')}
           <div class="cs-btns"><button class="ghost small" id="csRec">★ Engineer's recommendation</button><span class="muted" id="csNote"></span></div>
         </div>
         <div class="cs-stats" id="csStats"></div>
       </div>`;
     document.querySelector('.setup-row').before(sec);
-    SU.ROWS.forEach((r) => {
-      $('cs_' + r.k).oninput = (e) => {
-        const v = SU.get(this.sel.circuit); v[r.k] = +e.target.value; SU.set(this.sel.circuit, v);
-        this.renderCarSetup(); PW.Audio.beep(900 + v[r.k] * 60, 0.02, 0.03);
-      };
-    });
+    const put = (r, val) => {
+      const v = SU.get(this.sel.circuit); v[r.k] = +PW.clamp(R1(val, r.step), r.min, r.max).toFixed(r.step < 1 ? 1 : 0); SU.set(this.sel.circuit, v);
+      this.renderCarSetup(); PW.Audio.beep(700 + ((v[r.k] - r.min) / (r.max - r.min)) * 900, 0.02, 0.03);
+    };
+    SU.ROWS.forEach((r) => { $('cs_' + r.k).oninput = (e) => put(r, +e.target.value); });
+    sec.querySelectorAll('.cs-step').forEach((b) => (b.onclick = () => { const r = SU.ROWS.find((x) => x.k === b.dataset.k); put(r, SU.get(this.sel.circuit)[r.k] + r.step * +b.dataset.d); }));
+    $('csTabs').querySelectorAll('button').forEach((b) => (b.onclick = () => {
+      $('csTabs').querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b));
+      sec.querySelectorAll('.cs-group').forEach((g) => g.classList.toggle('hidden', g.dataset.g !== b.dataset.g));
+      PW.Audio.beep(1300, 0.04, 0.05);
+    }));
     $('csRec').onclick = () => { SU.reset(this.sel.circuit); this.renderCarSetup(); PW.Audio.beep(1200, 0.05, 0.05); };
     // qualifying choice on the settings step
     const q = document.createElement('div');
@@ -70,24 +123,27 @@
 
   UI.renderCarSetup = function () {
     const id = this.sel.circuit, v = SU.get(id), f = SU.fx(v), rec = SU.recommended(id), def = PW.CIRCUITS.find((c) => c.id === id);
-    $('csCirc').textContent = `· ${def.flag || ''} ${def.name}`;
+    $('csCirc').textContent = `· ${def.flag || ''} ${def.name} · 2026-spec car`;
     SU.ROWS.forEach((r) => {
-      $('cs_' + r.k).value = v[r.k];
-      $('csv_' + r.k).innerHTML = `${v[r.k]}<small>/11</small>${v[r.k] === rec[r.k] ? ' <em>★</em>' : ''}`;
-      $('cs_' + r.k).style.setProperty('--p', ((v[r.k] - 1) / 10) * 100 + '%');
+      const val = v[r.k], txt = r.step < 1 ? val.toFixed(1) : val;
+      $('cs_' + r.k).value = val;
+      $('csv_' + r.k).innerHTML = `${txt}<small>${r.unit || ''}</small>${Math.abs(val - rec[r.k]) < r.step / 2 ? ' <em title="Engineer\'s pick">★</em>' : ''}`;
+      $('cs_' + r.k).style.setProperty('--p', ((val - r.min) / (r.max - r.min)) * 100 + '%');
     });
-    const bar = (name, val, base, unit, fmt) => {
-      const d = val - base, pct = PW.clamp(50 + (d / base) * 600, 4, 96);
-      return `<div class="cs-st"><span>${name}</span><b>${fmt(val)}${unit}</b><i><u style="width:${pct}%"></u></i><em class="${d > 0.0005 ? 'up' : d < -0.0005 ? 'dn' : ''}">${Math.abs(d / base) < 0.0005 ? '±0' : (d > 0 ? '+' : '−') + Math.abs((d / base) * 100).toFixed(1) + '%'}</em></div>`;
+    const bar = (name, val, unit, fmt, invert) => {
+      const d = val - 1, good = invert ? -d : d, pct = PW.clamp(50 + d * 600, 4, 96);
+      return `<div class="cs-st"><span>${name}</span><b>${fmt(val)}${unit}</b><i><u style="width:${pct}%"></u></i><em class="${good > 0.0005 ? 'up' : good < -0.0005 ? 'dn' : ''}">${Math.abs(d) < 0.0005 ? '±0' : (d > 0 ? '+' : '−') + Math.abs(d * 100).toFixed(1) + '%'}</em></div>`;
     };
-    const kmh = (x) => Math.round(PW.Settings.speed(92 * x * 3.6));
+    const pc = (x) => (x * 100).toFixed(0) + '%', kmh = (x) => Math.round(PW.Settings.speed(92 * x * 3.6 * 1.03));
     $('csStats').innerHTML = `<h4>Car balance</h4>
-      ${bar('Top speed', f.vmax, 1, PW.Settings.get('units') === 'mph' ? ' mph' : ' km/h', kmh)}
-      ${bar('Cornering grip', f.grip, 1, '', (x) => (x * 100).toFixed(0) + '%')}
-      ${bar('Acceleration', f.acc, 1, '', (x) => (x * 100).toFixed(0) + '%')}
-      ${bar('Turn-in', f.steer, 1, '', (x) => (x * 100).toFixed(0) + '%')}
-      ${bar('Tyre wear', f.wear, 1, '', (x) => (x * 100).toFixed(0) + '%')}
-      <p class="muted">${def.name}: ${rec.wing <= 4 ? 'long straights, so trim the wings.' : rec.wing >= 8 ? 'twisty, so pile on the downforce.' : 'a mix of fast and slow, so a balanced car.'} The ★ marks the engineer's pick.</p>`;
+      ${bar('Top speed', f.vmax, PW.Settings.get('units') === 'mph' ? ' mph' : ' km/h', kmh)}
+      ${bar('Cornering grip', f.grip, '', pc)}
+      ${bar('Traction', f.acc, '', pc)}
+      ${bar('Turn-in', f.steer, '', pc)}
+      ${bar('Stability', f.stab, '', pc)}
+      ${bar('Braking', f.brake, '', pc)}
+      ${bar('Tyre wear', f.wear, '', pc, true)}
+      <p class="muted">${def.name}: ${rec.rw <= 15 ? 'long straights, so trim the wings.' : rec.rw >= 35 ? 'twisty, so pile on the downforce.' : 'a mix of fast and slow corners, so a balanced car.'} ★ marks the engineer's pick. Active aero flattens both wings on the straights whatever you choose.</p>`;
     $('csNote').textContent = SU.custom(id) ? 'Your setup is saved for this circuit.' : 'Using the recommended setup.';
   };
 
@@ -128,6 +184,7 @@
     PW.Drive.setupFx = fx;
     if (fx && P) P.wearMul = (P.wearMul || 1) * fx.wear;
     if (this.cfg && this.cfg.drive && PW.View3D.ok && PW.View3D.scene) this.setCam(PW.Settings.get('driveCam') || 'chase');
+    PW.Drive.onOvertake = () => this.flashDrive('OVERTAKE MODE · hold BOOST (Shift)', 'info', 1800);
     PW.Drive.onPenalty = (txt, warn) => this.flashDrive(txt, warn ? 'warn' : 'bad', 2600);
     this.react = null; this.lastPen = 0;
   };

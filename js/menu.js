@@ -291,7 +291,7 @@
     const cp = X(tr.x[lo], tr.y[lo]);
     g.fillStyle = '#ff2a1f'; g.shadowColor = '#ff2a1f'; g.shadowBlur = 16; g.beginPath(); g.arc(cp[0], cp[1], 6, 0, 7); g.fill(); g.shadowBlur = 0;
     g.fillStyle = '#5d6778'; g.textAlign = 'left'; g.fillText('S1', 10, h - 26); g.fillStyle = secCol[1]; g.fillText('S2', 30, h - 26); g.fillStyle = secCol[2]; g.fillText('S3', 50, h - 26);
-    g.fillStyle = '#2fd161'; g.fillText('DRS', 72, h - 26);
+    g.fillStyle = '#2fd161'; g.fillText('STRAIGHT MODE', 72, h - 26);
   };
 
   // ---------------------------------------------------------------- loading screen

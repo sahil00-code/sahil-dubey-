@@ -1051,3 +1051,24 @@ body.game.drive .lowerthird { top: 14px; bottom: auto; left: 50%; transform: tra
 body.game.drive.tt .lowerthird, body.game.drive.quali .lowerthird { top: 64px; }
 body.game.drive.quali .tt-hud { top: 58px; }
 @media (max-width: 860px), (max-height: 500px) { body.game.drive.quali .tt-hud { top: 50px; scale: 0.85; } }
+
+/* 2026 power unit: active aero, overtake boost, battery */
+.hud-wing .aero-col { display: flex; flex-direction: column; gap: 4px; }
+.hud-wing .ovt { font-size: 10px; font-weight: 900; letter-spacing: 1px; padding: 3px 8px; border-radius: 4px; border: 2px solid #3a2a2e; color: #4d586c; text-align: center; }
+.hud-wing .ovt.on { border-color: #b06bff; color: #e5d0ff; box-shadow: 0 0 10px rgba(176, 107, 255, 0.55); }
+.hud-wing .ovt.fire { background: #b06bff; color: #160628; border-color: #d9b8ff; }
+.hud-wing .ers { position: relative; width: 14px; height: 44px; background: #1a1d26; border: 1px solid #3a2a2e; display: flex; align-items: flex-end; }
+.hud-wing .ers i { display: block; width: 100%; background: linear-gradient(0deg, #1e8fff, #5fd3ff); transition: height 0.15s; }
+.hud-wing .ers.boost i { background: linear-gradient(0deg, #8a3bff, #d8a8ff); }
+.hud-wing .ers.clip i { background: #ff3341; }
+.hud-wing .ers small { position: absolute; bottom: -13px; left: 50%; transform: translateX(-50%); font-size: 8px; letter-spacing: 1px; color: #7d8799; font-weight: 800; }
+.touchpad button.bst { background: rgba(176, 107, 255, 0.35); font-size: 11px; align-self: flex-end; width: 56px; height: 56px; }
+.cs-tabs { display: flex; gap: 4px; margin: 0 0 12px; flex-wrap: wrap; }
+.cs-tabs button { border: 0; background: rgba(255, 255, 255, 0.05); color: #c3cbd8; font-weight: 800; font-style: italic; text-transform: uppercase; letter-spacing: 1px; font-size: 12px; padding: 8px 16px; transform: skewX(-14deg); display: flex; gap: 6px; align-items: center; }
+.cs-tabs button > * { transform: skewX(14deg); }
+.cs-tabs button.on { background: linear-gradient(180deg, #e10600, #8f0400); color: #fff; }
+.cs-group { display: flex; flex-direction: column; gap: 10px; }
+.cs-step { width: 30px; height: 30px; flex: none; border: 1px solid #4a1e22; background: #1a1013; color: #fff; font-size: 18px; font-weight: 900; border-radius: 4px; line-height: 1; cursor: pointer; }
+.cs-step:hover { background: var(--accent); }
+.cs-rows .cs-group .cs-row { padding: 8px 14px; }
+.hud-wing .drs { color: #4d586c; } .hud-wing .drs.on { color: #2fd161; background: rgba(47, 209, 97, 0.12); }

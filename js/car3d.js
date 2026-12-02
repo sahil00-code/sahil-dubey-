@@ -1,4 +1,6 @@
-// PITWALL — single-seater model: lofted fuselage and sidepods with painted
+// PITWALL — single-seater model to the 2026 rules: shorter 3.4 m wheelbase,
+// 1.9 m width, narrower tyres, active-aero front and rear wing flaps, no beam
+// wing and no front wheel covers. Lofted fuselage and sidepods with painted
 // liveries, thin multi-element aerofoil wings, lathe tyres with printed
 // sidewalls, spoked rims with glowing brake discs, halo, driver, mirrors,
 // suspension, T-cam, and a cockpit steering wheel.
@@ -113,9 +115,9 @@
       { x: 0.65, w: 0.35, top: 0.7, bot: 0.12, n: 3.2 },
       { x: 1.05, w: 0.29, top: 0.63, bot: 0.14, n: 3.0 },
       { x: 1.5, w: 0.22, top: 0.54, bot: 0.16, n: 2.8 },
-      { x: 2.1, w: 0.16, top: 0.43, bot: 0.17, n: 2.6 },
-      { x: 2.7, w: 0.11, top: 0.33, bot: 0.17, n: 2.4 },
-      { x: 3.12, w: 0.06, top: 0.25, bot: 0.17, n: 2.2 },
+      { x: 2.0, w: 0.16, top: 0.43, bot: 0.17, n: 2.6 },
+      { x: 2.55, w: 0.11, top: 0.33, bot: 0.17, n: 2.4 },
+      { x: 2.96, w: 0.06, top: 0.25, bot: 0.17, n: 2.2 },
     ], 84, 44);
     // sidepods: high inlet with an undercut beneath, squeezing in (coke bottle) and down (downwash) to the rear
     const pod = (side) => loft([
@@ -132,9 +134,9 @@
       for (let j = 0; j <= 32; j++) { const th = (j / 32) * Math.PI * 2, c = Math.cos(th), s = Math.sin(th); const zz = w * Math.sign(s) * Math.abs(s) ** (2 / n), yy = h * Math.sign(c) * Math.abs(c) ** (2 / n); j ? sh.lineTo(zz, yy) : sh.moveTo(zz, yy); }
       const g = new T.ShapeGeometry(sh, 4); g.rotateY(Math.PI / 2); g.translate(0.49, 0.465, side * 0.6); return g;
     };
-    const floor = extrude(shape([[1.3, 0.36], [0.6, 0.98], [-1.55, 1.0], [-2.3, 0.64], [-2.3, -0.64], [-1.55, -1.0], [0.6, -0.98], [1.3, -0.36]]), 0.025, 0.004);
+    const floor = extrude(shape([[1.2, 0.36], [0.6, 0.93], [-1.55, 0.95], [-2.25, 0.62], [-2.25, -0.62], [-1.55, -0.95], [0.6, -0.93], [1.2, -0.36]]), 0.025, 0.004);
     floor.rotateX(Math.PI / 2); floor.translate(0, 0.1, 0);
-    const edge = (side) => { const g = plate([[0.4, 0.0], [0.4, 0.05], [-1.5, 0.075], [-1.5, 0.0]], 0.01); g.translate(0, 0.085, side * 1.0); return g; };
+    const edge = (side) => { const g = plate([[0.4, 0.0], [0.4, 0.05], [-1.5, 0.075], [-1.5, 0.0]], 0.01); g.translate(0, 0.085, side * 0.95); return g; };
     const strake = plate([[0, 0], [-0.6, 0.0], [-0.6, 0.2], [0, 0.04]], 0.012);
     const halo = new T.TubeGeometry(new T.CatmullRomCurve3([
       new T.Vector3(-0.08, 0.7, 0.33), new T.Vector3(0.2, 0.9, 0.32), new T.Vector3(0.5, 0.95, 0.18), new T.Vector3(0.62, 0.955, 0),
@@ -150,19 +152,20 @@
       g.rotateX(Math.PI / 2);
       return g;
     };
-    // 2022-style curved endplates and a spoon rear wing
-    const epF = plate([[0.05, 0.02], [0.05, 0.2], [-0.12, 0.29], [-0.45, 0.31], [-0.62, 0.22], [-0.66, 0.02]], 0.012);
-    const epR = plate([[0.12, 0.36], [0.1, 0.98], [0.02, 1.1], [-0.55, 1.12], [-0.7, 1.0], [-0.72, 0.6], [-0.5, 0.36]], 0.014);
+    // 2026: simpler, squarer endplates; the rear wing loses its beam wing
+    const epF = plate([[0.04, 0.02], [0.04, 0.26], [-0.6, 0.3], [-0.64, 0.02]], 0.012);
+    const epR = plate([[0.1, 0.4], [0.1, 1.06], [-0.66, 1.1], [-0.7, 0.62], [-0.46, 0.4]], 0.014);
+    // in-wash boards ahead of the sidepods (replace the 2022 wheel covers)
+    const board = plate([[0, 0.08], [0.32, 0.12], [0.36, 0.36], [0.02, 0.4]], 0.01);
     GEO = {
       fus, podL: pod(1), podR: pod(-1), inletL: inlet(1), inletR: inlet(-1), floor, edgeL: edge(1), edgeR: edge(-1), strake, halo, pillar,
-      tyreF: tyre(0.35), tyreR: tyre(0.42),
+      tyreF: tyre(0.31), tyreR: tyre(0.38), board,
       rim: new T.CylinderGeometry(0.236, 0.236, 0.3, 28, 1, true).rotateX(Math.PI / 2),
       rimFace: new T.CircleGeometry(0.237, 32), disc: new T.CircleGeometry(0.17, 20),
       deflector: new T.TorusGeometry(0.43, 0.012, 4, 20, 1.1),
-      fw1: wingEl(0.44, 0.06, 0.06, 1.96, 0.03, 0.05, 0.05), fw2: wingEl(0.3, 0.07, 0.08, 1.94, 0.28, 0.09, 0.08),
-      fw3: wingEl(0.24, 0.07, 0.08, 1.9, 0.5, 0.13, 0.1), fw4: wingEl(0.2, 0.07, 0.08, 1.86, 0.72, 0.17, 0.12),
-      rw1: wingEl(0.36, 0.08, 0.06, 1.0, 0.12, 0, 0, 0.12), rw2: wingEl(0.27, 0.07, 0.07, 0.98, 0.0, 0, 0, 0.1),
-      beam1: wingEl(0.2, 0.08, 0.05, 0.86, 0.12), beam2: wingEl(0.16, 0.08, 0.05, 0.84, 0.45),
+      fw1: wingEl(0.42, 0.06, 0.06, 1.84, 0.03, 0.04, 0.03), fw2: wingEl(0.28, 0.07, 0.08, 1.82, 0.26, 0.06, 0.04),
+      fw3: wingEl(0.24, 0.07, 0.08, 1.8, 0.48, 0.06, 0.03), fw4: wingEl(0.2, 0.07, 0.08, 1.78, 0.7, 0.07, 0.03),
+      rw1: wingEl(0.38, 0.08, 0.06, 1.02, 0.1, 0, 0, 0.03), rw2: wingEl(0.3, 0.07, 0.07, 1.0, 0.0, 0, 0, 0.02),
       epF, epR,
       airInlet: (() => { const sh = new T.Shape(); sh.moveTo(0, 0.07); sh.lineTo(0.09, -0.06); sh.lineTo(-0.09, -0.06); sh.closePath(); const g = new T.ShapeGeometry(sh); g.rotateY(Math.PI / 2); return g; })(),
       cockpit: (() => { const g = new T.CircleGeometry(1, 28); g.rotateX(-Math.PI / 2); g.scale(0.36, 1, 0.24); return g; })(),
@@ -354,26 +357,28 @@
     add(G.inletL, S.black, 0, 0, 0, body, false); add(G.inletR, S.black, 0, 0, 0, body, false);
     add(G.floor, S.carbon, 0, 0, 0);
     add(G.edgeL, S.carbon, 0, 0, 0, detail, false); add(G.edgeR, S.carbon, 0, 0, 0, detail, false);
-    add(G.diffuser, S.carbon, -2.2, 0.19, 0, detail, false).rotation.z = 0.22;
+    add(G.diffuser, S.carbon, -2.18, 0.17, 0, detail, false).rotation.z = 0.15;
     [-0.42, 0, 0.42].forEach((z) => add(G.strake, S.carbon, -1.95, 0.1, z, detail, false));
     add(G.airInlet, S.black, -0.43, 0.98, 0, detail, false);
     add(G.cockpit, S.black, 0.42, 0.705, 0, body, false);
     add(G.halo, S.carbon, 0, 0, 0);
     add(G.pillar, S.carbon, 0, 0, 0, detail, false);
-    add(G.pitot, S.carbon, 3.22, 0.22, 0, detail, false);
+    add(G.pitot, S.carbon, 3.06, 0.22, 0, detail, false);
+    [1, -1].forEach((sd) => add(G.board, S.carbon, 0.9, 0, sd * 0.78, detail, false));
     [0.21, -0.21].forEach((z) => add(G.pad, M.accent, 0.02, 0.76, z, detail, false));
     // front wing: four thin elements sweeping up to the endplates
-    const fw = new T.Group(); fw.position.set(3.38, 0, 0); body.add(fw);
-    add(G.fw1, S.carbon, 0, 0.075, 0, fw); add(G.fw2, M.paint, -0.3, 0.12, 0, fw, false);
-    add(G.fw3, M.accent, -0.48, 0.18, 0, fw, false); add(G.fw4, M.paint, -0.64, 0.245, 0, fw, false);
-    add(G.epF, S.carbon, -0.02, 0, 0.99, fw, false); add(G.epF, S.carbon, -0.02, 0, -0.99, fw, false);
+    const fw = new T.Group(); fw.position.set(3.22, 0, 0); body.add(fw);
+    add(G.fw1, S.carbon, 0, 0.075, 0, fw); add(G.fw2, M.paint, -0.28, 0.12, 0, fw, false);
+    // active aero: the two upper elements pivot flat on the straights ("straight mode")
+    const fflap = new T.Group(); fflap.position.set(-0.44, 0.17, 0); fw.add(fflap);
+    add(G.fw3, M.accent, 0, 0.0, 0, fflap, false); add(G.fw4, M.paint, -0.16, 0.06, 0, fflap, false);
+    add(G.epF, S.carbon, -0.02, 0, 0.93, fw, false); add(G.epF, S.carbon, -0.02, 0, -0.93, fw, false);
     add(G.pylon, S.carbon, -0.52, 0.27, 0.08, fw, false); add(G.pylon, S.carbon, -0.52, 0.27, -0.08, fw, false);
-    // rear wing: spoon main plane with drooping tips, DRS flap, beam wing, swan neck
+    // rear wing: flat main plane, active-aero flap, swan neck (no beam wing in 2026)
     const rw = new T.Group(); rw.position.set(-2.06, 0, 0); body.add(rw);
     add(G.rw1, M.paint, 0, 0.88, 0, rw);
     const flap = new T.Group(); flap.position.set(-0.28, 1.0, 0); rw.add(flap);
     add(G.rw2, M.accent, 0, 0, 0, flap, false);
-    add(G.beam1, S.carbon, -0.1, 0.44, 0, rw, false); add(G.beam2, S.carbon, -0.28, 0.5, 0, rw, false);
     add(G.epR, M.paint, 0, 0, 0.51, rw); add(G.epR, M.paint, 0, 0, -0.51, rw);
     add(G.swan, S.carbon, -0.12, 0.66, 0.05, rw, false); add(G.swan, S.carbon, -0.12, 0.66, -0.05, rw, false);
     const lightM = new T.MeshBasicMaterial({ color: 0x220000 });
@@ -390,21 +395,18 @@
     add(G.tcam, new T.MeshStandardMaterial({ color: car.id % 2 === 0 ? 0xffd23f : 0x111111, roughness: 0.4 }), -0.5, 1.1, 0, detail, false);
     // wheels
     const wheels = [], discs = [];
-    [[1.85, 0.84, 0], [1.85, -0.84, 0], [-1.62, 0.8, 1], [-1.62, -0.8, 1]].forEach(([x, z, rear]) => {
+    [[1.78, 0.79, 0], [1.78, -0.79, 0], [-1.62, 0.76, 1], [-1.62, -0.76, 1]].forEach(([x, z, rear]) => {
       const pivot = new T.Group(); pivot.position.set(x, 0.36, z); root.add(pivot);
       const w = new T.Group(); pivot.add(w);
       const fine = new T.Group(); w.add(fine);
       const tyre = new T.Mesh(rear ? G.tyreR : G.tyreF, S.rubber); tyre.castShadow = true; w.add(tyre);
-      const hw = (rear ? 0.42 : 0.35) / 2 + 0.002, rings = [];
+      const hw = (rear ? 0.38 : 0.31) / 2 + 0.002, rings = [];
       [1, -1].forEach((sd) => { const rg = new T.Mesh(G.ring, S.tyre.M); rg.position.z = sd * hw; if (sd < 0) rg.rotation.y = Math.PI; fine.add(rg); rings.push(rg); });
-      const rim = new T.Mesh(G.rim, S.rim); rim.scale.z = rear ? 1.3 : 1.1; fine.add(rim);
-      const face = new T.Mesh(G.rimFace, S.rimFace); face.position.z = Math.sign(z) * (rear ? 0.19 : 0.16); if (z < 0) face.rotation.y = Math.PI; fine.add(face);
+      const rim = new T.Mesh(G.rim, S.rim); rim.scale.z = rear ? 1.18 : 0.98; fine.add(rim);
+      const face = new T.Mesh(G.rimFace, S.rimFace); face.position.z = Math.sign(z) * (rear ? 0.17 : 0.14); if (z < 0) face.rotation.y = Math.PI; fine.add(face);
       const dm = new T.MeshStandardMaterial({ color: 0x2a2a2a, emissive: 0xff4a10, emissiveIntensity: 0, metalness: 0.7, roughness: 0.4 });
       const disc = new T.Mesh(G.disc, dm); disc.position.z = Math.sign(z) * (rear ? 0.12 : 0.1); if (z < 0) disc.rotation.y = Math.PI; fine.add(disc);
       discs.push(dm);
-      if (!rear) { // wheel-wake deflector arcing over the front tyre (turns with the wheel, doesn't spin)
-        const d = new T.Mesh(G.deflector, S.carbon); d.rotation.z = Math.PI / 2 - 0.55; d.position.z = Math.sign(z) * 0.05; pivot.add(d);
-      }
       wheels.push({ pivot, w, tyre, rings, fine, front: !rear });
       // wishbones and push/pull rods
       const hub = new T.Vector3(x, 0.36, z);
@@ -419,8 +421,8 @@
     });
     const visorMesh = detail.children.find((o) => o.material === S.visor);
     const roles = new Map([[M.paint, 'paint'], [M.accent, 'accent'], [S.carbon, 'carbon'], [S.black, 'black'], [S.mirror, 'mirror']]);
-    consolidate(root, body, detail, (mat) => roles.get(mat), new Set([flap]));
-    return { root, body, detail, flap, wheels, discs, lightM, tyreKey: 'M', helm, visor: visorMesh, setCompound(c) { if (this.tyreKey !== c) { this.tyreKey = c; for (const wh of wheels) wh.rings.forEach((r) => (r.material = S.tyre[c])); } } };
+    consolidate(root, body, detail, (mat) => roles.get(mat), new Set([flap, fflap]));
+    return { root, body, detail, flap, fflap, aero: 0, wheels, discs, lightM, tyreKey: 'M', helm, visor: visorMesh, setCompound(c) { if (this.tyreKey !== c) { this.tyreKey = c; for (const wh of wheels) wh.rings.forEach((r) => (r.material = S.tyre[c])); } } };
   };
 
   // cockpit steering wheel with a live display
@@ -455,7 +457,7 @@
         c.fillStyle = '#05070a'; c.fillRect(0, 0, 256, 128);
         c.fillStyle = '#ffd23f'; c.font = '700 70px JetBrains Mono, monospace'; c.textAlign = 'center'; c.fillText(String(tel.gear), 128, 82);
         c.font = '600 26px JetBrains Mono, monospace'; c.fillStyle = '#fff'; c.textAlign = 'left'; c.fillText(Math.round(tel.kmh), 10, 40);
-        c.textAlign = 'right'; c.fillStyle = extra.drs ? '#2fd161' : '#445'; c.fillText('DRS', 246, 40);
+        c.textAlign = 'right'; c.fillStyle = extra.drs ? '#2fd161' : '#445'; c.fillText('AERO', 246, 40);
         c.fillStyle = '#9aa4b5'; c.font = '600 20px JetBrains Mono, monospace'; c.textAlign = 'left'; c.fillText(extra.pos, 10, 116);
         c.textAlign = 'right'; c.fillText(extra.lap, 246, 116);
         dt.needsUpdate = true;

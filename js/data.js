@@ -20,7 +20,7 @@ window.PW = window.PW || {};
   PW.CIRCUITS = [
     {
       id: 'porto', name: 'Porto Azul', place: 'Coastal street circuit', length: 5100, pitLoss: 21.0, abrasion: 1.0, grip: 36,
-      blurb: 'Tight harbour hairpins, two long DRS straights. Overtaking is possible but track position is king.',
+      blurb: 'Tight harbour hairpins, two long straight-mode zones. Overtaking is possible but track position is king.',
       points: [[10, 80], [40, 80], [70, 80], [88, 78], [92, 65], [80, 55], [65, 58], [55, 50], [60, 35], [78, 30], [90, 20], [80, 8], [55, 10], [35, 15], [25, 28], [30, 42], [20, 55], [8, 62]],
     },
     {
@@ -71,7 +71,7 @@ window.PW = window.PW || {};
     },
     {
       id: 'abudhabi', real: true, flag: '🇦🇪', name: 'Abu Dhabi', place: 'Yas Marina · twilight finale', length: 5281, pitLoss: 22, abrasion: 0.85, grip: 18.9, nightRace: 'dusk',
-      blurb: 'The season finale from sunset into night: two long DRS straights, the banked turn 9 and the marina section under the hotel.',
+      blurb: 'The season finale from sunset into night: two long straight-mode zones, the banked turn 9 and the marina section under the hotel.',
       points: [[22,82],[36,82],[42,80],[44,75],[42,70],[46,66],[53,64],[70,50],[86,36],[91,28],[89,20],[83,19],[70,26],[55,36],[42,46],[35,52],[31,58],[33,64],[29,68],[31,72],[25,74],[17,75],[13,78],[16,82]],
     },
     {
@@ -81,7 +81,7 @@ window.PW = window.PW || {};
     },
     {
       id: 'melbourne', real: true, flag: '🇦🇺', name: 'Albert Park', place: 'Melbourne · lakeside park circuit', length: 5278, pitLoss: 19, abrasion: 0.95, grip: 20.6, 
-      blurb: 'Fast and flowing around the lake: the turn 1-2 chicane, quick esses at 9-10 and four DRS zones. Safety cars are common.',
+      blurb: 'Fast and flowing around the lake: the turn 1-2 chicane, quick esses at 9-10 and four straight-mode zones. Safety cars are common.',
       points: [[20,80],[38,80],[55,80],[62,79],[66,75],[70,78],[76,74],[78,66],[79,50],[80,38],[76,30],[70,22],[60,16],[48,14],[35,14],[28,16],[24,22],[18,30],[15,42],[14,52],[18,58],[14,64],[16,72],[18,77]],
     },
     {

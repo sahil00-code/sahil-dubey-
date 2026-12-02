@@ -5,9 +5,9 @@
   const D = (PW.Drive = {
     active: false, assist: 'medium', keys: {}, touch: {},
     input: { thr: 0, brk: 0, steer: 0, hasSteer: false },
-    hud: { off: false, drs: false, tow: false, spun: false, impact: 0, wall: false },
+    hud: { off: false, drs: false, tow: false, spun: false, impact: 0, wall: false, soc: 0.8, boost: false, ovt: false, clip: false },
   });
-  const WB = 3.6; // wheelbase (m)
+  const WB = 3.4; // wheelbase (m), 2026 rules
 
   window.addEventListener('keydown', (e) => {
     D.keys[e.code] = true;
@@ -26,6 +26,7 @@
     const k = D.keys, t = D.touch, I = D.input;
     let thr = k.ArrowUp || k.KeyW || t.gas ? 1 : 0;
     let brk = k.ArrowDown || k.KeyS || t.brake ? 1 : 0;
+    let boost = k.ShiftLeft || k.ShiftRight || k.KeyE || k.KeyX || t.boost ? 1 : 0;
     let st = (k.ArrowRight || k.KeyD || t.right ? 1 : 0) - (k.ArrowLeft || k.KeyA || t.left ? 1 : 0);
     let analog = false;
     try {
@@ -39,6 +40,7 @@
         if (lt > 0.05) brk = Math.max(brk, lt);
         if (gp.buttons[0] && gp.buttons[0].pressed) thr = 1;
         if (gp.buttons[1] && gp.buttons[1].pressed) brk = 1;
+        if ((gp.buttons[2] && gp.buttons[2].pressed) || (gp.buttons[5] && gp.buttons[5].pressed)) boost = 1;
       }
     } catch (e) { /* gamepad API unavailable */ }
     const tu = D.tune || { steer: 1, accel: 1, brake: 1 };
@@ -50,6 +52,7 @@
       I.steer += PW.clamp(st - I.steer, -dt * rate, dt * rate);
     }
     I.hasSteer = Math.abs(st) > 0.05;
+    I.boost = !!boost;
   };
 
   D.place = function (c) {
@@ -73,15 +76,28 @@
     const kf = PW.clamp(R.refLap / c.target, 0.55, 1.04);
     const off = Math.abs(lat) > 7.6;
     const su = D.setupFx || { grip: 1, vmax: 1, acc: 1, steer: 1 }; // car setup from the garage
-    const grip = race.def.grip * kf * kf * (off ? 0.55 : 1) * su.grip;
+    const grip = race.def.grip * kf * kf * (off ? 0.55 : 1) * su.grip * (1 + ((su.stab || 1) - 1) * 0.25);
     let thr = I.thr, brk = I.brk;
 
-    // DRS + slipstream
+    // 2026 rules: active aero ("straight mode") for everyone in the straight zones,
+    // a battery that is drained by deployment and refilled under braking, and an
+    // Overtake mode unlocked by being within a second of the car ahead at a zone.
     const ss = s0;
-    const inZone = tr.zones.some((z) => ss > z.s0 && ss < z.s1);
-    H.drs = race.flag === 'green' && race.leaderLap >= 2 && inZone && c.aheadGapT < 1.0;
-    H.tow = race.flag === 'green' && c.aheadGapT < 0.9 && c.aheadGap > 7 && Math.abs(k) < 1 / 400;
-    const vmax = 92 * kf * su.vmax * (H.drs ? 1.035 : 1) * (H.tow ? 1.02 : 1);
+    const zone = tr.zones.find((z) => ss > z.s0 && ss < z.s1);
+    const green = race.flag === 'green';
+    H.drs = green && !!zone;
+    H.tow = green && c.aheadGapT < 0.9 && c.aheadGap > 7 && Math.abs(k) < 1 / 400;
+    if (c.soc == null) c.soc = race.cfg.timeTrial ? 1 : 0.8;
+    if (zone && c.ovtZone !== zone) { // detection point at the start of each zone
+      c.ovtZone = zone;
+      if (green && race.leaderLap >= 1 && c.aheadGapT < 1.0 && !race.cfg.timeTrial) { c.ovtUntil = c.dist + tr.L * 0.5; D.onOvertake && D.onOvertake(); }
+    }
+    if (!zone && c.ovtZone && PW.mod(ss - c.ovtZone.s1, tr.L) > 30) c.ovtZone = null;
+    H.ovt = (c.ovtUntil || -1) > c.dist;
+    H.boost = I.boost && c.soc > 0.02 && green;
+    H.clip = c.soc <= 0.02;
+    const ers = H.clip ? 0.8 : H.boost ? (H.ovt ? 1.22 : 1.14) : 1; // electrical share of the power
+    const vmax = 92 * kf * su.vmax * (H.drs ? 1.03 : 1) * (H.tow ? 1.02 : 1) * (H.clip ? 0.95 : H.boost ? (H.ovt ? 1.04 : 1.025) : 1);
 
     // assists
     const assistCost = D.assist === 'full' ? 0.965 : D.assist === 'medium' ? 0.985 : 1; // assists are safe, not fast
@@ -111,10 +127,14 @@
     }
 
     // longitudinal
-    let acc = thr * (16 * su.acc * (1 - v / vmax) + 1) * kf * kf - brk * 42 * (off ? 0.55 : 1) - (1 - thr) * (0.0006 * v * v + 0.4);
+    let acc = thr * (16 * su.acc * ers * (1 - v / vmax) + 1) * kf * kf - brk * 42 * (su.brake || 1) * (off ? 0.55 : 1) - (1 - thr) * (0.0006 * v * v + 0.4);
     if (off) acc -= 3 + v * 0.07;
     if (c.fuel <= 0) acc -= 1.2;
     v = Math.max(0, v + acc * dt);
+    // battery: deploy on throttle (boost burns it 3x, less in Overtake mode), harvest under braking and lift-off
+    const drain = thr * (0.011 + (H.boost ? (H.ovt ? 0.02 : 0.03) : 0)), harvest = brk * 0.07 + (thr < 0.1 && v > 20 ? 0.012 : 0);
+    c.soc = PW.clamp(c.soc + (harvest - drain) * dt, 0, 1);
+    H.soc = c.soc;
 
     // kinematics in track coordinates
     const sdot = (v * Math.cos(psi)) / Math.max(0.2, 1 - k * lat);
