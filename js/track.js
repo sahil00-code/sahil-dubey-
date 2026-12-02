@@ -173,6 +173,25 @@
       miny = Math.min(miny, y[i]); maxy = Math.max(maxy, y[i]);
     }
     T.bbox = { minx, miny, maxx, maxy };
+
+    // Elevation: flat everywhere except a bridge where a figure-8 crosses itself.
+    T.elev = () => 0;
+    if (def.bridge) {
+      const bx = def.bridge.pt[0] * scale, by = def.bridge.pt[1] * scale, near = [];
+      for (let i = 0; i < K; i++) if (Math.hypot(x[i] - bx, y[i] - by) < 30) near.push(i);
+      const passes = []; // group consecutive samples into passes
+      for (const i of near) { const g = passes[passes.length - 1]; if (g && i - g[g.length - 1] < 20) g.push(i); else passes.push([i]); }
+      const pass = passes[Math.min(passes.length - 1, (def.bridge.pass || 2) - 1)];
+      let bi = pass[0], bd = Infinity;
+      for (const i of pass) { const d = Math.hypot(x[i] - bx, y[i] - by); if (d < bd) { bd = d; bi = i; } }
+      const sb = bi * ds, h = def.bridge.h || 7.5, span = def.bridge.span || 300;
+      T.bridgeS = sb; T.bridgeSpan = span; T.bridgeH = h;
+      T.elev = (s) => {
+        let d = Math.abs(PW.mod(s - sb + L / 2, L) - L / 2);
+        const t = PW.clamp((d - span * 0.18) / (span * 0.82), 0, 1);
+        return h * (1 - t * t * (3 - 2 * t));
+      };
+    }
     return T;
   };
 })(window.PW);

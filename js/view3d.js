@@ -24,6 +24,9 @@
     silverstone: { grass: ['#679845', '#477a30'], trees: 'round', leaf: [0x3f7a33, 0x4d8a3a], sea: false, city: false, hills: 0x93a6b6, snow: false },
     monaco: { grass: ['#5f8f3c', '#3e6b28'], trees: 'round', leaf: [0x3d7a3a, 0x5a8f3a, 0x2f6a2a], sea: true, city: true, hills: 0x9a8f7c, snow: false },
     interlagos: { grass: ['#6c9b47', '#4a7b33'], trees: 'round', leaf: [0x3f7a33, 0x2f6a2a, 0x5a8f3a], sea: false, city: true, hills: 0x7f907a, snow: false },
+    suzuka: { grass: ['#5f9440', '#40702c'], trees: 'round', leaf: [0x2f6a2a, 0x3f7a33, 0x4d7f2f], sea: false, city: false, hills: 0x6f8a78, snow: false },
+    singapore: { grass: ['#5f8f3c', '#3e6b28'], trees: 'round', leaf: [0x2f6a2a, 0x3d7a3a], sea: true, city: true, hills: 0x5d6b7a, snow: false },
+    abudhabi: { grass: ['#c9b27c', '#b39a63'], trees: 'round', leaf: [0x4f7a3a, 0x6b8f3f], sea: true, city: true, hills: 0xc2a97a, snow: false },
     sakura: { grass: ['#6c9b47', '#4a7b33'], trees: 'cherry', leaf: [0xf2a7c3, 0xf7c4d6, 0xe98fb3, 0x4f8a3a], sea: false, city: false, hills: 0x6e8a78, snow: false, torii: true },
   };
   const QUALITY = {
@@ -129,6 +132,8 @@
     V.groundMat = ground.material;
 
     // ---- geometry helpers ----
+    const E = tr.elev;
+    V.E = E;
     const ribbon = (s0, s1, step, la, lb, ya, yb, mat, uLen = 20, opts = {}) => {
       // keep winding front-facing from above (left edge must be the smaller offset),
       // otherwise double-sided materials flip the normal and the surface renders black
@@ -139,7 +144,8 @@
       for (let s = s0; ; s += step) {
         const ss = Math.min(s, s1);
         const A = P(ss, typeof la === 'function' ? la(ss) : la), B = P(ss, typeof lb === 'function' ? lb(ss) : lb);
-        pos.push(A.x, ya, A.z, B.x, yb, B.z); uv.push(ss / uLen, 0, ss / uLen, 1); nor.push(0, 1, 0, 0, 1, 0);
+        const e = E(ss);
+        pos.push(A.x, ya + e, A.z, B.x, yb + e, B.z); uv.push(ss / uLen, 0, ss / uLen, 1); nor.push(0, 1, 0, 0, 1, 0);
         if (n > 0) { const i = 2 * n; idx.push(i - 2, i - 1, i, i - 1, i + 1, i); }
         n++;
         if (ss >= s1) break;
@@ -157,7 +163,8 @@
       let n = 0;
       for (let s = s0; ; s += step) {
         const ss = Math.min(s, s1), A = P(ss, typeof lat === 'function' ? lat(ss) : lat);
-        pos.push(A.x, y0, A.z, A.x, y0 + h, A.z); uv.push(ss / uLen, 0, ss / uLen, 1);
+        const e = E(ss);
+        pos.push(A.x, y0 + e, A.z, A.x, y0 + h + e, A.z); uv.push(ss / uLen, 0, ss / uLen, 1);
         if (n > 0) { const i = 2 * n; idx.push(i - 2, i, i - 1, i - 1, i, i + 1); }
         n++;
         if (ss >= s1) break;
@@ -320,14 +327,26 @@
       g.beginPath(); g.moveTo(0, 0); g.lineTo(64, 64); g.moveTo(64, 0); g.lineTo(0, 64); g.stroke();
     });
     const fenceM = new T.MeshStandardMaterial({ map: fenceT, transparent: true, alphaTest: 0.35, side: T.DoubleSide, metalness: 0.6, roughness: 0.4 });
-    const barrier = (s0, s1, lat) => {
+    const barrier = (s0, s1, lat0) => {
+      const lat = (q) => (E(q) > 0.4 ? Math.sign(lat0) * 9.6 : lat0); // on the bridge the wall is the deck edge
       // ads face the racing surface; the far side of the wall is plain concrete
-      const faceIsBack = lat > 0;
+      const faceIsBack = lat0 > 0;
       wall(s0, s1, 5, lat, 0, 1.2, adMat(faceIsBack ? T.BackSide : T.FrontSide), 120);
       wall(s0, s1, 5, lat, 0, 1.2, faceIsBack ? backF : backB, 120);
-      const fence = wall(s0, s1, 5, lat + Math.sign(lat) * 0.3, 1.2, 3.2, fenceM, 1.6);
+      const fence = wall(s0, s1, 5, (q) => lat(q) + Math.sign(lat0) * 0.3, 1.2, 3.2, fenceM, 1.6);
       const fu = fence.geometry.attributes.uv; for (let i = 0; i < fu.count; i++) fu.setY(i, fu.getY(i) * 2); fu.needsUpdate = true;
     };
+    if (tr.bridgeS != null) { // concrete deck, sides and pillars under the elevated section
+      const sb = tr.bridgeS, sp = tr.bridgeSpan * 0.75, deckM = new T.MeshStandardMaterial({ color: 0x9da3ab, roughness: 0.85, side: T.DoubleSide });
+      ribbon(sb - sp, sb + sp, 3, -9.8, 9.8, -1.0, -1.0, deckM, 10);
+      wall(sb - sp, sb + sp, 3, 9.8, -1.0, 1.0, deckM, 10); wall(sb - sp, sb + sp, 3, -9.8, -1.0, 1.0, deckM, 10);
+      const bannerT = Gx.tex(512, 64, (g) => { g.fillStyle = '#e10600'; g.fillRect(0, 0, 512, 64); g.fillStyle = '#fff'; g.font = '900 italic 40px Titillium Web, Arial'; g.textAlign = 'center'; g.fillText('PITWALL  ·  CROSSOVER', 256, 46); }, { repeat: false });
+      [-1, 1].forEach((side) => { const q = P(sb, side * 9.9), bm = new T.Mesh(new T.PlaneGeometry(26, 1.6), new T.MeshStandardMaterial({ map: bannerT, side: T.DoubleSide })); bm.position.set(q.x, E(sb) - 1.6, q.z); bm.rotation.y = -q.h; scene.add(bm); });
+      for (const off of [-26, 26, -60, 60]) for (const lat of [-6, 6]) {
+        const s = sb + off, hgt = E(s) - 1.0; if (hgt < 1) continue;
+        const q = P(s, lat), pil = new T.Mesh(new T.BoxGeometry(1.4, hgt, 1.4), deckM); pil.position.set(q.x, hgt / 2, q.z); pil.castShadow = true; scene.add(pil);
+      }
+    }
     barrier(0, Lm, -ps * 17);
     barrier(pIn + pLen + 70, Lm + pIn - 70, ps * 17);
     const postN = Math.floor(Lm / 8);
@@ -337,6 +356,7 @@
       const s = i * 8;
       [-ps * 17.3, ps * 17.3].forEach((lat) => {
         if (lat === ps * 17.3 && PW.mod(s - (pIn - 70), Lm) < pLen + 140) return;
+        if (E(s) > 0.4) return;
         const q = P(s, lat); m4.compose(v3.set(q.x, 2.2, q.z), qn.identity(), s3.set(1, 1, 1)); posts.setMatrixAt(pn++, m4);
       });
     }
@@ -551,7 +571,7 @@
       const k = tr.kap[Math.floor(s / tr.ds) % tr.K];
       const side = Math.abs(k) > 1 / 400 ? -Math.sign(k) : (i % 2 ? 1 : -1);
       const q = P(s, side * (19.5 + rnd() * 5)); // between the catch fence and the grandstands (which start ~32 m out)
-      V.spots.push({ s, x: q.x, y: 5.5 + rnd() * 8, z: q.z });
+      V.spots.push({ s, x: q.x, y: 5.5 + rnd() * 8 + E(s), z: q.z });
     }
     V.spot = null;
     V.focusId = race.player ? race.player.id : 0;
@@ -653,7 +673,7 @@
       if (R) m.lat = R.lat; else if (manual) m.lat = c.dlat; else m.lat += (target - m.lat) * (c.state === 'pit' ? 1 : Math.min(1, simDt * 1.6));
       const q = V.P(s, m.lat);
       const pv = PW.Crew.carVisual(c);
-      m.root.position.set(q.x, pv ? pv.lift : 0, q.z);
+      m.root.position.set(q.x, (pv ? pv.lift : 0) + V.E(s), q.z);
       if (pv || m.wasOff) { m.wasOff = !!pv; m.wheels.forEach((wh, i) => (wh.w.visible = !(pv && pv.off[i]))); }
       const yaw = R ? R.yaw : q.h + (manual ? c.psi : 0) + (c.state === 'dnf' ? 0.9 : 0);
       m.yaw = yaw; m.root.rotation.y = -yaw;
@@ -685,24 +705,24 @@
       // particles near the camera
       if (dCam < 220 && pDt > 0 && c.state !== 'fin') {
         const cy = Math.cos(yaw), sy = Math.sin(yaw);
-        const toW = (lx, lz) => [q.x + lx * cy - lz * sy, q.z + lx * sy + lz * cy];
+        const toW = (lx, lz) => [q.x + lx * cy - lz * sy, q.z + lx * sy + lz * cy], ey = m.root.position.y;
         if (w > 0.12 && v > 15) { // rooster-tail spray
           const nE = Math.min(4, (v / 25) * w * 3 * V.Q.particles * pDt * 30);
           for (let i = 0; i < nE; i++) {
             const [x, z] = toW(-1.8, rnd() < 0.5 ? 0.8 : -0.8);
-            V.smoke.emit(x, 0.5, z, -cy * v * 0.25 + (rnd() - 0.5) * 3, 1.5 + rnd() * 2, -sy * v * 0.25 + (rnd() - 0.5) * 3, 0.9 + rnd() * 0.6, 1.2, 4.5, 0.18 * w + 0.05, 0.75, 0.78, 0.82, 0.94, 0);
+            V.smoke.emit(x, ey + 0.5, z, -cy * v * 0.25 + (rnd() - 0.5) * 3, 1.5 + rnd() * 2, -sy * v * 0.25 + (rnd() - 0.5) * 3, 0.9 + rnd() * 0.6, 1.2, 4.5, 0.18 * w + 0.05, 0.75, 0.78, 0.82, 0.94, 0);
           }
         }
         if (m.brk > 0.9 && v > 45 && rnd() < 0.25 * (c.wear > 70 ? 2 : 1)) { // lock-up smoke
           const [x, z] = toW(1.8, rnd() < 0.5 ? 0.84 : -0.84);
-          V.smoke.emit(x, 0.3, z, -cy * 6, 0.8, -sy * 6, 1.2, 0.6, 3.5, 0.45, 0.9, 0.9, 0.92, 0.96, -0.4);
+          V.smoke.emit(x, ey + 0.3, z, -cy * 6, 0.8, -sy * 6, 1.2, 0.6, 3.5, 0.45, 0.9, 0.9, 0.92, 0.96, -0.4);
         }
         if ((manual && PW.Drive.hud.off) || (c.state === 'dnf' && race.t - c.dnfT < 3)) { // dust
-          for (let i = 0; i < 2; i++) { const [x, z] = toW(-1.6, (rnd() - 0.5) * 1.6); V.smoke.emit(x, 0.3, z, (rnd() - 0.5) * 4, 1 + rnd() * 2, (rnd() - 0.5) * 4, 1.5, 1, 3, 0.4, 0.62, 0.52, 0.38, 0.95, 0); }
+          for (let i = 0; i < 2; i++) { const [x, z] = toW(-1.6, (rnd() - 0.5) * 1.6); V.smoke.emit(x, ey + 0.3, z, (rnd() - 0.5) * 4, 1 + rnd() * 2, (rnd() - 0.5) * 4, 1.5, 1, 3, 0.4, 0.62, 0.52, 0.38, 0.95, 0); }
         }
         if (v > 72 && Math.abs(k) < 1 / 500 && w < 0.2 && rnd() < 0.06) { // skid-block sparks
           const [x, z] = toW(-1.2 + rnd() * 1.6, (rnd() - 0.5) * 1.2);
-          for (let i = 0; i < 6; i++) V.sparks.emit(x, 0.05, z, -cy * (8 + rnd() * 12) + (rnd() - 0.5) * 6, 1 + rnd() * 3, -sy * (8 + rnd() * 12) + (rnd() - 0.5) * 6, 0.25 + rnd() * 0.35, 0.09, 0, 1, hdr ? 9 : 1, hdr ? 3.5 : 0.7, hdr ? 0.8 : 0.2, 0.97, 9.8);
+          for (let i = 0; i < 6; i++) V.sparks.emit(x, ey + 0.05, z, -cy * (8 + rnd() * 12) + (rnd() - 0.5) * 6, 1 + rnd() * 3, -sy * (8 + rnd() * 12) + (rnd() - 0.5) * 6, 0.25 + rnd() * 0.35, 0.09, 0, 1, hdr ? 9 : 1, hdr ? 3.5 : 0.7, hdr ? 0.8 : 0.2, 0.97, 9.8);
         }
       }
     }
@@ -712,7 +732,7 @@
       V.ghost.root.visible = !!g;
       if (g) {
         const q = V.P(g.dist, g.lat), pm = V.cars.get(race.player.id);
-        V.ghost.root.position.set(q.x, 0, q.z); V.ghost.root.rotation.y = -(q.h + g.psi);
+        V.ghost.root.position.set(q.x, V.E(g.dist), q.z); V.ghost.root.rotation.y = -(q.h + g.psi);
         V.ghost.spin = (V.ghost.spin || 0) + (g.speed * simDt) / 0.36;
         for (const wh of V.ghost.wheels) wh.w.rotation.z = -V.ghost.spin;
         const near = pm.root.position.distanceTo(V.ghost.root.position);
@@ -726,7 +746,7 @@
     const scDist = rp ? (rp.sc >= 0 ? rp.sc : null) : race.flag === 'sc' && race.sc ? race.sc.dist : null;
     if (scDist !== null) {
       const q = V.P(scDist, 0);
-      V.sc.visible = true; V.sc.position.set(q.x, 0, q.z); V.sc.rotation.y = -q.h;
+      V.sc.visible = true; V.sc.position.set(q.x, V.E(scDist), q.z); V.sc.rotation.y = -q.h;
       const on = Math.floor(ts / 180) % 2, k = hdr ? 12 : 1;
       V.sc.userData.la.color.setRGB(on ? k : 0.1, on ? k * 0.5 : 0.05, 0); V.sc.userData.lb.color.setRGB(0, on ? 0.05 : k * 0.6, on ? 0.1 : k);
     } else V.sc.visible = false;
@@ -765,7 +785,7 @@
         const [x, z] = atBox(10.5, -psd * 7.5);
         V.camera.fov = 38;
         V.camPos.lerp(tmpV2.set(x, 3.8, z), ease(4));
-        V.camLook.lerp(tmpV2.copy(p).setY(0.5), ease(6));
+        V.camLook.lerp(tmpV2.copy(p).setY(p.y + 0.5), ease(6));
       } else if (cam === 'rpitover') { // overhead, looking down on the crew
         const drift = Math.sin(ts / 2600) * 0.6, [x, z] = atBox(1.2 + drift, -psd * 2.2), [lx, lz] = atBox(0.1, psd * 0.3);
         V.camera.fov = 52;
@@ -781,18 +801,18 @@
         const side = m.lat > 0 ? 1 : -1; // on the overtaking car's side
         V.camera.fov = 38;
         V.camPos.lerp(tmpV2.set(p.x - fw.z * 8.5 * side + fw.x * 2, 1.0, p.z + fw.x * 8.5 * side + fw.z * 2), ease(6));
-        V.camLook.lerp(tmpV2.copy(p).addScaledVector(fw, -1.5).setY(0.55), ease(10));
+        V.camLook.lerp(tmpV2.copy(p).addScaledVector(fw, -1.5).setY(p.y + 0.55), ease(10));
       } else if (cam === 'rchase') {
         V.camera.fov = 48;
-        V.camPos.lerp(tmpV2.copy(p).addScaledVector(fw, -9.5).setY(1.5), ease(7));
-        V.camLook.lerp(tmpV2.copy(p).addScaledVector(fw, 14).setY(0.8), ease(10));
+        V.camPos.lerp(tmpV2.copy(p).addScaledVector(fw, -9.5).setY(p.y + 1.5), ease(7));
+        V.camLook.lerp(tmpV2.copy(p).addScaledVector(fw, 14).setY(p.y + 0.8), ease(10));
       } else {
         if (snap || !V.rtvPos) {
           const k = tr.kap[Math.floor(PW.mod(rp.cam.s, L) / tr.ds) % tr.K], q = V.P(rp.cam.s, (Math.abs(k) > 1 / 500 ? -Math.sign(k) : 1) * 12.5);
           V.rtvPos = new T.Vector3(q.x, 1.4, q.z);
         }
         V.camPos.copy(V.rtvPos);
-        V.camLook.lerp(tmpV2.copy(p).setY(0.7), ease(12));
+        V.camLook.lerp(tmpV2.copy(p).setY(p.y + 0.7), ease(12));
         V.camera.fov = PW.clamp((2 * Math.atan(5.5 / V.camPos.distanceTo(p)) * 180) / Math.PI, 6, 60);
       }
       V.wheel.g.visible = false;
@@ -826,8 +846,8 @@
       if (cam === 'chase') {
         const drv = focus.manual;
         V.camera.fov += (56 + kmh * 0.045 - V.camera.fov) * ease(3);
-        V.camPos.lerp(p.clone().addScaledVector(fw, drv ? -8.2 : -10).setY(drv ? 2.6 : 3.2), ease(drv ? 9 : 5));
-        V.camLook.lerp(p.clone().addScaledVector(fw, 8).setY(1.0), ease(drv ? 14 : 8));
+        V.camPos.lerp(p.clone().addScaledVector(fw, drv ? -8.2 : -10).setY(p.y + drv ? 2.6 : 3.2), ease(drv ? 9 : 5));
+        V.camLook.lerp(p.clone().addScaledVector(fw, 8).setY(p.y + 1.0), ease(drv ? 14 : 8));
         const sh = drv && PW.Drive ? PW.Drive.hud.impact * 0.5 + (PW.Drive.hud.off ? 0.06 : 0) : 0;
         if (sh) V.camPos.add(tmpV2.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh));
       } else if (cam === 'cockpit') {
@@ -838,13 +858,13 @@
       } else if (cam === 'onboard') {
         V.camera.fov = 72;
         const sh = Math.min(1, kmh / 300) * 0.02;
-        V.camPos.copy(p).addScaledVector(fw, -0.42).setY(1.3 + (Math.random() - 0.5) * sh);
-        V.camLook.copy(p).addScaledVector(fw, 30).setY(0.9 + (Math.random() - 0.5) * sh * 4);
+        V.camPos.copy(p).addScaledVector(fw, -0.42).setY(p.y + 1.3 + (Math.random() - 0.5) * sh);
+        V.camLook.copy(p).addScaledVector(fw, 30).setY(p.y + 0.9 + (Math.random() - 0.5) * sh * 4);
       } else if (cam === 'heli') {
         V.heliA += dtReal * 0.12;
         V.camera.fov += (34 - V.camera.fov) * ease(2);
         V.camPos.lerp(tmpV2.set(p.x + Math.cos(V.heliA) * 85, 60, p.z + Math.sin(V.heliA) * 85), ease(2.5));
-        V.camLook.lerp(p.clone().setY(1), ease(6));
+        V.camLook.lerp(p.clone().setY(p.y + 1), ease(6));
       } else if (cam === 'pitcam') {
         // fixed broadcast camera at the front corner of the team's box
         const tmB = PW.Crew.teams[PW.TEAMS.indexOf(focus.team)], q = tmB.car, ps = tr.pitSide, ch = Math.cos(q.h), sh = Math.sin(q.h);
@@ -862,7 +882,7 @@
           V.spot = best; V.camLook.copy(p);
         }
         V.camPos.set(V.spot.x, V.spot.y, V.spot.z);
-        V.camLook.lerp(tmpV2.copy(p).setY(0.8), ease(10));
+        V.camLook.lerp(tmpV2.copy(p).setY(p.y + 0.8), ease(10));
         V.camera.fov = PW.clamp((2 * Math.atan(7.5 / V.camPos.distanceTo(p)) * 180) / Math.PI, 3.5, 50);
       }
       if (cam === 'cockpit') {

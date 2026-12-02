@@ -5,8 +5,8 @@
   const TOD_CYCLE = ['day', 'golden', 'night'];
   PW.CALENDARS = {
     classic: { name: 'Classic', desc: '3 original circuits', ids: ['porto', 'kalt', 'sakura'] },
-    world: { name: 'World tour', desc: '5 real circuits', ids: ['monaco', 'silverstone', 'spa', 'monza', 'interlagos'] },
-    full: { name: 'Full season', desc: 'all 8 circuits', ids: ['porto', 'monaco', 'kalt', 'silverstone', 'spa', 'sakura', 'monza', 'interlagos'] },
+    world: { name: 'World tour', desc: '8 real circuits', ids: ['monaco', 'silverstone', 'spa', 'monza', 'singapore', 'suzuka', 'interlagos', 'abudhabi'] },
+    full: { name: 'Full season', desc: 'all 11 circuits', ids: ['porto', 'monaco', 'kalt', 'silverstone', 'spa', 'monza', 'singapore', 'sakura', 'suzuka', 'interlagos', 'abudhabi'] },
   };
 
   PW.UPGRADES = [
@@ -35,7 +35,10 @@
     const start = Math.max(0, TOD_CYCLE.indexOf(sel.tod));
     S.data = {
       cfg: { team: sel.team, laps: sel.laps, weather: sel.weather, mode: sel.mode, assist: sel.assist, tyre: sel.tyre },
-      rounds: (PW.CALENDARS[sel.calendar] || PW.CALENDARS.classic).ids.map((id, i) => ({ circuit: id, tod: id === 'monaco' && TOD_CYCLE[(start + i) % 3] === 'night' ? 'golden' : TOD_CYCLE[(start + i) % 3] })),
+      rounds: (PW.CALENDARS[sel.calendar] || PW.CALENDARS.classic).ids.map((id, i) => {
+        const def = PW.CIRCUITS.find((c) => c.id === id), t = TOD_CYCLE[(start + i) % 3];
+        return { circuit: id, tod: def.nightRace || (def.real && t === 'night' ? 'golden' : t) }; // real night races keep their slot; day races stay in daylight
+      }),
       results: [], round: 0,
       upgrades: { perf: 0, wearMul: 1, stopMul: 1, picks: [] },
       dev: Object.fromEntries(PW.TEAMS.map((t) => [t.id, 0])),

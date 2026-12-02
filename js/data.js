@@ -59,6 +59,21 @@ window.PW = window.PW || {};
       blurb: 'Anticlockwise: the Senna S, a long back straight, the twisty infield and the climb to the line. Great racing, changeable weather.',
       points: [[70,20],[55,18],[42,20],[36,24],[34,30],[30,33],[26,40],[28,48],[40,62],[52,72],[58,76],[62,72],[68,64],[70,56],[66,50],[58,48],[52,44],[50,38],[55,36],[62,40],[70,46],[80,48],[86,40],[84,28],[78,22]],
     },
+    {
+      id: 'suzuka', real: true, flag: '🇯🇵', name: 'Suzuka', place: 'Japan · figure-of-eight', length: 5807, pitLoss: 22.5, abrasion: 1.1, grip: 22.8, bridge: { pt: [55, 50], pass: 2, h: 7.5, span: 300 },
+      blurb: 'The only figure-of-eight: the Esses, Degner, under the bridge to the hairpin, Spoon, back over the bridge into 130R and the Casio chicane.',
+      points: [[36,84],[24,84],[14,82],[10,76],[12,69],[16,63],[19,59],[21,54],[24,51],[26,46],[26,39],[24,33],[25,27],[29,24],[34,26],[41,33],[48,42],[55,50],[60,55],[66,61],[70,66],[74,64],[73,58],[76,46],[80,36],[84,31],[82,25],[76,25],[68,33],[60,44],[55,50],[50,56],[45,62],[43,68],[41,74],[43,77],[41,80]],
+    },
+    {
+      id: 'singapore', real: true, flag: '🇸🇬', name: 'Singapore', place: 'Marina Bay · night street circuit', length: 4940, pitLoss: 28, abrasion: 0.9, grip: 14.5, nightRace: 'night',
+      blurb: 'Hot, humid and under floodlights: 19 corners between the walls of Marina Bay, a long pit lane and safety cars almost every year.',
+      points: [[25,85],[45,85],[60,85],[66,84],[68,80],[72,79],[74,75],[76,60],[77,45],[78,38],[74,34],[60,33],[45,32],[40,30],[38,26],[34,25],[30,28],[28,34],[27,45],[27,52],[32,55],[40,56],[46,60],[44,66],[38,67],[32,70],[28,74],[22,76],[16,78],[15,83],[19,86]],
+    },
+    {
+      id: 'abudhabi', real: true, flag: '🇦🇪', name: 'Abu Dhabi', place: 'Yas Marina · twilight finale', length: 5281, pitLoss: 22, abrasion: 0.85, grip: 18.9, nightRace: 'dusk',
+      blurb: 'The season finale from sunset into night: two long DRS straights, the banked turn 9 and the marina section under the hotel.',
+      points: [[22,82],[36,82],[42,80],[44,75],[42,70],[46,66],[53,64],[70,50],[86,36],[91,28],[89,20],[83,19],[70,26],[55,36],[42,46],[35,52],[31,58],[33,64],[29,68],[31,72],[25,74],[17,75],[13,78],[16,82]],
+    },
   ];
 
   // life = laps to 100% wear in a full-length (52 lap) race; degK = s lost per lap of age.

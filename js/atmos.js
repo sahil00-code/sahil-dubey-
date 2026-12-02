@@ -71,7 +71,8 @@
     let j = 0;
     for (let s = 0; s <= L; s += 4) {
       const ll = lineLat(tr, s), a = P(s, ll - 1.15), b = P(s, ll + 1.15);
-      pos.push(a.x, 0.0575, a.z, b.x, 0.0575, b.z); uv.push(s / 14, 0, s / 14, 1);
+      const e = tr.elev(s);
+      pos.push(a.x, 0.0575 + e, a.z, b.x, 0.0575 + e, b.z); uv.push(s / 14, 0, s / 14, 1);
       if (j > 0) { const i2 = 2 * j; idx.push(i2 - 2, i2 - 1, i2, i2 - 1, i2 + 1, i2); }
       j++;
     }
@@ -92,7 +93,8 @@
     A.puddleM = new T.MeshStandardMaterial({ color: 0x0b0e12, roughness: 0.02, metalness: 0.85, envMapIntensity: 1.6, alphaMap: blobT, transparent: true, opacity: 0, depthWrite: false });
     const pud = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), A.puddleM, 90);
     for (let i = 0; i < 90; i++) {
-      const s = rnd() * L, side = rnd() < 0.5 ? -1 : 1, p = P(s, lineLat(tr, s) * 0 + side * (3.4 + rnd() * 3.2));
+      const s = rnd() * L, side = rnd() < 0.5 ? -1 : 1, p = P(s, side * (3.4 + rnd() * 3.2));
+      if (tr.elev(s) > 0.2) { m4.makeScale(0, 0, 0); pud.setMatrixAt(i, m4); continue; }
       m4.compose(new T.Vector3(p.x, 0.059, p.z), q.setFromAxisAngle(up, rnd() * 6), new T.Vector3(2.5 + rnd() * 5, 1, 1.6 + rnd() * 3));
       pud.setMatrixAt(i, m4);
     }
