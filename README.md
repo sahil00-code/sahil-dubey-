@@ -68,7 +68,7 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 
 ## Circuits
 
-Eleven circuits: three originals (Porto Azul, Kaltberg Ring, Sakura Hills) and eight real ones.
+Seventeen circuits: three originals (Porto Azul, Kaltberg Ring, Sakura Hills) and fourteen real ones.
 
 | Circuit | Length | Character |
 | --- | --- | --- |
@@ -80,8 +80,14 @@ Eleven circuits: three originals (Porto Azul, Kaltberg Ring, Sakura Hills) and e
 | 🇯🇵 Suzuka | 5.807 km | Figure-of-eight with a real bridge: Esses, Degner, hairpin, Spoon, 130R, Casio chicane |
 | 🇸🇬 Singapore | 4.940 km | Marina Bay night street race, 19 corners, long pit lane |
 | 🇦🇪 Abu Dhabi | 5.281 km | Yas Marina twilight finale, two long DRS straights |
+| 🇧🇭 Bahrain | 5.412 km | Desert night race: turn 1 braking, twisty infield, abrasive surface |
+| 🇦🇺 Albert Park | 5.278 km | Fast lakeside park circuit, turn 1-2 chicane, quick 9-10 esses |
+| 🇪🇸 Barcelona | 4.657 km | Long turn 3, Campsa, La Caixa hairpin, long final sweep |
+| 🇨🇦 Montreal | 4.361 km | Island stop-go: hairpins, chicanes, Wall of Champions |
+| 🇦🇹 Red Bull Ring | 4.318 km | Ten corners in the hills, the shortest lap of the year |
+| 🇺🇸 COTA | 5.513 km | Turn 1 hairpin, esses, 1 km back straight, triple-apex stadium |
 
-The real layouts are hand-drawn approximations of the shape, corner sequence and length (flat apart from Suzuka, where the track rises 7.5 m over a bridge with pillars and the cars, cameras and ghost follow the height). Each one is checked so no part of the track runs within 90 m of another, and its grip is calibrated so lap times land near real F1 pace (about 1:20 at Monza, 1:44 at Spa, 1:27 at Silverstone, 1:11 at Monaco and 1:10 at Interlagos). Pit loss and tyre wear follow each circuit, and the scenery matches: harbour, sea and city at Monaco; Ardennes pine forest at Spa; parkland at Monza; a city around Interlagos. Championships offer three calendars: **Classic** (3 originals), **World tour** (the 8 real circuits) or a **Full season** (all 11). Singapore always runs at night and Abu Dhabi at twilight in a championship.
+The real layouts are hand-drawn approximations of the shape, corner sequence and length (flat apart from Suzuka, where the track rises 7.5 m over a bridge with pillars and the cars, cameras and ghost follow the height). Each one is checked so no part of the track runs within 90 m of another, and its grip is calibrated so lap times land near real F1 pace (about 1:20 at Monza, 1:44 at Spa, 1:27 at Silverstone, 1:11 at Monaco and 1:10 at Interlagos). Pit loss and tyre wear follow each circuit, and the scenery matches: harbour, sea and city at Monaco; Ardennes pine forest at Spa; parkland at Monza; a city around Interlagos. Championships offer three calendars: **Classic** (3 originals), **European swing** (6 rounds), **World tour** (all 14 real circuits in calendar order) or a **Full season** (all 17). Singapore always runs at night and Abu Dhabi at twilight in a championship.
 
 ## Time trial
 

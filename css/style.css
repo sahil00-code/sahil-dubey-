@@ -727,3 +727,4 @@ body.attract .trackwrap { top: 0 !important; right: 0 !important; }
   body.game .tt-hud { top: 54px; left: 12px; transform: none; }
   body.game.touch-drive .tt-hud { top: 130px; }
 }
+.flag { white-space: nowrap; }

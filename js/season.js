@@ -5,8 +5,9 @@
   const TOD_CYCLE = ['day', 'golden', 'night'];
   PW.CALENDARS = {
     classic: { name: 'Classic', desc: '3 original circuits', ids: ['porto', 'kalt', 'sakura'] },
-    world: { name: 'World tour', desc: '8 real circuits', ids: ['monaco', 'silverstone', 'spa', 'monza', 'singapore', 'suzuka', 'interlagos', 'abudhabi'] },
-    full: { name: 'Full season', desc: 'all 11 circuits', ids: ['porto', 'monaco', 'kalt', 'silverstone', 'spa', 'monza', 'singapore', 'sakura', 'suzuka', 'interlagos', 'abudhabi'] },
+    europe: { name: 'European swing', desc: '6 rounds', ids: ['barcelona', 'monaco', 'redbull', 'silverstone', 'spa', 'monza'] },
+    world: { name: 'World tour', desc: '14 real circuits', ids: ['bahrain', 'melbourne', 'suzuka', 'monaco', 'montreal', 'barcelona', 'redbull', 'silverstone', 'spa', 'monza', 'singapore', 'cota', 'interlagos', 'abudhabi'] },
+    full: { name: 'Full season', desc: 'all 17 circuits', ids: ['bahrain', 'melbourne', 'porto', 'suzuka', 'monaco', 'montreal', 'barcelona', 'redbull', 'kalt', 'silverstone', 'spa', 'monza', 'singapore', 'sakura', 'cota', 'interlagos', 'abudhabi'] },
   };
 
   PW.UPGRADES = [

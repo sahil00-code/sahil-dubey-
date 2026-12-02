@@ -6,7 +6,7 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 
   const MENU = [
-    { id: 'race', label: 'Quick race', icon: '🏁', desc: 'One Grand Prix on any of 11 circuits. Drive it yourself or run the race from the pit wall.' },
+    { id: 'race', label: 'Quick race', icon: '🏁', desc: 'One Grand Prix on any of 17 circuits. Drive it yourself or run the race from the pit wall.' },
     { id: 'champ', label: 'Championship', icon: '🏆', desc: 'A full season: points, standings, R&D upgrades between rounds and a champion at the end.' },
     { id: 'tt', label: 'Time trial', icon: '⏱', desc: 'Hot laps on an empty track against the ghost of your best lap. Earn bronze, silver and gold.' },
     { id: 'settings', label: 'Settings', icon: '⚙', desc: 'Graphics quality and sound.' },

@@ -74,6 +74,36 @@ window.PW = window.PW || {};
       blurb: 'The season finale from sunset into night: two long DRS straights, the banked turn 9 and the marina section under the hotel.',
       points: [[22,82],[36,82],[42,80],[44,75],[42,70],[46,66],[53,64],[70,50],[86,36],[91,28],[89,20],[83,19],[70,26],[55,36],[42,46],[35,52],[31,58],[33,64],[29,68],[31,72],[25,74],[17,75],[13,78],[16,82]],
     },
+    {
+      id: 'bahrain', real: true, flag: '🇧🇭', name: 'Bahrain', place: 'Sakhir · desert night race', length: 5412, pitLoss: 22.5, abrasion: 1.25, grip: 23.5, nightRace: 'night',
+      blurb: 'The season opener under floodlights: heavy braking into turn 1, a twisty infield, the tricky turn 10 and an abrasive surface that eats rear tyres.',
+      points: [[70,15],[70,40],[70,65],[69,80],[66,86],[60,86],[57,80],[55,74],[50,70],[38,70],[30,70],[24,68],[22,62],[26,56],[22,50],[26,44],[30,38],[26,32],[20,34],[16,40],[14,48],[10,46],[9,36],[10,22],[16,10],[26,9],[36,13],[42,21],[50,24],[60,18],[64,12],[68,11]],
+    },
+    {
+      id: 'melbourne', real: true, flag: '🇦🇺', name: 'Albert Park', place: 'Melbourne · lakeside park circuit', length: 5278, pitLoss: 19, abrasion: 0.95, grip: 20.6, 
+      blurb: 'Fast and flowing around the lake: the turn 1-2 chicane, quick esses at 9-10 and four DRS zones. Safety cars are common.',
+      points: [[20,80],[38,80],[55,80],[62,79],[66,75],[70,78],[76,74],[78,66],[79,50],[80,38],[76,30],[70,22],[60,16],[48,14],[35,14],[28,16],[24,22],[18,30],[15,42],[14,52],[18,58],[14,64],[16,72],[18,77]],
+    },
+    {
+      id: 'barcelona', real: true, flag: '🇪🇸', name: 'Barcelona', place: 'Spain · Circuit de Catalunya', length: 4657, pitLoss: 21, abrasion: 1.15, grip: 30.8, 
+      blurb: 'The test track every team knows: long turn 3, Campsa, the La Caixa hairpin and a long final sweep. Hard to overtake, hard on front tyres.',
+      points: [[20,20],[40,20],[60,20],[68,22],[70,28],[76,34],[80,44],[76,52],[68,56],[62,52],[56,52],[54,58],[58,66],[64,70],[68,78],[66,86],[58,88],[45,88],[32,88],[26,85],[27,79],[33,75],[35,69],[29,63],[26,57],[22,52],[24,46],[20,40],[17,32],[17,25]],
+    },
+    {
+      id: 'montreal', real: true, flag: '🇨🇦', name: 'Montreal', place: 'Canada · Île Notre-Dame', length: 4361, pitLoss: 18, abrasion: 0.9, grip: 19.7, 
+      blurb: 'Stop-go island circuit: the Senna hairpin, chicanes, the slow hairpin and the long back straight to the Wall of Champions. Brakes suffer.',
+      points: [[60,37],[70,37],[78,37],[84,40],[84,47],[78,50],[70,51],[66,54],[60,52],[52,52],[46,54],[40,57],[34,55],[28,55],[22,58],[16,57],[10,54],[9,47],[14,40],[22,37],[35,36],[48,36],[53,34],[56,38]],
+    },
+    {
+      id: 'redbull', real: true, flag: '🇦🇹', name: 'Red Bull Ring', place: 'Austria · Styrian mountains', length: 4318, pitLoss: 19.5, abrasion: 1, grip: 25, 
+      blurb: 'Ten corners in the hills: up to turn 1, the long climb to the Remus hairpin and fast sweepers back down. The shortest lap of the year.',
+      points: [[30,80],[55,80],[72,80],[80,76],[82,68],[84,40],[86,20],[84,12],[76,12],[55,20],[38,26],[30,28],[26,34],[28,42],[24,48],[20,54],[22,62],[18,68],[16,76],[21,80]],
+    },
+    {
+      id: 'cota', real: true, flag: '🇺🇸', name: 'COTA', place: 'Austin · Circuit of the Americas', length: 5513, pitLoss: 20, abrasion: 1.05, grip: 23.4, 
+      blurb: 'Steep climb to the turn 1 hairpin, Silverstone-style esses, a 1 km back straight and a triple-apex stadium section.',
+      points: [[70,85],[50,85],[36,84],[28,82],[26,74],[30,66],[24,60],[30,54],[24,48],[30,42],[26,36],[28,28],[24,20],[30,14],[38,18],[60,26],[80,34],[86,40],[84,48],[76,52],[70,56],[66,62],[70,68],[78,70],[84,72],[88,77],[84,84],[77,86]],
+    },
   ];
 
   // life = laps to 100% wear in a full-length (52 lap) race; degK = s lost per lap of age.
