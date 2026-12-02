@@ -7,6 +7,8 @@ while you manage tyres, fuel, rain and safety cars in real time. Its main featur
 Carlo engine that plays out about 1,000 possible futures of the race from the current moment. It tells you which call
 gives you the best expected finish, along with the full spread of finishing positions.
 
+![Main menu](docs/menu.png)
+![Track select](docs/track-select.png)
 ![Cars](docs/cars.png)
 ![Driver mode](docs/driver.png)
 ![TV camera](docs/race.png)
@@ -55,6 +57,14 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 - The **⟲ Replays** menu lists recent overtakes and pit stops. `Esc` skips.
 
 **Pit stop replays:** each car's pit state (stage, stop timer, tyre change, slow corner) is recorded too, so playback rebuilds the stop exactly: the crew sprints out, the car is jacked up, wheels are swapped, and the lollipop releases it. The script cuts from a camera up the lane as the car arrives, to an overhead shot of the crew, to a low shot from the fast lane, and back out as the car leaves. It runs at about 0.45× while the car is stationary (0.75× for very long stops), with a live stop timer in the banner. Slow stops and stops by front-runners can auto-replay.
+
+## Game front end
+
+- **Title screen and main menu:** a live 3D race plays behind the menu (random circuit, time of day and weather, director camera). Big italic menu items for Quick Race, Championship, Time Trial, Settings and How to Play; arrow keys or mouse, menu sounds, and **Continue season** when a championship is in progress.
+- **Step-by-step setup:** race type → **track select** (circuit list beside a large map with sectors, DRS zones, corner numbers and a dot lapping at reference pace, plus length, corners, pit loss, tyre wear and your best time-trial lap) → team → race settings. `Enter` goes forward, `Esc` goes back.
+- **Loading screen** with the circuit outline and a racing tip.
+- **In-race layout:** full-screen 3D under a slim broadcast top bar, a timing tower on the left, the strategy panels in a slide-out **drawer** (`Tab`), and race charts with team radio as an overlay (`G`).
+- **Pause menu** (`Esc`): Resume, Restart, graphics and sound, and Quit to main menu. Results screens add **Main menu**.
 
 ## Circuits
 
@@ -140,6 +150,9 @@ Then go to http://localhost:8000.
 | --- | --- |
 | `↑` `↓` `←` `→` / `W` `A` `S` `D` | Drive (Driver mode) |
 | `R` | Recover after a spin |
+| `Esc` | Pause menu |
+| `Tab` | Strategy drawer |
+| `G` | Charts and team radio |
 | `Space` | Pause / resume |
 | `B` | Box this lap (or cancel) |
 | `1` `2` `3` | Push / Balanced / Conserve |

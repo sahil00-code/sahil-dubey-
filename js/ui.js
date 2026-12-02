@@ -647,7 +647,7 @@
         else if (res.cam === 'chase') vol = 0.8;
         else if (res.cam === 'grid') vol = 0.7;
         else { vol = PW.clamp(45 / Math.max(1, d), 0.05, 0.9); dop = PW.clamp(340 / (340 + vr), 0.75, 1.3); }
-        if (this.paused || this.photo || (race.over && !rp)) vol = 0;
+        if (this.paused || this.photo || this.cfg.attract || this.inMenu || (race.over && !rp)) vol = 0;
         if (this.speed > 8) vol *= 0.35;
         let rpm = this.startSeq ? 9000 + Math.sin(ts / 90) * 1500 + this.startSeq.lit * 300 : tel.rpm;
         if (rp) { rpm *= 0.5 + 0.5 * rp.speed; dop *= 0.6 + 0.4 * rp.speed; } // slow-mo drops the pitch

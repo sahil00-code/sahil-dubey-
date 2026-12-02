@@ -27,6 +27,11 @@
       <button data-speed="32">32×</button>
     </div>
     <button class="ghost" id="newRaceBtn" title="New race">⟲ New race</button>
+    <div class="gbtns">
+      <button class="gbtn" id="dataBtn" title="Race charts & team radio (G)">📈 <span>Data</span></button>
+      <button class="gbtn" id="drawerBtn" title="Strategy drawer (Tab)">☰ <span>Strategy</span></button>
+      <button class="gbtn" id="menuBtn" title="Pause menu (Esc)">❚❚ <span>Menu</span></button>
+    </div>
   </header>
 
   <main class="grid">
@@ -216,9 +221,62 @@
     </section>
   </main>
 
+  <!-- Title screen & main menu (a live race plays behind it) -->
+  <div class="menu-screen splash hidden" id="menuScreen">
+    <div class="ms-shade"></div>
+    <div class="ms-left">
+      <div class="ms-logo"><span class="logo xl">PIT<b>WALL</b></span><small>FORMULA RACING · STRATEGY · SIMULATOR</small></div>
+      <div class="ms-press">PRESS ANY KEY</div>
+      <nav class="ms-menu">
+        <button class="ms-continue hidden" id="menuContinue"></button>
+        <div id="menuList"></div>
+      </nav>
+      <div class="ms-hint muted"><kbd>↑</kbd><kbd>↓</kbd> select · <kbd>Enter</kbd> confirm</div>
+    </div>
+    <div class="ms-right">
+      <div class="ms-desc" id="menuDesc"></div>
+      <div class="ms-panel hidden" id="settingsPanel">
+        <h3>Settings</h3>
+        <div class="lbl-sm">Graphics quality</div>
+        <div class="seg" id="setQuality"><button data-q="low">Low</button><button data-q="high">High</button><button data-q="ultra">Ultra</button></div>
+        <p class="muted">Low is smooth on phones and older laptops. Ultra adds sharper shadows, more detail and depth of field.</p>
+        <div class="lbl-sm">Sound</div>
+        <div class="seg" id="setSound"><button data-s="on">On</button><button data-s="off">Off</button></div>
+        <button class="ghost mp-back">◀ Back</button>
+      </div>
+      <div class="ms-panel wide hidden" id="howtoPanel"><h3>How to play</h3><div class="howto" id="howtoBody"></div><button class="ghost mp-back">◀ Back</button></div>
+    </div>
+    <div class="ms-foot muted">11 circuits · 20 drivers · live 3D broadcast · Monte Carlo strategy oracle</div>
+  </div>
+
+  <!-- Loading -->
+  <div class="loading hidden" id="loading">
+    <canvas id="ldMap"></canvas>
+    <div class="ld-name" id="ldName"></div>
+    <div class="ld-place muted" id="ldPlace"></div>
+    <div class="ld-bar"><i></i></div>
+    <div class="ld-tip" id="ldTip"></div>
+  </div>
+
+  <!-- Pause menu -->
+  <div class="pause hidden" id="pauseMenu">
+    <div class="pause-card">
+      <div class="pause-h"><span class="logo">PIT<b>WALL</b></span><b>PAUSED</b></div>
+      <div class="muted" id="pauseTitle"></div>
+      <button class="pbtn" id="pResume">▶ Resume</button>
+      <button class="pbtn" id="pRestart">⟲ Restart</button>
+      <div class="lbl-sm">Graphics</div>
+      <div class="seg" id="pQuality"><button data-q="low">Low</button><button data-q="high">High</button><button data-q="ultra">Ultra</button></div>
+      <div class="lbl-sm">Sound</div>
+      <div class="seg" id="pSound"><button data-s="on">On</button><button data-s="off">Off</button></div>
+      <button class="pbtn ghosty" id="pMenu">⌂ Quit to main menu</button>
+    </div>
+  </div>
+
   <!-- Setup -->
   <div class="modal" id="setupModal">
-    <div class="modal-card setup">
+    <div class="modal-card setup" id="setupCard">
+      <div class="wiz-head"><div><small class="muted">PITWALL</small><h2 id="wizTitle">Quick race</h2></div><div class="wiz-steps" id="wizSteps"></div><button class="ghost small" id="wizMenu">✕</button></div>
       <div class="setup-hero">
         <div class="logo xl">PIT<b>WALL</b></div>
         <p>You are the race strategist. The driver drives — <em>you</em> win or lose the race from the pit wall.
@@ -284,6 +342,7 @@
       </div>
       <div class="setup-foot">
         <div class="muted keys" id="driveKeys">Drive: <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> or <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · <kbd>R</kbd> recover · gamepad supported<br>Keys: <kbd>Space</kbd> pause · <kbd>B</kbd> box · <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> mode · <kbd>O</kbd> oracle · <kbd>C</kbd> camera · <kbd>T</kbd> theatre · <kbd>Q</kbd> quality · <kbd>P</kbd> replay · <kbd>F</kbd> photo · <kbd>M</kbd> sound</div>
+        <span class="wiz-nav"><button class="ghost" id="wizBack">◀ Back</button><button class="primary" id="wizNext">Next ▸</button></span>
         <button class="primary" id="startBtn">Lights out ▸</button>
       </div>
     </div>
@@ -327,5 +386,6 @@
   <script src="js/timetrial.js"></script>
   <script src="js/audio.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/menu.js"></script>
 </body>
 </html>
