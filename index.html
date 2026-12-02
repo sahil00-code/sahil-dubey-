@@ -65,17 +65,26 @@
       <div class="track-meta" id="trackMeta"></div>
       <canvas id="minimap"></canvas>
       <div class="focus-tag" id="focusTag"></div>
+      <div class="race-tag" id="raceTag">
+        <div class="rt-row"><span class="rt-k">POS</span><b class="rt-pos" id="hudPos">P–</b><span class="rt-of" id="rtOf">/20</span></div>
+        <div class="rt-lap" id="hudLap">LAP –</div>
+        <div class="rt-gaps"><span id="rtAhead"></span><span id="rtBehind"></span></div>
+        <div class="rt-cam" id="rtCam"></div>
+      </div>
       <div class="hud" id="hud">
-        <div class="hud-pos"><b id="hudPos">P–</b><small id="hudLap">LAP –</small><small class="mono" id="hudTime"></small></div>
-        <div class="hud-main">
+        <div class="hud-wing left">
+          <span class="tyre-ico" id="hudTyre">M</span>
+          <div class="hw-col"><small>TYRES</small><b class="mono" id="hudWear">0%</b><i class="hw-bar"><i id="hudWearBar"></i></i></div>
+          <div class="hw-col"><small>LAP TIME</small><b class="mono" id="hudTime">—</b></div>
+        </div>
+        <div class="gauge">
           <div class="rpm" id="hudRpm"></div>
-          <div class="hud-row">
-            <div class="gear" id="hudGear">N</div>
-            <div class="spd"><b id="hudSpd">0</b><small>km/h</small></div>
-          </div>
+          <div class="g-ring" id="hudRing"><div class="g-in"><div class="gear" id="hudGear">N</div><div class="spd"><b id="hudSpd">0</b><small>km/h</small></div></div></div>
+        </div>
+        <div class="hud-wing right">
+          <span class="drs" id="hudDrs">DRS</span>
           <div class="pedals"><div class="ped thr"><i id="hudThr"></i></div><div class="ped brk"><i id="hudBrk"></i></div></div>
         </div>
-        <div class="hud-side"><span class="drs" id="hudDrs">DRS</span><span class="tyre-ico" id="hudTyre">M</span><small id="hudWear">0%</small></div>
       </div>
       <div class="lowerthird" id="lowerThird"></div>
       <div class="drive-msg hidden" id="driveMsg"></div>

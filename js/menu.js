@@ -391,6 +391,7 @@
   const baseStart = UI.start;
   UI.start = function (cfg) {
     this.showroomOn = false; this.inMenu = false;
+    $('menuScreen').classList.add('hidden'); $('setupModal').classList.add('hidden');
     document.body.classList.remove('attract');
     $('pauseMenu').classList.add('hidden'); $('optsScreen').classList.add('hidden');
     baseStart.call(this, { ...cfg, attract: false });

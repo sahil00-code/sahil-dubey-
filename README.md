@@ -10,6 +10,7 @@ gives you the best expected finish, along with the full spread of finishing posi
 ![Main menu](docs/menu.png)
 ![Track select](docs/track-select.png)
 ![Options](docs/options.png)
+![Race HUD](docs/hud.png)
 ![Cars](docs/cars.png)
 ![Driver mode](docs/driver.png)
 ![TV camera](docs/race.png)
@@ -65,6 +66,7 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 - **Options** (⚙ or `O`, also in the pause menu): tabs for Gameplay (assists, auto replays, Oracle), Controls (control mode: automatic, keyboard, touch buttons or gamepad; steer sensitivity, accelerator and brake pressure; controller mapping), Video (quality, chase-camera FOV, speed blur, lens rain, racing line), Audio (master, engine and effects volume, mute) and Display (km/h or mph, dashboard size, mini map, timing tower, radio pop-ups). Everything is saved in your browser and applies straight away.
 - **Step-by-step setup:** race type → **track select** (circuit list beside a large map with sectors, DRS zones, corner numbers and a dot lapping at reference pace, plus length, corners, pit loss, tyre wear and your best time-trial lap) → team → race settings. `Enter` goes forward, `Esc` goes back.
 - **Loading screen** with the circuit outline and a racing tip.
+- **Race HUD:** a race tag top-left (big position, field size, lap, gaps to the cars ahead and behind, current camera) and a round dashboard bottom-centre: shift lights above a red rev ring with gear and speed inside, a tyre-wear and lap-time wing on the left, and a DRS light with throttle and brake bars on the right. Timing tower, mini map, camera bar and drawer share the same charcoal-and-red style.
 - **In-race layout:** full-screen 3D under a slim broadcast top bar, a timing tower on the left, the strategy panels in a slide-out **drawer** (`Tab`), and race charts with team radio as an overlay (`G`).
 - **Pause menu** (`Esc`): Resume, Restart, graphics and sound, and Quit to main menu. Results screens add **Main menu**.
 

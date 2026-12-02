@@ -617,12 +617,20 @@
         $('hudLap').textContent = this.cfg.timeTrial ? `LAP ${f.lap + 1}` : `LAP ${Math.min(race.laps, f.lap + 1)}/${race.laps}`;
         $('hudSpd').textContent = Math.round(PW.Settings.speed(tel.kmh));
         $('hudGear').textContent = tel.gear;
-        const lit = Math.round(PW.clamp((tel.rpm - 6500) / 5500, 0, 1) * 15);
+        const rf = PW.clamp((tel.rpm - 6500) / 5500, 0, 1), lit = Math.round(rf * 15);
         $('hudRpm').querySelectorAll('i').forEach((el, i) => el.classList.toggle('on', i < lit));
-        $('hudThr').style.width = tel.thr * 100 + '%';
-        $('hudBrk').style.width = tel.brk * 100 + '%';
+        $('hudRing').style.setProperty('--rpm', (0.08 + rf * 0.92).toFixed(3));
+        $('hudThr').style.height = tel.thr * 100 + '%';
+        $('hudBrk').style.height = tel.brk * 100 + '%';
+        $('hudWearBar').style.width = Math.max(0, 100 - f.wear) + '%';
+        $('hudWearBar').style.background = f.wear < 50 ? 'var(--green)' : f.wear < 80 ? 'var(--yellow)' : '#ff3341';
+        $('rtOf').textContent = '/' + race.cars.filter((c) => c.state !== 'dnf' || c === f).length;
+        const fi = order.indexOf(f), ah = order[fi - 1], bh = order[fi + 1];
+        const ia = ah && f.state !== 'dnf' ? race.interval(f, ah) : null, ib = bh && bh.state !== 'dnf' ? race.interval(bh, f) : null;
+        $('rtAhead').innerHTML = ah && !this.cfg.timeTrial ? `<em>▲</em>${ah.code} <b>${ia == null ? '—' : '+' + ia.toFixed(1)}</b>` : '';
+        $('rtBehind').innerHTML = bh && bh.state !== 'dnf' && !this.cfg.timeTrial ? `<em>▼</em>${bh.code} <b>${ib == null ? '—' : '−' + ib.toFixed(1)}</b>` : '';
         $('hudDrs').classList.toggle('on', f.manual ? PW.Drive.hud.drs : !!res.drs);
-        if (!rp) $('hudTime').textContent = f.state === 'run' || f.state === 'pit' ? PW.fmtLap(Math.max(0, race.t - f.lapStart)).replace(/\d$/, '') : '';
+        if (!rp) $('hudTime').textContent = f.state === 'run' || f.state === 'pit' ? PW.fmtLap(Math.max(0, race.t - f.lapStart)).replace(/\d$/, '') : '—';
         if (!rp) this.driveStatus();
         if (this.cfg.timeTrial) this.ttHud();
         this.pitTimerHud();
@@ -632,6 +640,7 @@
         const key = f.id + res.cam;
         if (this.focusKey !== key) {
           this.focusKey = key;
+          $('rtCam').innerHTML = `<i style="background:${f.color}"></i>${camName} · ${esc(f.name)}`;
           $('focusTag').innerHTML = `<span class="c" style="background:${f.color}"></span><span class="t"><small>${camName}</small><b>${esc(f.name)}</b><small>${esc(f.team.name)}</small></span>`;
           this.renderPanels();
         }
