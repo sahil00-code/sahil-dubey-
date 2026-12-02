@@ -9,6 +9,7 @@ gives you the best expected finish, along with the full spread of finishing posi
 
 ![Main menu](docs/menu.png)
 ![Track select](docs/track-select.png)
+![Options](docs/options.png)
 ![Cars](docs/cars.png)
 ![Driver mode](docs/driver.png)
 ![TV camera](docs/race.png)
@@ -60,7 +61,8 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 
 ## Game front end
 
-- **Title screen and main menu:** a live 3D race plays behind the menu (random circuit, time of day and weather, director camera). Big italic menu items for Quick Race, Championship, Time Trial, Settings and How to Play; arrow keys or mouse, menu sounds, and **Continue season** when a championship is in progress.
+- **Title screen and garage showroom:** the main menu is a 3D neon showroom: your team's car turns on a turntable between two rivals, with light tubes, an LED wall and a mirror-polished floor. ◀ ▶ (or ↑ ↓) switches team. Mode buttons run along the bottom (Quick Race, Championship, Time Trial). A profile badge shows your level, XP bar, races, wins and podiums; each race earns XP. **Continue season** appears when a championship is in progress.
+- **Options** (⚙ or `O`, also in the pause menu): tabs for Gameplay (assists, auto replays, Oracle), Controls (control mode: automatic, keyboard, touch buttons or gamepad; steer sensitivity, accelerator and brake pressure; controller mapping), Video (quality, chase-camera FOV, speed blur, lens rain, racing line), Audio (master, engine and effects volume, mute) and Display (km/h or mph, dashboard size, mini map, timing tower, radio pop-ups). Everything is saved in your browser and applies straight away.
 - **Step-by-step setup:** race type → **track select** (circuit list beside a large map with sectors, DRS zones, corner numbers and a dot lapping at reference pace, plus length, corners, pit loss, tyre wear and your best time-trial lap) → team → race settings. `Enter` goes forward, `Esc` goes back.
 - **Loading screen** with the circuit outline and a racing tip.
 - **In-race layout:** full-screen 3D under a slim broadcast top bar, a timing tower on the left, the strategy panels in a slide-out **drawer** (`Tab`), and race charts with team radio as an overlay (`G`).

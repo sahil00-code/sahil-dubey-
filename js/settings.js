@@ -1,0 +1,94 @@
+// PITWALL — player settings (saved in the browser) and career profile.
+(function (PW) {
+  const KEY = 'pitwall.settings.v1', PKEY = 'pitwall.profile.v1';
+  const DEFAULTS = {
+    assist: 'medium', autoReplay: true, oracleAuto: true,
+    control: 'auto', steer: 100, accel: 50, brake: 50,
+    quality: 'high', fov: 56, motionBlur: true, lensRain: true, racingLine: true,
+    master: 80, engine: 80, fx: 80, muted: false,
+    units: 'kmh', hudScale: 100, minimap: true, tower: true, radioBubbles: true,
+  };
+  const S = (PW.Settings = { data: { ...DEFAULTS } });
+  try { Object.assign(S.data, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) { /* storage blocked */ }
+  try { const q = localStorage.getItem('pitwall.quality'); if (q) S.data.quality = q; } catch (e) { /* ignore */ }
+
+  S.get = (k) => S.data[k];
+  S.set = function (k, v) {
+    S.data[k] = v;
+    try { localStorage.setItem(KEY, JSON.stringify(S.data)); } catch (e) { /* storage blocked */ }
+    S.apply(k);
+  };
+  S.reset = function (tab) {
+    for (const row of S.SCHEMA[tab] || []) if (row.k) S.data[row.k] = DEFAULTS[row.k];
+    try { localStorage.setItem(KEY, JSON.stringify(S.data)); } catch (e) { /* ignore */ }
+    S.apply();
+  };
+
+  // push settings into the systems that use them
+  S.apply = function (only) {
+    const d = S.data, all = !only;
+    if (all || /^(master|engine|fx|muted)$/.test(only)) { PW.Audio.vol = { master: d.master / 100, engine: d.engine / 100, fx: d.fx / 100 }; PW.Audio.setMuted(d.muted); const sb = document.getElementById('soundBtn'); if (sb) sb.textContent = d.muted ? '🔇' : '🔊'; }
+    if (all || /^(steer|accel|brake)$/.test(only)) PW.Drive.tune = { steer: d.steer / 100, accel: d.accel / 50, brake: d.brake / 50 };
+    if ((all || only === 'quality') && PW.View3D.renderer && PW.View3D.quality !== d.quality) { PW.View3D.setQuality(d.quality); PW.UI.syncQuality && PW.UI.syncQuality(); }
+    if (all || only === 'quality') { try { localStorage.setItem('pitwall.quality', d.quality); } catch (e) { /* ignore */ } }
+    if (all || only === 'autoReplay') { PW.UI.autoReplay = d.autoReplay; if (PW.Replay.race && PW.UI.cfg && !PW.UI.cfg.drive) PW.Replay.auto = d.autoReplay; }
+    if (all || only === 'oracleAuto') { const o = document.getElementById('oracleAuto'); if (o) o.checked = d.oracleAuto; }
+    if (all || only === 'assist') { if (PW.UI.sel) PW.UI.sel.assist = d.assist; }
+    const b = document.body;
+    b.classList.toggle('no-minimap', !d.minimap); b.classList.toggle('no-tower', !d.tower); b.classList.toggle('no-bubbles', !d.radioBubbles);
+    b.style.setProperty('--hud-scale', d.hudScale / 100);
+    const u = document.querySelector('.spd small'); if (u) u.textContent = d.units === 'mph' ? 'mph' : 'km/h';
+    if (all || only === 'control') PW.UI.applyControlMode && PW.UI.applyControlMode();
+  };
+  S.speed = (kmh) => (S.data.units === 'mph' ? kmh * 0.6214 : kmh);
+
+  const seg = (k, label, opts, help) => ({ k, label, type: 'seg', opts, help });
+  const tog = (k, label, help) => ({ k, label, type: 'toggle', help });
+  const sl = (k, label, min, max, help, unit = '') => ({ k, label, type: 'slider', min, max, help, unit });
+  S.TABS = [['gameplay', 'Gameplay'], ['controls', 'Controls'], ['video', 'Video'], ['audio', 'Audio'], ['display', 'Display']];
+  S.SCHEMA = {
+    gameplay: [
+      seg('assist', 'Driving assists', [['full', 'Full'], ['medium', 'Medium'], ['off', 'Off']], 'Full steers and brakes for you. Medium brakes for you. Off is fastest.'),
+      tog('autoReplay', 'Auto replays', 'Replay big overtakes and slow stops automatically in Strategist mode.'),
+      tog('oracleAuto', 'Strategy Oracle every lap', 'Simulate the race futures automatically at the end of each lap.'),
+    ],
+    controls: [
+      { k: 'control', label: 'Control mode', type: 'icons', opts: [['auto', '✨', 'Automatic'], ['keys', '⌨️', 'Keyboard'], ['touch', '📱', 'Touch buttons'], ['pad', '🎮', 'Gamepad']] },
+      sl('steer', 'Steer sensitivity', 50, 150, 'How quickly and how far the wheel turns.'),
+      sl('accel', 'Accelerator pressure', 20, 100, 'How quickly the throttle reaches full power.'),
+      sl('brake', 'Brake pressure', 20, 100, 'How hard and how fast the brakes bite. 50 is full pressure.'),
+      { type: 'mapping', label: 'Controller mapping' },
+    ],
+    video: [
+      seg('quality', 'Graphics quality', [['low', 'Low'], ['high', 'High'], ['ultra', 'Ultra']], 'Low for phones and older laptops; Ultra adds detail, sharper shadows and depth of field.'),
+      sl('fov', 'Chase camera field of view', 40, 80, 'Wider shows more of the track; narrower feels closer to the car.', '°'),
+      tog('motionBlur', 'Speed blur', 'Radial blur on the onboard and chase cameras at high speed.'),
+      tog('lensRain', 'Raindrops on the lens', 'Droplets on onboard and chase cameras in the wet.'),
+      tog('racingLine', 'Racing line', 'Coloured braking guide on the track when assists are on (next race).'),
+    ],
+    audio: [
+      sl('master', 'Master volume', 0, 100, '', '%'), sl('engine', 'Engine volume', 0, 100, '', '%'), sl('fx', 'Effects volume', 0, 100, 'Crowd, thunder, beeps and radio.', '%'),
+      tog('muted', 'Mute all sound'),
+    ],
+    display: [
+      seg('units', 'Speed units', [['kmh', 'km/h'], ['mph', 'mph']]),
+      sl('hudScale', 'Dashboard size', 70, 130, '', '%'),
+      tog('minimap', 'Mini map'), tog('tower', 'Timing tower'), tog('radioBubbles', 'Team radio pop-ups'),
+    ],
+  };
+
+  // ---------------- career profile ----------------
+  const P = (PW.Profile = { data: { races: 0, wins: 0, podiums: 0, points: 0, xp: 0, best: null } });
+  try { Object.assign(P.data, JSON.parse(localStorage.getItem(PKEY) || '{}')); } catch (e) { /* ignore */ }
+  P.level = () => Math.floor(Math.sqrt(P.data.xp / 120)) + 1;
+  P.progress = () => { const l = P.level(), a = 120 * (l - 1) ** 2, b = 120 * l ** 2; return (P.data.xp - a) / (b - a); };
+  P.record = function (pos, pts, finished) {
+    const d = P.data;
+    d.races++; if (finished && pos === 1) d.wins++; if (finished && pos <= 3) d.podiums++;
+    d.points += pts; d.best = d.best ? Math.min(d.best, pos) : pos;
+    const gain = 40 + pts * 6 + (finished ? Math.max(0, 21 - pos) * 3 : 0);
+    d.xp += gain;
+    try { localStorage.setItem(PKEY, JSON.stringify(d)); } catch (e) { /* ignore */ }
+    return gain;
+  };
+})(window.PW);

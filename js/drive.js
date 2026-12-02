@@ -41,11 +41,12 @@
         if (gp.buttons[1] && gp.buttons[1].pressed) brk = 1;
       }
     } catch (e) { /* gamepad API unavailable */ }
-    I.thr += (thr - I.thr) * Math.min(1, dt * 10);
-    I.brk += (brk - I.brk) * Math.min(1, dt * 14);
+    const tu = D.tune || { steer: 1, accel: 1, brake: 1 };
+    I.thr += (thr - I.thr) * Math.min(1, dt * 10 * tu.accel);
+    I.brk += (brk * Math.min(1, tu.brake) - I.brk) * Math.min(1, dt * 14 * tu.brake);
     if (analog) I.steer = st;
     else {
-      const rate = Math.sign(st) !== Math.sign(I.steer) ? 5 : 2.6; // quick return to centre
+      const rate = (Math.sign(st) !== Math.sign(I.steer) ? 5 : 2.6) * tu.steer; // quick return to centre
       I.steer += PW.clamp(st - I.steer, -dt * rate, dt * rate);
     }
     I.hasSteer = Math.abs(st) > 0.05;
@@ -91,7 +92,7 @@
     if (v > cap) { thr = 0; brk = Math.max(brk, 0.35); }
 
     // steering (angle in rad), speed-sensitive for keyboards
-    const steerMax = 0.3 / (1 + v / 28);
+    const steerMax = (0.3 / (1 + v / 28)) * PW.clamp(0.75 + 0.25 * ((D.tune && D.tune.steer) || 1), 0.8, 1.15);
     let ang = I.steer * steerMax;
     const kAhead = tr.kap[Math.floor(PW.mod(s0 + Math.max(6, v * 0.35), L) / tr.ds) % tr.K];
     if (D.assist === 'full') {

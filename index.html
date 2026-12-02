@@ -221,32 +221,37 @@
     </section>
   </main>
 
-  <!-- Title screen & main menu (a live race plays behind it) -->
+  <!-- Title screen & main menu (3D garage showroom behind it) -->
   <div class="menu-screen splash hidden" id="menuScreen">
     <div class="ms-shade"></div>
-    <div class="ms-left">
+    <header class="ms-top">
+      <div class="ms-profile" id="msProfile"></div>
       <div class="ms-logo"><span class="logo xl">PIT<b>WALL</b></span><small>FORMULA RACING · STRATEGY · SIMULATOR</small></div>
-      <div class="ms-press">PRESS ANY KEY</div>
-      <nav class="ms-menu">
-        <button class="ms-continue hidden" id="menuContinue"></button>
-        <div id="menuList"></div>
-      </nav>
-      <div class="ms-hint muted"><kbd>↑</kbd><kbd>↓</kbd> select · <kbd>Enter</kbd> confirm</div>
+      <div class="ms-icons"><button class="ms-ic" id="msHelp" title="How to play">?</button><button class="ms-ic" id="msOptions" title="Options">⚙</button></div>
+    </header>
+    <div class="ms-press">PRESS ANY KEY</div>
+    <div class="ms-team" id="msTeam">
+      <button class="ms-arrow" data-d="-1" aria-label="Previous team">◀</button>
+      <div class="ms-plate" id="msPlate"></div>
+      <button class="ms-arrow" data-d="1" aria-label="Next team">▶</button>
     </div>
-    <div class="ms-right">
-      <div class="ms-desc" id="menuDesc"></div>
-      <div class="ms-panel hidden" id="settingsPanel">
-        <h3>Settings</h3>
-        <div class="lbl-sm">Graphics quality</div>
-        <div class="seg" id="setQuality"><button data-q="low">Low</button><button data-q="high">High</button><button data-q="ultra">Ultra</button></div>
-        <p class="muted">Low is smooth on phones and older laptops. Ultra adds sharper shadows, more detail and depth of field.</p>
-        <div class="lbl-sm">Sound</div>
-        <div class="seg" id="setSound"><button data-s="on">On</button><button data-s="off">Off</button></div>
-        <button class="ghost mp-back">◀ Back</button>
-      </div>
-      <div class="ms-panel wide hidden" id="howtoPanel"><h3>How to play</h3><div class="howto" id="howtoBody"></div><button class="ghost mp-back">◀ Back</button></div>
+    <div class="ms-bottom">
+      <button class="ms-continue hidden" id="menuContinue"></button>
+      <nav class="ms-modes" id="menuList"></nav>
+      <div class="ms-hint muted"><kbd>←</kbd><kbd>→</kbd> mode · <kbd>↑</kbd><kbd>↓</kbd> team · <kbd>Enter</kbd> race · <kbd>O</kbd> options</div>
     </div>
-    <div class="ms-foot muted">17 circuits · 20 drivers · live 3D broadcast · Monte Carlo strategy oracle</div>
+    <div class="ms-panel wide hidden" id="howtoPanel"><h3>How to play</h3><div class="howto" id="howtoBody"></div><button class="ghost mp-back">◀ Back</button></div>
+  </div>
+
+  <!-- Options -->
+  <div class="opts hidden" id="optsScreen">
+    <header class="opts-top">
+      <button class="opts-back" id="optsBack" aria-label="Back">‹</button>
+      <div class="opts-title"><span>⚙</span>OPTIONS</div>
+      <nav class="opts-tabs" id="optsTabs"></nav>
+    </header>
+    <div class="opts-card"><div class="opts-body" id="optsBody"></div></div>
+    <footer class="opts-foot"><button class="ghost small" id="optsReset">Reset tab</button><button class="opts-continue" id="optsContinue">CONTINUE</button><span></span></footer>
   </div>
 
   <!-- Loading -->
@@ -265,10 +270,7 @@
       <div class="muted" id="pauseTitle"></div>
       <button class="pbtn" id="pResume">▶ Resume</button>
       <button class="pbtn" id="pRestart">⟲ Restart</button>
-      <div class="lbl-sm">Graphics</div>
-      <div class="seg" id="pQuality"><button data-q="low">Low</button><button data-q="high">High</button><button data-q="ultra">Ultra</button></div>
-      <div class="lbl-sm">Sound</div>
-      <div class="seg" id="pSound"><button data-s="on">On</button><button data-s="off">Off</button></div>
+      <button class="pbtn" id="pOptions">⚙ Options</button>
       <button class="pbtn ghosty" id="pMenu">⌂ Quit to main menu</button>
     </div>
   </div>
@@ -385,7 +387,9 @@
   <script src="js/ratings.js"></script>
   <script src="js/timetrial.js"></script>
   <script src="js/audio.js"></script>
+  <script src="js/settings.js"></script>
   <script src="js/ui.js"></script>
+  <script src="js/showroom.js"></script>
   <script src="js/menu.js"></script>
 </body>
 </html>

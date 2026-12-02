@@ -233,7 +233,7 @@
 
     // ---- driver aids (driver mode) ----
     if (race.cfg.drive) {
-      if (race.cfg.assist !== 'off') {
+      if (race.cfg.assist !== 'off' && (!PW.Settings || PW.Settings.get('racingLine'))) {
         const pos = [], cols = [], idx = [];
         const cB = new T.Color(0xff2a1f), cY = new T.Color(0xffd23f), cG = new T.Color(0x2fd161);
         let n = 0;
@@ -851,7 +851,7 @@
       const kmh = (focus.speed || 0) * 3.6, ease = (a) => Math.min(1, dtReal * a);
       if (cam === 'chase') {
         const drv = focus.manual;
-        V.camera.fov += (56 + kmh * 0.045 - V.camera.fov) * ease(3);
+        V.camera.fov += ((PW.Settings ? PW.Settings.get('fov') : 56) + kmh * 0.045 - V.camera.fov) * ease(3);
         V.camPos.lerp(p.clone().addScaledVector(fw, drv ? -8.2 : -10).setY(p.y + drv ? 2.6 : 3.2), ease(drv ? 9 : 5));
         V.camLook.lerp(p.clone().addScaledVector(fw, 8).setY(p.y + 1.0), ease(drv ? 14 : 8));
         const sh = drv && PW.Drive ? PW.Drive.hud.impact * 0.5 + (PW.Drive.hud.off ? 0.06 : 0) : 0;
@@ -934,7 +934,7 @@
       }
       V.rainGeo.attributes.position.needsUpdate = true;
     }
-    if (V.lens) V.lens.update(pDt, rain, focus ? focus.speed || 0 : 0, cam === 'cockpit' || cam === 'onboard' || cam === 'chase');
+    if (V.lens) V.lens.update(pDt, rain, focus ? focus.speed || 0 : 0, (!PW.Settings || PW.Settings.get('lensRain')) && (cam === 'cockpit' || cam === 'onboard' || cam === 'chase'));
 
     const kmhF = focus ? (focus.speed || 0) * 3.6 : 0;
     if (V.post && V.photo) {
@@ -950,7 +950,7 @@
         vignette: 0.6, grain: 0.035, blur: 0, sat: 0.92 - rain * 0.2, contrast: 1.12, tint: tmpC.setRGB(...V.tod.tint),
       });
     } else if (V.post) {
-      const blur = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' ? PW.clamp((kmhF - 190) / 140, 0, 1) * (V.quality === 'ultra' ? 0.55 : 0.3) : 0;
+      const blur = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' ? PW.clamp((kmhF - 190) / 140, 0, 1) * (V.quality === 'ultra' ? 0.55 : 0.3) * (!PW.Settings || PW.Settings.get('motionBlur') ? 1 : 0) : 0;
       V.post.render(V.scene, V.camera, {
         exposure: V.tod.exposure * (1 - rain * 0.15), bloom: V.todName === 'night' ? 0.9 : V.todName === 'golden' ? 0.3 : 0.45, threshold: V.todName === 'night' ? 0.9 : V.todName === 'golden' ? 2.2 : 1.4,
         vignette: cam === 'cockpit' ? 0.55 : 0.32, grain: V.quality === 'ultra' ? 0.03 : 0.015, blur,

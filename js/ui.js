@@ -615,7 +615,7 @@
         const order = race.order(), pos = order.indexOf(f) + 1;
         $('hudPos').textContent = f.state === 'dnf' ? 'OUT' : 'P' + pos;
         $('hudLap').textContent = this.cfg.timeTrial ? `LAP ${f.lap + 1}` : `LAP ${Math.min(race.laps, f.lap + 1)}/${race.laps}`;
-        $('hudSpd').textContent = Math.round(tel.kmh);
+        $('hudSpd').textContent = Math.round(PW.Settings.speed(tel.kmh));
         $('hudGear').textContent = tel.gear;
         const lit = Math.round(PW.clamp((tel.rpm - 6500) / 5500, 0, 1) * 15);
         $('hudRpm').querySelectorAll('i').forEach((el, i) => el.classList.toggle('on', i < lit));
