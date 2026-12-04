@@ -466,6 +466,14 @@
       m4.compose(v3.set(q.x, 24, q.z), yawQ(q.h), s3.set(1, 1, 1)); headI.setMatrixAt(i, m4);
     }
     scene.add(poleI); scene.add(headI);
+    V.flood = lit ? Array.from({ length: poleN }, (_, i) => ({ s: i * 110, side: i % 2 ? 1 : -1 })) : [];
+    // wet-road reflections: glowing streaks lying on the tarmac, stretched from each light towards the camera
+    const glintT = Gx.soft('rgba(255,255,255,1)', 'rgba(255,255,255,0)');
+    V.glints = [];
+    for (let i = 0; i < 44; i++) {
+      const gm = new T.Mesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ map: glintT, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false }));
+      gm.visible = false; gm.renderOrder = 3; scene.add(gm); V.glints.push(gm);
+    }
     const mpI = new T.InstancedMesh(new T.BoxGeometry(2, 2.4, 2), new T.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.6 }), 64);
     let mn = 0;
     for (let s = 200; s < Lm && mn < 64; s += 380) { const q = P(s, (mn % 2 ? 1 : -1) * 19.5); m4.compose(v3.set(q.x, 1.2, q.z), yawQ(q.h), s3.set(1, 1, 1)); mpI.setMatrixAt(mn++, m4); }
@@ -740,6 +748,37 @@
     document.body.style.setProperty('--mir-bottom', top + h + 10 + 'px'); document.body.classList.add('mirror-on');
   };
 
+  // reflections of the cars' rear lights (and the floodlights at night) on a wet road
+  const gTmp = new T.Vector3();
+  V.updateGlints = function (race, w, rp) {
+    const G = V.glints; if (!G) return;
+    let n = 0;
+    const cam = V.camera.position, hdr = V.post ? 1 : 0.5;
+    const put = (x, y, z, len, wid, r, g, b, a) => {
+      if (n >= G.length) return;
+      const m = G[n++], dx = cam.x - x, dz = cam.z - z, d = Math.hypot(dx, dz) || 1;
+      m.visible = true; m.rotation.y = Math.atan2(dx, dz);
+      m.position.set(x + (dx / d) * len * 0.5, y + 0.07, z + (dz / d) * len * 0.5);
+      m.scale.set(wid, 1, len); m.material.color.setRGB(r * a * hdr, g * a * hdr, b * a * hdr);
+    };
+    if (w > 0.08) {
+      const k = PW.clamp((w - 0.08) / 0.5, 0, 1);
+      // cars: the rear rain light (and brake glow) reflected behind each car near the camera
+      for (const c of race.cars) {
+        const m = V.cars.get(c.id); if (!m || !m.root.visible || c.state === 'dnf') continue;
+        const p = m.root.position; if (gTmp.copy(p).sub(cam).lengthSq() > 160 * 160) continue;
+        const cy = Math.cos(m.yaw), sy = Math.sin(m.yaw), x = p.x - cy * 2.6, z = p.z - sy * 2.6;
+        put(x, p.y, z, 5 + 9 * k, 0.9, 1, 0.08, 0.04, (0.5 + (m.brk || 0) * 0.8) * k * 1.4);
+      }
+      // floodlights at night: long cool-white streaks on the road below each tower
+      if (V.flood && V.flood.length) for (const f of V.flood) {
+        const q = V.P(f.s, f.side * 5.5); if ((q.x - cam.x) ** 2 + (q.z - cam.z) ** 2 > 260 * 260) continue;
+        put(q.x, V.E(f.s, f.side * 5.5), q.z, 14 + 18 * k, 2.6, 1, 0.95, 0.85, 0.5 * k);
+      }
+    }
+    for (let i = n; i < G.length; i++) G[i].visible = false;
+  };
+
   V.render = function (dtReal, simDt, ts, paused, rp) {
     const race = V.race;
     if (race && V.debris && V.debris.length) V.debris = V.debris.filter((d) => { // marshals sweep once it's green again
@@ -895,11 +934,13 @@
     V.scene.fog.near = 600 - rain * 520; V.scene.fog.far = 4200 - rain * 3200;
     V.sun.intensity = V.tod.sunI * (1 - rain * 0.7);
     V.hemi.intensity = V.tod.hemi * (1 + rain * 0.3);
-    // wet tarmac: darker, smoother, flatter (puddles fill the texture)
-    V.trackMat.roughness = 1 - w * 0.55;
-    V.trackMat.color.setScalar(1 - w * 0.62);
-    V.trackMat.envMapIntensity = 1 - w * 0.35;
-    V.trackMat.normalScale.setScalar(0.7 * (1 - w * 0.75));
+    // wet tarmac: darker and glassy, mirroring the sky and lights (puddles fill the texture)
+    V.trackMat.roughness = 1 - w * 0.82;
+    V.trackMat.metalness = w * 0.35;
+    V.trackMat.color.setScalar(1 - w * 0.55);
+    V.trackMat.envMapIntensity = 1 + w * 1.6;
+    V.trackMat.normalScale.setScalar(0.7 * (1 - w * 0.8));
+    V.updateGlints(race, w, rp);
     if (V.water) { V.water.offset.x += pDt * 0.004; V.water.offset.y += pDt * 0.002; }
     if (V.clouds && V.clouds.visible) for (const c of V.clouds.children) c.material.color.set(V.tod.cloud).lerp(grey, rain * 0.8);
     PW.Atmos.update(V, race, dtReal, paused);
@@ -1079,6 +1120,7 @@
       V.post.render(V.scene, V.camera, {
         exposure: V.tod.exposure * 0.95 * (1 - rain * 0.15), bloom: V.todName === 'night' ? 0.85 : 0.35, threshold: V.todName === 'night' ? 0.95 : 1.8,
         vignette: 0.6, grain: 0.035, blur: 0, sat: 0.92 - rain * 0.2, contrast: 1.12, tint: tmpC.setRGB(...V.tod.tint),
+        grade: PW.Settings.get('cinematic') !== false ? 1 : 0, warm: V.todName === 'golden' || V.todName === 'dusk' ? 1 : 0,
       });
     } else if (V.post) {
       // sun shafts, sharpening and speed fringing
@@ -1093,7 +1135,7 @@
         }
       }
       const fast = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' ? PW.clamp((kmhF - 220) / 120, 0, 1) : 0;
-      V.postFx = { sun: sunUv, rays, rayCol: tmpC2.set(V.sun.color).lerp(tmpC4.setRGB(1, 1, 1), 0.25), sharp: SG('sharpen') !== false ? (V.quality === 'ultra' ? 0.55 : 0.4) : 0, ca: 0.0012 + fast * 0.006 };
+      V.postFx = { grade: SG('cinematic') !== false ? 1 : 0, warm: V.todName === 'golden' || V.todName === 'dusk' ? 1 : 0, sun: sunUv, rays, rayCol: tmpC2.set(V.sun.color).lerp(tmpC4.setRGB(1, 1, 1), 0.25), sharp: SG('sharpen') !== false ? (V.quality === 'ultra' ? 0.55 : 0.4) : 0, ca: 0.0012 + fast * 0.006 };
       const blur = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' ? PW.clamp((kmhF - 190) / 140, 0, 1) * (V.quality === 'ultra' ? 0.55 : 0.3) * (!PW.Settings || PW.Settings.get('motionBlur') ? 1 : 0) : 0;
       V.post.render(V.scene, V.camera, {
         exposure: V.tod.exposure * (1 - rain * 0.15), bloom: V.todName === 'night' ? 0.9 : V.todName === 'golden' ? 0.3 : 0.45, threshold: V.todName === 'night' ? 0.9 : V.todName === 'golden' ? 2.2 : 1.4,

@@ -17,8 +17,8 @@
     const V = PW.View3D;
     if (!V.renderer) V.init(document.getElementById('view3d'), document.getElementById('lens'));
     const scene = (SR.scene = new T.Scene());
-    scene.background = new T.Color(0x040509);
-    scene.fog = new T.Fog(0x040509, 18, 46);
+    scene.background = new T.Color(0x020306);
+    scene.fog = new T.FogExp2(0x05060c, 0.032); // smoky hall
     SR.camera = new T.PerspectiveCamera(34, 1, 0.1, 200);
     const hdr = V.post ? 7 : 1.4;
 
@@ -35,7 +35,7 @@
     V.renderer.toneMapping = tm; V.renderer.outputEncoding = oe;
     scene.environment = SR.envRT.texture;
 
-    scene.add(new T.HemisphereLight(0x7f8cff, 0x050505, 0.35));
+    scene.add(new T.HemisphereLight(0x5a66c8, 0x030303, 0.22));
     const key = new T.SpotLight(0xffffff, 3.2, 40, 0.55, 0.6, 1.2); key.position.set(0, 14, 3); key.target.position.set(0, 0, 0); scene.add(key, key.target);
     const k2 = new T.SpotLight(0xfff0e0, 1.6, 40, 0.5, 0.7, 1.2); k2.position.set(-7, 12, 2); k2.target.position.set(-5.2, 0, -2.4); scene.add(k2, k2.target);
     const k3 = new T.SpotLight(0xe0ecff, 1.6, 40, 0.5, 0.7, 1.2); k3.position.set(7, 12, 2); k3.target.position.set(5.2, 0, -2.4); scene.add(k3, k3.target);
@@ -95,6 +95,30 @@
     SR.shadow = (x, z, r) => { const s = new T.Mesh(new T.PlaneGeometry(7, 3), shadowM); s.rotation.x = -Math.PI / 2; s.rotation.z = r; s.position.set(x, 0.06, z); scene.add(s); };
     SR.shadow(-5.9, -1.4, -0.6); SR.shadow(5.9, -1.4, 0.6);
 
+    // aluminium truss towers with neon tubes clipped on, like a launch-event stage
+    const trussM = new T.MeshStandardMaterial({ color: 0x8a8f99, metalness: 0.8, roughness: 0.35 });
+    const tube = (h) => new T.CylinderGeometry(0.035, 0.035, h, 6);
+    [[-9.5, -7], [-4, -10.5], [4, -10.5], [9.5, -7]].forEach(([x, z], ti) => {
+      const g = new T.Group(); g.position.set(x, 0, z);
+      for (const [a, b] of [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]]) { const m = new T.Mesh(tube(9), trussM); m.position.set(a, 4.5, b); g.add(m); }
+      for (let y = 0.3; y < 9; y += 0.6) for (const [dx, dz, ry] of [[0, -0.25, 0], [0, 0.25, 0], [-0.25, 0, Math.PI / 2], [0.25, 0, Math.PI / 2]]) {
+        const d = new T.Mesh(tube(0.75), trussM); d.position.set(dx, y + 0.3, dz); d.rotation.set(0, ry, ((y * 10) | 0) % 2 ? 0.86 : -0.86); g.add(d);
+      }
+      const col = ti % 2 ? 0x3b6bff : 0xff2a1f, nm = new T.MeshBasicMaterial({ color: new T.Color(col).multiplyScalar(hdr), fog: false });
+      const neon = new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 4.5, 8), nm); neon.position.set(0.38, 4.2, 0.3); g.add(neon);
+      SR.tubeMats.push({ m: nm, base: nm.color.clone(), ph: ti * 1.7 });
+      both(g);
+    });
+    // drifting haze, lit pink and blue by the neon
+    SR.haze = [];
+    const hazeT = Gx.soft('rgba(255,255,255,0.55)', 'rgba(255,255,255,0)');
+    for (let i = 0; i < 14; i++) {
+      const hm = new T.MeshBasicMaterial({ map: hazeT, transparent: true, depthWrite: false, opacity: 0.09 + Math.random() * 0.06, color: i % 3 ? 0x9a5a8a : 0x4a62c8, fog: false });
+      const h = new T.Mesh(new T.PlaneGeometry(9, 5), hm);
+      h.position.set((Math.random() - 0.5) * 22, 1.2 + Math.random() * 3.5, -3 - Math.random() * 9);
+      scene.add(h); SR.haze.push({ h, sp: 0.15 + Math.random() * 0.25, ph: Math.random() * 6 });
+    }
+
     // side cars (fixed), centre car set per team
     SR.world = world; SR.mirrorG = mirror;
     SR.side = [];
@@ -149,6 +173,7 @@
     SR.spin += dt * 0.22;
     for (const m of [SR.centre, SR.centreM]) if (m) m.root.rotation.y = SR.spin;
     for (const tb of SR.tubeMats) tb.m.color.copy(tb.base).multiplyScalar(0.75 + 0.25 * Math.sin(SR.t * 1.4 + tb.ph));
+    if (SR.haze) for (const z of SR.haze) { z.h.position.x += Math.sin(SR.t * 0.1 + z.ph) * z.sp * dt; z.h.position.y += Math.cos(SR.t * 0.13 + z.ph) * 0.05 * dt; z.h.quaternion.copy(SR.camera.quaternion); }
     const narrow = SR.w / SR.h < 0.9;
     const a = Math.sin(SR.t * 0.12) * 0.16, r = narrow ? 17 : 14.5;
     const cam = SR.camera;
@@ -157,7 +182,7 @@
     cam.lookAt(0, narrow ? -2.4 : 1.0, -0.8); // on tall screens aim low so the car sits above the menu
     cam.updateProjectionMatrix();
     if (V.post) {
-      V.post.render(SR.scene, cam, { exposure: 1.05, bloom: 0.9, threshold: 1.0, vignette: 0.7, grain: 0.02, blur: 0, sat: 1.12, contrast: 1.1, tint: new T.Color(1, 1, 1) });
+      V.post.render(SR.scene, cam, { exposure: 1.0, bloom: 1.05, threshold: 0.95, vignette: 0.85, grain: 0.025, blur: 0, sat: 1.15, contrast: 1.12, tint: new T.Color(1, 1, 1), grade: PW.Settings.get('cinematic') !== false ? 1 : 0, sharp: 0.35 });
     } else {
       V.renderer.setRenderTarget(null); V.renderer.toneMappingExposure = 1.1; V.renderer.render(SR.scene, cam);
     }

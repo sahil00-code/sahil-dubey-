@@ -212,7 +212,7 @@
 
   function shared() {
     if (SHARED) return SHARED;
-    const cf = Gx.carbon(); cf.repeat.set(4, 4);
+    const cf = Gx.carbon(); cf.repeat.set(7, 7); cf.anisotropy = 8;
     const rimTex = Gx.tex(128, 128, (g) => {
       g.clearRect(0, 0, 128, 128);
       g.translate(64, 64);
@@ -222,13 +222,13 @@
       g.fillStyle = '#d8b04a'; g.beginPath(); g.arc(0, 0, 6, 0, 7); g.fill();
     }, { repeat: false });
     SHARED = {
-      carbon: new T.MeshStandardMaterial({ color: 0x8a9098, map: cf, metalness: 0.3, roughness: 0.42, envMapIntensity: 0.7 }),
+      carbon: new T.MeshPhysicalMaterial({ color: 0x9aa0a8, map: cf, metalness: 0.35, roughness: 0.38, clearcoat: 0.8, clearcoatRoughness: 0.08, envMapIntensity: 0.95 }), // lacquered carbon weave
       black: new T.MeshStandardMaterial({ color: 0x0c0d10, roughness: 0.6 }),
       rim: new T.MeshStandardMaterial({ color: 0x30343a, metalness: 0.85, roughness: 0.3 }),
       rimFace: new T.MeshStandardMaterial({ map: rimTex, metalness: 0.8, roughness: 0.35, alphaTest: 0.5, side: T.DoubleSide }),
       visor: new T.MeshStandardMaterial({ color: 0x0a0c12, metalness: 0.9, roughness: 0.05 }),
       mirror: new T.MeshStandardMaterial({ color: 0xffffff, metalness: 1, roughness: 0.02 }),
-      rubber: new T.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.95, envMapIntensity: 0.25 }),
+      rubber: new T.MeshStandardMaterial({ color: 0x111112, roughness: 0.82, envMapIntensity: 0.45 }), // a faint sheen on the slicks
       tyre: {},
     };
     for (const k in PW.COMPOUNDS) SHARED.tyre[k] = new T.MeshStandardMaterial({ map: sidewall(PW.COMPOUNDS[k].color), roughness: 0.75, transparent: true, alphaTest: 0.5, side: T.DoubleSide });
@@ -277,12 +277,12 @@
     }
   }
   // paint finish: gloss (default), matte or metallic
-  const FINISH = { gloss: { metalness: 0.05, roughness: 0.4, clearcoat: 0.55 }, matte: { metalness: 0.02, roughness: 0.8, clearcoat: 0 }, metallic: { metalness: 0.6, roughness: 0.26, clearcoat: 0.85 } };
+  const FINISH = { gloss: { metalness: 0.08, roughness: 0.32, clearcoat: 0.9 }, matte: { metalness: 0.02, roughness: 0.8, clearcoat: 0 }, metallic: { metalness: 0.65, roughness: 0.22, clearcoat: 1 } };
   const finishOf = (team) => FINISH[(team.livery && team.livery.finish) || 'gloss'] || FINISH.gloss;
   function teamMaterials(team) {
     if (teamMats.has(team.id)) return teamMats.get(team.id);
     const F = finishOf(team);
-    const phys = (map, color) => new T.MeshPhysicalMaterial({ map, color: color || 0xffffff, metalness: F.metalness, roughness: F.roughness, clearcoat: F.clearcoat, clearcoatRoughness: 0.12, envMapIntensity: 0.75 });
+    const phys = (map, color) => new T.MeshPhysicalMaterial({ map, color: color || 0xffffff, metalness: F.metalness, roughness: F.roughness, clearcoat: F.clearcoat, clearcoatRoughness: 0.06, envMapIntensity: 1.0 });
     const m = {
       paint: phys(null, team.color), accent: phys(null, team.accent || '#111'),
       pods: phys(Gx.tex(512, 256, (g, w, h) => paintLivery(g, w, h, team, 0, 'pod'), { repeat: false })),
@@ -294,7 +294,7 @@
     const t = Gx.tex(1024, 256, (g, w, h) => paintLivery(g, w, h, team, num, 'fus'), { repeat: false });
     t.anisotropy = 8;
     const F = finishOf(team);
-    return new T.MeshPhysicalMaterial({ map: t, metalness: F.metalness, roughness: F.roughness, clearcoat: F.clearcoat, clearcoatRoughness: 0.12, envMapIntensity: 0.75 });
+    return new T.MeshPhysicalMaterial({ map: t, metalness: F.metalness, roughness: F.roughness, clearcoat: F.clearcoat, clearcoatRoughness: 0.06, envMapIntensity: 1.0 });
   }
   // A player's own livery as a team-like object the painter understands.
   function customTeam(team, L) { return { id: 'liv', name: team.name, color: L.base, accent: L.accent, livery: L }; }

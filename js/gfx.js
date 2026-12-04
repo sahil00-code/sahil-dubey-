@@ -101,16 +101,18 @@
     });
   };
 
-  G.carbon = function () {
-    return G.tex(64, 64, (g) => {
-      for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) {
-        const gr = g.createLinearGradient(x * 8, y * 8, x * 8 + 8, y * 8 + 8);
-        const k = (x + y) % 2;
-        gr.addColorStop(0, k ? '#2a2d33' : '#16181c'); gr.addColorStop(1, k ? '#16181c' : '#2a2d33');
-        g.fillStyle = gr; g.fillRect(x * 8, y * 8, 8, 8);
+  G.carbon = function () { // 2x2 twill carbon weave: tows alternate direction in diagonal steps, each with a sheen
+    return G.tex(128, 128, (g) => {
+      g.fillStyle = '#0c0d10'; g.fillRect(0, 0, 128, 128);
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const horiz = ((x - y) & 3) < 2, X = x * 8, Y = y * 8;
+        const gr = horiz ? g.createLinearGradient(X, Y, X, Y + 8) : g.createLinearGradient(X, Y, X + 8, Y);
+        gr.addColorStop(0, '#15171b'); gr.addColorStop(0.45, '#3a3e46'); gr.addColorStop(0.55, '#33363d'); gr.addColorStop(1, '#121417');
+        g.fillStyle = gr; g.fillRect(X + 0.4, Y + 0.4, 7.2, 7.2);
       }
     });
   };
+
 
   G.soft = function (inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255,255,0)') {
     return G.tex(64, 64, (g) => {
@@ -208,12 +210,12 @@
         uniforms: { tScene: { value: null }, tB1: { value: null }, tB2: { value: null }, bloom: { value: 0.6 }, exposure: { value: 1 },
           vignette: { value: 0.35 }, grain: { value: 0.025 }, time: { value: 0 }, blur: { value: 0 }, sat: { value: 1.08 }, contrast: { value: 1.06 }, tint: { value: new T.Color(1, 1, 1) },
           tDepth: { value: null }, tDof: { value: null }, dof: { value: 0 }, focus: { value: 10 }, aperture: { value: 0.3 }, cNear: { value: 0.1 }, cFar: { value: 1000 },
-          tRay: { value: null }, rays: { value: 0 }, rayCol: { value: new T.Color(1, 0.95, 0.85) }, ca: { value: 0 }, sharp: { value: 0 }, texel: { value: new T.Vector2(1, 1) } },
+          tRay: { value: null }, rays: { value: 0 }, grade: { value: 0 }, warm: { value: 0 }, rayCol: { value: new T.Color(1, 0.95, 0.85) }, ca: { value: 0 }, sharp: { value: 0 }, texel: { value: new T.Vector2(1, 1) } },
         vertexShader: quadVS,
         fragmentShader: `
           #include <packing>
           uniform sampler2D tDepth, tDof; uniform float dof, focus, aperture, cNear, cFar;
-          uniform sampler2D tRay; uniform float rays, ca, sharp; uniform vec3 rayCol; uniform vec2 texel;
+          uniform sampler2D tRay; uniform float rays, ca, sharp, grade, warm; uniform vec3 rayCol; uniform vec2 texel;
           uniform sampler2D tScene, tB1, tB2; uniform float bloom, exposure, vignette, grain, time, blur, sat, contrast; uniform vec3 tint; varying vec2 vUv;
           vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
           void main(){
@@ -242,6 +244,12 @@
             c += (texture2D(tB1, uv).rgb * 0.55 + texture2D(tB2, uv).rgb * 0.9) * bloom;
             if (rays > 0.001) c += texture2D(tRay, uv).rgb * rayCol * rays;
             c = aces(c * exposure);
+            if (grade > 0.001) { // cinematic grade: cool teal shadows, warm highlights, crushed blacks, gentle S-curve
+              float g0 = dot(c, vec3(0.2126, 0.7152, 0.0722)), sh = (1.0 - g0) * (1.0 - g0), hi = g0 * g0;
+              c += (vec3(-0.035, 0.005, 0.045) * sh + vec3(0.05 + warm * 0.06, 0.018 + warm * 0.02, -0.04 - warm * 0.03) * hi) * grade;
+              c = mix(c, smoothstep(vec3(0.035), vec3(1.0), c), 0.45 * grade);
+              c = max(c, 0.0);
+            }
             float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
             c = mix(vec3(l), c, sat);
             c = (c - 0.5) * contrast + 0.5;
@@ -300,7 +308,7 @@
         U.tRay.value = this.r1.texture; U.rays.value = p.rays;
         if (p.rayCol) U.rayCol.value.copy(p.rayCol);
       }
-      U.ca.value = p.ca || 0; U.sharp.value = p.sharp || 0;
+      U.ca.value = p.ca || 0; U.sharp.value = p.sharp || 0; U.grade.value = p.grade || 0; U.warm.value = p.warm || 0;
       U.tScene.value = this.scene.texture; U.tB1.value = this.h1.texture; U.tB2.value = this.q2.texture;
       for (const k of ['bloom', 'exposure', 'vignette', 'grain', 'blur', 'sat', 'contrast']) if (p[k] != null) U[k].value = p[k];
       if (p.tint) U.tint.value.copy(p.tint);
