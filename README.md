@@ -18,6 +18,7 @@ gives you the best expected finish, along with the full spread of finishing posi
 ![Career](docs/career.png)
 ![Online room](docs/online.png)
 ![Livery editor](docs/livery.png)
+![Mirror](docs/mirror.png)
 ![Cars](docs/cars.png)
 ![Driver mode](docs/driver.png)
 ![TV camera](docs/race.png)
@@ -94,6 +95,14 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
   - **Pit stops:** a stop replaces damaged wings, which adds about 6 s for the nose and 8 s for the rear wing. Floor and suspension damage can't be fixed until the end of the race.
   - **AI cars:** they get damaged too, from failed overtakes, scraps on the first lap, kerb strikes, and you running into them. Damage costs them lap time (up to about 3 s a lap for a wrecked nose), and a car with a broken wing pits for a new one. The engineer reports damage on cars near you and at the front. Typically a few cars a race pick up damage.
   - **Options:** set damage to Full, Visual only or Off. Online, other players see your damage.
+- **Full race weekend extras** (Options → Gameplay):
+  - **Free practice:** an untimed session before qualifying. You can change the car setup mid-session from 🔧 Setup, and the change applies as soon as you're back on track.
+  - **Formation lap:** a slow lap with the field in grid order (no overtaking, no lap counted), then back to the grid for the lights.
+- **Flags:**
+  - **Blue flag:** shown when a car a lap ahead is right behind you.
+  - **Red flag:** comes out after a multi-car crash, or sometimes after a big crash or in heavy rain. The race is suspended, everyone fits fresh tyres and repairs wings, then it restarts behind the safety car.
+- **Tilt steering:** steer by tilting the phone (Options → Controls → Tilt). It has adjustable sensitivity and a ⟲ centre button, and works whichever way the phone is held.
+- **Rear-view mirror:** a mirror strip on the chase and onboard cameras (High and Ultra quality, can be switched off).
 - **Crashes and safety cars:**
   - **The crash:** a crashing AI car slides on, spins off its line into the barrier and stops there with its wings ripped off, in tyre smoke and sparks. Debris is left on the track.
   - **Multi-car crashes:** the car right behind may be caught up, either crashing too or damaging its nose. A failed overtake can occasionally become a collision.

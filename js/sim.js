@@ -159,6 +159,12 @@
     // ---------------- main step ----------------
     step(dt) {
       if (this.over) return;
+      if (this.formation) return this.stepFormation(dt);
+      if (this.flag === 'red') { // race suspended: nothing moves until the restart
+        this.redLeft -= dt;
+        if (this.redLeft <= 0) this.restartFromRed();
+        return;
+      }
       this.t += dt;
       const tr = this.track, L = tr.L;
 
@@ -519,6 +525,9 @@
     // Safety car, virtual safety car or just yellows
     raceControl(crash) {
       if (this.flag !== 'green' || this.leaderLap >= this.laps - 1 || this.chequered) return;
+      // two or more crashes in quick succession, or a big one in the wet: red flag
+      const recent = this.cars.filter((c) => c.dnfReason === 'Accident' && this.t - c.dnfT < 10).length;
+      if (crash && (recent >= 2 || (this.wx.w > 0.7 && this.rnd() < 0.3) || this.rnd() < 0.06)) return this.redFlag(recent >= 2 ? 'a multi-car crash' : 'barrier repairs');
       const r = this.rnd();
       if (crash ? r < 0.55 : r < 0.15) this.deploySC();
       else if (crash ? r < 0.85 : r < 0.5) this.deployVSC();
@@ -530,6 +539,65 @@
       let best = this.track.corners[0], bd = Infinity;
       for (const k of this.track.corners) { const d = Math.abs(k.s - s); if (d < bd) { bd = d; best = k; } }
       return best ? best.n : 1;
+    }
+
+    // ---------------- red flag: suspend, free tyre change, restart behind the safety car
+    redFlag(why) {
+      this.flag = 'red'; this.redLeft = 8; this.sc = null;
+      this.say(`🟥 RED FLAG! The race is suspended for ${why}. Cars return to the pit lane.`, 'flag');
+      for (const c of this.cars) if (c.state === 'run' || c.state === 'pit') { c.speed = 0; c.passTarget = -1; }
+      this.onFlag && this.onFlag(this.flag);
+    }
+    restartFromRed() {
+      // positions stay as they were (moving cars up could hand a lapped car a lap); the safety car closes the field
+      const run = this.cars.filter((c) => c.state === 'run' || c.state === 'pit');
+      run.forEach((c) => {
+        if (c.state === 'pit') { c.state = 'run'; c.pit = null; }
+        c.speed = 0; c.punct = false;
+        // teams may change tyres under a red flag; it counts as using that compound
+        const comp = c.isPlayer && !this.autoEngineer ? (c.compound === 'M' ? 'H' : 'M') : PW.chooseCompound(c, this.R, this.ctxFor(c));
+        if (!this.R.wetUsed && C[comp]) { c.compound = comp; c.used.add(comp); }
+        c.wear = 0; c.tyreAge = 0; c.pitCall = null; c.lapDirty = true; c.target = this.lapTime(c);
+        if (c.dmg) { c.dmg.fwL = 0; c.dmg.fwR = 0; c.dmg.rw = 0; } // wings repaired in the pit lane
+        if (c.manual) { c.dlat = PW.Drive.lineLat(this.track, c.dist); c.psi = 0; }
+      });
+      this.flag = 'green';
+      this.say('The race resumes behind the safety car. Everyone fitted fresh tyres and repaired wings.', 'flag');
+      this.deploySC(); this.flagLaps = 1;
+    }
+
+    // ---------------- formation lap: one slow lap in grid order, then back to the grid for the start
+    startFormation() {
+      this.formation = { t: 0 };
+      this.say('Formation lap. Warm the tyres and brakes, stay in your grid slot.', 'flag');
+    }
+    stepFormation(dt) {
+      const F = this.formation, tr = this.track, L = tr.L;
+      F.t += dt;
+      const cars = this.cars.filter((c) => c.state === 'run').sort((a, b) => a.grid - b.grid);
+      cars.forEach((c, i) => {
+        c.prevDist = c.dist;
+        if (c.manual) { PW.Drive.update(this, c, dt); const ahead = cars[i - 1]; if (ahead && c.dist > ahead.dist - 9) { c.dist = ahead.dist - 9; c.speed = Math.min(c.speed, ahead.speed); } }
+        else {
+          const ahead = cars[i - 1], want = Math.min(tr.speedAt(PW.mod(c.dist, L)) * 0.5, 48);
+          let v = want * Math.min(1, 0.2 + F.t / 4);
+          if (ahead && ahead.dist - c.dist < 12) v = Math.min(v, ahead.speed * 0.9);
+          c.speed = v; c.dist += v * dt;
+        }
+      });
+      const lead = cars[0];
+      if (lead && lead.dist >= L - 4) this.endFormation();
+    }
+    endFormation() {
+      for (const c of this.cars) {
+        if (c.state !== 'run') continue;
+        c.dist = -((c.grid - 1) * 8 + 4); c.prevDist = 0; c.speed = 0; c.lastK = -1; c.cross = [];
+        if (c.manual) PW.Drive.place(c);
+        c.wear = Math.max(0, c.wear); c.tempOK = true;
+      }
+      this.formation = null; this.t = 0; this.firstCross = []; this.leadDist = 0;
+      this.say('Cars are on the grid. Lights sequence next.', 'flag');
+      this.onFormationDone && this.onFormationDone();
     }
 
     deploySC() {

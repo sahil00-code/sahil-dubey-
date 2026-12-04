@@ -682,6 +682,31 @@
     (V.debris = V.debris || []).push({ g, t0: V.race ? V.race.t : 0 });
   };
 
+  // rear-view mirror: a narrow backwards camera drawn into a strip at the top of the screen
+  const mirSize = new T.Vector2(), mirA = new T.Vector3(), mirB = new T.Vector3();
+  V.renderMirror = function (focus) {
+    const m = V.cars.get(focus.id), r = V.renderer;
+    if (!m) return;
+    r.getSize(mirSize);
+    const w = Math.round(Math.min(380, mirSize.x * 0.3)), h = Math.round(w * 0.24), top = document.body.classList.contains('quali') || document.body.classList.contains('tt') ? 132 : 10;
+    const x = Math.round((mirSize.x - w) / 2), y = mirSize.y - h - top;
+    if (y < 0 || w < 120) return;
+    const cam = (V.mirCam = V.mirCam || new T.PerspectiveCamera(24, 4, 0.5, 900));
+    cam.aspect = w / h; cam.updateProjectionMatrix();
+    m.root.updateMatrixWorld(true);
+    cam.position.copy(m.root.localToWorld(mirA.set(-2.9, 1.25, 0)));
+    cam.lookAt(m.root.localToWorld(mirB.set(-60, 0.2, 0)));
+    const tm = r.toneMapping, oe = r.outputEncoding, ex = r.toneMappingExposure, au = r.shadowMap.autoUpdate;
+    r.toneMapping = T.ACESFilmicToneMapping; r.outputEncoding = T.sRGBEncoding; r.toneMappingExposure = V.tod.exposure; r.shadowMap.autoUpdate = false;
+    r.setRenderTarget(null); r.setScissorTest(true); r.setScissor(x, y, w, h); r.setViewport(x, y, w, h);
+    r.render(V.scene, cam);
+    r.setScissorTest(false); r.setViewport(0, 0, mirSize.x, mirSize.y);
+    r.toneMapping = tm; r.outputEncoding = oe; r.toneMappingExposure = ex; r.shadowMap.autoUpdate = au;
+    if (!V.mirEl) { V.mirEl = document.createElement('div'); V.mirEl.className = 'mirror-frame'; V.canvas.parentNode.appendChild(V.mirEl); }
+    Object.assign(V.mirEl.style, { display: 'block', left: x + 'px', top: top + 'px', width: w + 'px', height: h + 'px' });
+    document.body.style.setProperty('--mir-bottom', top + h + 10 + 'px'); document.body.classList.add('mirror-on');
+  };
+
   V.render = function (dtReal, simDt, ts, paused, rp) {
     const race = V.race;
     if (race && V.debris && V.debris.length) V.debris = V.debris.filter((d) => { // marshals sweep once it's green again
@@ -1038,6 +1063,8 @@
       V.renderer.toneMappingExposure = V.tod.exposure;
       V.renderer.render(V.scene, V.camera);
     }
+    if (!rp && !V.photo && focus && focus.manual && (cam === 'chase' || cam === 'cockpit' || cam === 'onboard') && V.quality !== 'low' && PW.Settings && PW.Settings.get('mirror') !== false) V.renderMirror(focus);
+    else if (V.mirEl && V.mirEl.style.display !== 'none') { V.mirEl.style.display = 'none'; document.body.classList.remove('mirror-on'); }
     const fm = focus ? V.cars.get(focus.id) : null;
     if (fm && cam === 'cockpit') V.wheel.update(V.telemetry(focus, fm), { drs: fm.drs, pos: 'P' + race.positionOf(focus), lap: `L${Math.min(race.laps, focus.lap + 1)}/${race.laps}` }, ts);
     const fSrc = rp && focus ? { speed: rp.cars[focus.id].speed, state: rp.cars[focus.id].state } : focus;

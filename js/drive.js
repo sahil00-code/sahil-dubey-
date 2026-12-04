@@ -140,7 +140,8 @@
     const profV = tr.speedAt(s0 + v * 0.12) * kf * assistCost * (1 - Math.abs(lat) * 0.004);
     if (D.assist !== 'off' && v > profV + 1.2) { brk = Math.max(brk, PW.clamp((v - profV) / 4, 0.1, 1)); thr = 0; }
     let cap = Infinity;
-    if (race.flag === 'vsc') cap = tr.speedAt(s0) / 1.38;
+    if (race.formation) cap = Math.min(48, tr.speedAt(s0) * 0.6); // formation lap pace
+    else if (race.flag === 'vsc') cap = tr.speedAt(s0) / 1.38;
     else if (race.flag === 'sc') cap = tr.speedAt(s0) / (c.aheadGap > 45 ? 1.12 : 1.42);
     if (v > cap) { thr = 0; brk = Math.max(brk, 0.35); }
 
@@ -212,7 +213,7 @@
     c.dlat = lat; c.psi = psi; c.speed = v;
     H.off = Math.abs(lat) > 7.6;
     // track limits: three warnings, then a 5-second time penalty (and every fourth strike after that)
-    if (!race.cfg.timeTrial && race.flag === 'green' && !race.chequered && (!PW.Settings || PW.Settings.get('penalties') !== false)) {
+    if (!race.cfg.timeTrial && !race.formation && race.flag === 'green' && !race.chequered && (!PW.Settings || PW.Settings.get('penalties') !== false)) {
       const out = Math.abs(lat) > 8.6 && v > 15;
       if (out && !c.tlOut) {
         c.tlOut = true; c.tl = (c.tl || 0) + 1;

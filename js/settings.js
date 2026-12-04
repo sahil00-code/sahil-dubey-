@@ -2,7 +2,7 @@
 (function (PW) {
   const KEY = 'pitwall.settings.v1', PKEY = 'pitwall.profile.v1';
   const DEFAULTS = {
-    assist: 'medium', autoReplay: true, oracleAuto: true, quali: 'lap', penalties: true, damage: 'full',
+    assist: 'medium', autoReplay: true, oracleAuto: true, quali: 'lap', penalties: true, damage: 'full', practice: false, formation: false, mirror: true, tiltSens: 22,
     control: 'auto', steer: 100, accel: 50, brake: 50,
     quality: 'high', driveCam: 'chase', fov: 56, motionBlur: true, lensRain: true, racingLine: true, sunRays: true, sharpen: true,
     master: 80, engine: 80, fx: 80, muted: false,
@@ -49,6 +49,8 @@
   S.SCHEMA = {
     gameplay: [
       seg('assist', 'Driving assists', [['full', 'Full'], ['medium', 'Medium'], ['off', 'Off']], 'Full steers and brakes for you. Medium brakes for you. Off is fastest.'),
+      tog('practice', 'Free practice (Driver mode)', 'Start each race weekend with a practice session: learn the track and try car setups before qualifying.'),
+      tog('formation', 'Formation lap', 'Drive a slow lap behind the field before the start, then line up on the grid for the lights.'),
       seg('quali', 'Qualifying (Driver mode)', [['lap', 'Two hot laps'], ['skip', 'Skip']], 'Drive two flying laps before the race to set your grid slot, or skip it and get a simulated grid.'),
       seg('damage', 'Car damage', [['full', 'Full'], ['visual', 'Visual only'], ['off', 'Off']], 'Full: hits damage the wings, floor and suspension and change how the car drives. Visual only: you see it but it costs nothing.'),
       tog('penalties', 'Penalties', 'Track-limits warnings, 5-second penalties and jump-start penalties.'),
@@ -56,7 +58,8 @@
       tog('oracleAuto', 'Strategy Oracle every lap', 'Simulate the race futures automatically at the end of each lap.'),
     ],
     controls: [
-      { k: 'control', label: 'Control mode', type: 'icons', opts: [['auto', '✨', 'Automatic'], ['keys', '⌨️', 'Keyboard'], ['touch', '📱', 'Touch buttons'], ['pad', '🎮', 'Gamepad']] },
+      { k: 'control', label: 'Control mode', type: 'icons', opts: [['auto', '✨', 'Automatic'], ['keys', '⌨️', 'Keyboard'], ['touch', '📱', 'Touch buttons'], ['tilt', '📲', 'Tilt'], ['pad', '🎮', 'Gamepad']] },
+      sl('tiltSens', 'Tilt angle for full lock', 10, 40, 'How far you tilt the phone to steer fully. Smaller is more sensitive.', '°'),
       sl('steer', 'Steer sensitivity', 50, 150, 'How quickly and how far the wheel turns.'),
       sl('accel', 'Accelerator pressure', 20, 100, 'How quickly the throttle reaches full power.'),
       sl('brake', 'Brake pressure', 20, 100, 'How hard and how fast the brakes bite. 50 is full pressure.'),
@@ -69,6 +72,7 @@
       tog('motionBlur', 'Speed blur', 'Radial blur on the onboard and chase cameras at high speed.'),
       tog('sunRays', 'Sun rays', 'Light shafts streaming from the sun through trees and grandstands (High and Ultra).'),
       tog('sharpen', 'Sharpening', 'Crisper edges and textures after anti-aliasing.'),
+      tog('mirror', 'Rear-view mirror', 'A mirror strip at the top of the screen on the chase and onboard cameras (High and Ultra).'),
       tog('lensRain', 'Raindrops on the lens', 'Droplets on onboard and chase cameras in the wet.'),
       tog('racingLine', 'Racing line', 'Coloured braking guide on the track when assists are on (next race).'),
     ],
