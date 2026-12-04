@@ -310,6 +310,60 @@
     dispose() { [this.scene, this.h1, this.h2, this.q1, this.q2, this.dRT, this.e1, this.e2, this.r1, this.r2].forEach((t) => t.dispose()); }
   };
 
+  // ---------- spark streaks: line segments stretched along their velocity ----------
+  // Each spark is drawn from where it is back along its motion, so fast sparks read
+  // as long bright streaks (like a camera shutter) and fade from white-yellow to red.
+  G.Streaks = class {
+    constructor(n, hdr) {
+      this.n = n; this.i = 0; this.hdr = hdr;
+      this.p = new Float32Array(n * 3); this.v = new Float32Array(n * 3); this.life = new Float32Array(n); this.life0 = new Float32Array(n);
+      // each spark is a camera-facing quad from its head back along its motion (a shutter streak)
+      this.pos = new Float32Array(n * 12); this.col = new Float32Array(n * 12);
+      const idx = new Uint32Array(n * 6);
+      for (let i = 0; i < n; i++) { const a = i * 4, o = i * 6; idx[o] = a; idx[o + 1] = a + 1; idx[o + 2] = a + 2; idx[o + 3] = a + 2; idx[o + 4] = a + 1; idx[o + 5] = a + 3; }
+      const g = (this.geo = new T.BufferGeometry());
+      g.setAttribute('position', new T.BufferAttribute(this.pos, 3));
+      g.setAttribute('color', new T.BufferAttribute(this.col, 3));
+      g.setIndex(new T.BufferAttribute(idx, 1));
+      this.mat = new T.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: T.AdditiveBlending, depthWrite: false, side: T.DoubleSide, fog: false });
+      this.lines = new T.Mesh(g, this.mat); this.lines.frustumCulled = false;
+      this.alive = 0; this.cam = new T.Vector3();
+    }
+    emit(x, y, z, vx, vy, vz, life) {
+      const i = this.i, j = i * 3; this.i = (this.i + 1) % this.n;
+      this.p[j] = x; this.p[j + 1] = y; this.p[j + 2] = z; this.v[j] = vx; this.v[j + 1] = vy; this.v[j + 2] = vz;
+      this.life[i] = this.life0[i] = life; this.alive = Math.max(this.alive, life);
+    }
+    update(dt, camPos) {
+      if (this.alive <= 0) return;
+      this.alive -= dt;
+      if (camPos) this.cam.copy(camPos);
+      const P = this.p, V = this.v, C = this.cam, k = Math.pow(0.9, dt * 60), hot = this.hdr ? 4.2 : 1.2;
+      for (let i = 0; i < this.n; i++) {
+        const j = i * 3, o = i * 12;
+        if (this.life[i] <= 0) { for (let q = 1; q < 12; q += 3) this.pos[o + q] = -999; continue; }
+        this.life[i] -= dt;
+        V[j] *= k; V[j + 2] *= k; V[j + 1] = V[j + 1] * k - 9.8 * dt;
+        P[j] += V[j] * dt; P[j + 1] += V[j + 1] * dt; P[j + 2] += V[j + 2] * dt;
+        if (P[j + 1] < 0.02 && V[j + 1] < 0) { P[j + 1] = 0.02; V[j + 1] *= -0.35; V[j] *= 0.7; V[j + 2] *= 0.7; } // skip off the tarmac
+        const t = Math.max(0, this.life[i] / this.life0[i]), tail = 0.022 + 0.02 * t;
+        const ax = P[j], ay = P[j + 1], az = P[j + 2], bx = ax - V[j] * tail, by = ay - V[j + 1] * tail, bz = az - V[j + 2] * tail;
+        // width perpendicular to both the streak and the view direction
+        const dx = ax - bx, dy = ay - by, dz = az - bz, ex = ax - C.x, ey = ay - C.y, ez = az - C.z;
+        let sx = dy * ez - dz * ey, sy = dz * ex - dx * ez, sz = dx * ey - dy * ex;
+        const sl = Math.hypot(sx, sy, sz) || 1, w = Math.max(0.012 + 0.02 * t, Math.hypot(ex, ey, ez) * 0.0019) / sl; // never thinner than ~2 px sx *= w; sy *= w; sz *= w;
+        const p = this.pos;
+        p[o] = ax + sx; p[o + 1] = ay + sy; p[o + 2] = az + sz; p[o + 3] = ax - sx; p[o + 4] = ay - sy; p[o + 5] = az - sz;
+        p[o + 6] = bx + sx * 0.4; p[o + 7] = by + sy * 0.4; p[o + 8] = bz + sz * 0.4; p[o + 9] = bx - sx * 0.4; p[o + 10] = by - sy * 0.4; p[o + 11] = bz - sz * 0.4;
+        // white-hot head → yellow → orange → dull red; the tail fades out
+        const r = hot * (0.6 + 0.4 * t), gg = hot * (0.15 + 0.75 * t * t), b = hot * 0.35 * t * t * t, c = this.col;
+        c[o] = c[o + 3] = r; c[o + 1] = c[o + 4] = gg; c[o + 2] = c[o + 5] = b;
+        c[o + 6] = c[o + 9] = r * 0.2; c[o + 7] = c[o + 10] = gg * 0.08; c[o + 8] = c[o + 11] = 0;
+      }
+      this.geo.attributes.position.needsUpdate = this.geo.attributes.color.needsUpdate = true;
+    }
+  };
+
   // ---------- particles ----------
   G.Particles = class {
     constructor(n, additive, map) {

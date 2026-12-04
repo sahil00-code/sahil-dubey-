@@ -4,7 +4,7 @@
   const DEFAULTS = {
     assist: 'medium', autoReplay: true, oracleAuto: true, quali: 'lap', penalties: true, damage: 'full', era: '2026', practice: false, formation: false, mirror: true, tiltSens: 22,
     control: 'auto', steer: 100, accel: 50, brake: 50,
-    quality: 'high', menuBg: '3d', driveCam: 'chase', fov: 56, motionBlur: true, lensRain: true, racingLine: true, sunRays: true, sharpen: true,
+    quality: 'high', menuBg: '3d', driveCam: 'chase', fov: 56, motionBlur: true, lensRain: true, racingLine: true, sparks: true, sunRays: true, sharpen: true,
     master: 80, engine: 80, fx: 80, muted: false,
     units: 'kmh', hudScale: 100, minimap: true, tower: true, radioBubbles: true,
   };
@@ -72,6 +72,7 @@
       seg('menuBg', 'Main menu background', [['3d', 'Live 3D garage'], ['art', 'Key art']], 'Key art shows a cinematic picture behind the menu and is lighter on phones.'),
       sl('fov', 'Chase camera field of view', 40, 80, 'Wider shows more of the track; narrower feels closer to the car.', '°'),
       tog('motionBlur', 'Speed blur', 'Radial blur on the onboard and chase cameras at high speed.'),
+      tog('sparks', 'Spark showers', 'Sparks from the cars\' skid blocks on the straights, over kerbs and under braking.'),
       tog('sunRays', 'Sun rays', 'Light shafts streaming from the sun through trees and grandstands (High and Ultra).'),
       tog('sharpen', 'Sharpening', 'Crisper edges and textures after anti-aliasing.'),
       tog('mirror', 'Rear-view mirror', 'A mirror strip at the top of the screen on the chase and onboard cameras (High and Ultra).'),

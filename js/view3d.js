@@ -602,6 +602,17 @@
     // ---- particles, rain ----
     V.smoke = new Gx.Particles(Math.max(300, Math.round(1600 * V.Q.particles)), false, Gx.soft('rgba(255,255,255,0.9)', 'rgba(255,255,255,0)'));
     V.sparks = new Gx.Particles(500, true, Gx.soft('rgba(255,255,255,1)', 'rgba(255,200,120,0)'));
+    V.streaks = new Gx.Streaks(Math.round(900 * Math.max(0.5, V.Q.particles)), !!V.post); scene.add(V.streaks.lines);
+    V.sparkLight = new T.PointLight(0xff8a2a, 0, 14, 2); scene.add(V.sparkLight); // the glow of a spark shower on the car and track
+    // a shower of sparks from the titanium skid blocks under the floor
+    V.sparkBurst = (x, y, z, fx, fz, speed, n, spread = 1) => {
+      const rnd = Math.random;
+      for (let i = 0; i < n; i++) {
+        const f = speed * (0.5 + rnd() * 0.3), side = (rnd() - 0.5) * 3.2 * spread; // slower than the car, so they stream out behind it
+        V.streaks.emit(x + (rnd() - 0.5) * 0.5, y, z + (rnd() - 0.5) * 0.5, fx * f - fz * side, 0.3 + rnd() * 2, fz * f + fx * side, 0.35 + rnd() * 0.5);
+      }
+      if (V.camPos.distanceToSquared(V.sparkLight.position.set(x, y + 0.4, z)) < 3600) V.sparkLight.intensity = Math.max(V.sparkLight.intensity, (V.post ? 5 : 2) * Math.min(1, n / 25));
+    };
     scene.add(V.smoke.points); scene.add(V.sparks.points);
     const RN = 2600, rp = new Float32Array(RN * 6);
     V.rainGeo = new T.BufferGeometry(); V.rainGeo.setAttribute('position', new T.BufferAttribute(rp, 3));
@@ -829,7 +840,7 @@
           const fwMax = Math.max(dm.fwL, dm.fwR);
           if (fwMax > 0.55 && v > 18 && rnd() < 0.5 * fwMax) {
             const [x, z] = toW(2.9, (dm.fwR > dm.fwL ? 1 : -1) * 0.6);
-            for (let i = 0; i < 3; i++) V.sparks.emit(x, ey + 0.04, z, -cy * (6 + rnd() * 10) + (rnd() - 0.5) * 4, 0.6 + rnd() * 2.4, -sy * (6 + rnd() * 10) + (rnd() - 0.5) * 4, 0.2 + rnd() * 0.3, 0.05, 0, 1, 1, 0.72, 0.32, 0.9, 9);
+            V.sparkBurst(x, ey + 0.04, z, cy, sy, v, 4, 0.6);
           }
           if ((dm.floor > 0.55 || dm.susp > 0.7) && rnd() < 0.18) { const [x, z] = toW(-1.4, (rnd() - 0.5) * 0.8); V.smoke.emit(x, ey + 0.5, z, -cy * v * 0.15, 1.2, -sy * v * 0.15, 1.4, 0.8, 3, 0.25, 0.35, 0.35, 0.37, 0.93, -0.3); }
         }
@@ -838,13 +849,21 @@
           for (let i = 0; i < 2; i++) { const [x, z] = toW((rnd() - 0.5) * 3, (rnd() - 0.5) * 1.6); V.smoke.emit(x, ey + 0.3, z, (rnd() - 0.5) * 3, 0.8 + rnd(), (rnd() - 0.5) * 3, 1.6 + rnd(), 1.2, 4, 0.5 * (1 - u / 3), 0.88, 0.88, 0.9, 0.9, -0.3); }
           if (u > 0.8 && u < 2) { const [x, z] = toW(1.5, c.crashing.side * 0.9); for (let i = 0; i < 4; i++) V.sparks.emit(x, ey + 0.2, z, (rnd() - 0.5) * 14, 1 + rnd() * 4, (rnd() - 0.5) * 14, 0.3 + rnd() * 0.4, 0.05, 0, 1, 1, 0.7, 0.3, 0.9, 9); }
         }
-        if (v > 72 && Math.abs(k) < 1 / 500 && w < 0.2 && rnd() < 0.06) { // skid-block sparks
+        // skid-block sparks: flat out on the straights (the car squats onto its plank), over the
+        // kerbs, and as the nose dips under heavy braking; much rarer in the wet
+        const dryK = w < 0.15 ? 1 : w < 0.45 ? 0.35 : 0, sp = pDt * dryK * (PW.Settings && PW.Settings.get('sparks') === false ? 0 : 1);
+        const latNow = m.lat || 0, onKerb = Math.abs(latNow) > 6.9 && Math.abs(latNow) < 9.5;
+        if (sp && v > 62 && Math.abs(k) < 1 / 450 && rnd() < sp * (0.4 + (v - 62) * 0.03)) { const [x, z] = toW(-0.6 - rnd() * 1.2, (rnd() - 0.5) * 0.7); V.sparkBurst(x, ey + 0.04, z, cy, sy, v, 10 + (rnd() * 16) | 0); }
+        if (sp && onKerb && v > 28 && rnd() < sp * 3) { const [x, z] = toW(-0.4 - rnd(), Math.sign(latNow) * 0.4); V.sparkBurst(x, ey + 0.05, z, cy, sy, v, 10 + (rnd() * 14) | 0, 1.4); }
+        if (sp && m.brk > 0.85 && v > 55 && rnd() < sp * 1.6) { const [x, z] = toW(0.4 + rnd() * 0.8, (rnd() - 0.5) * 0.6); V.sparkBurst(x, ey + 0.04, z, cy, sy, v, 8 + (rnd() * 10) | 0, 0.8); }
+        if (false) { // old point sparks (kept for reference)
           const [x, z] = toW(-1.2 + rnd() * 1.6, (rnd() - 0.5) * 1.2);
           for (let i = 0; i < 6; i++) V.sparks.emit(x, ey + 0.05, z, -cy * (8 + rnd() * 12) + (rnd() - 0.5) * 6, 1 + rnd() * 3, -sy * (8 + rnd() * 12) + (rnd() - 0.5) * 6, 0.25 + rnd() * 0.35, 0.09, 0, 1, hdr ? 9 : 1, hdr ? 3.5 : 0.7, hdr ? 0.8 : 0.2, 0.97, 9.8);
         }
       }
     }
-    V.smoke.update(pDt); V.sparks.update(pDt);
+    V.smoke.update(pDt); V.sparks.update(pDt); V.streaks.update(pDt, V.camera.position);
+    V.sparkLight.intensity *= Math.exp(-pDt * 14); // flicker out between bursts
     if (V.ghost) {
       const g = !rp && PW.TimeTrial.ghostState();
       V.ghost.root.visible = !!g;
@@ -1054,7 +1073,7 @@
       V.post.render(V.scene, V.camera, {
         exposure: V.tod.exposure * P.exposure, bloom: (V.todName === 'night' ? 0.9 : 0.4) * P.bloom, threshold: V.todName === 'night' ? 0.9 : 1.6,
         vignette: P.vignette, grain: P.grain, blur: 0, sat: P.sat, contrast: P.contrast, tint: tmpC.setRGB(...V.tod.tint).multiply(tmpC2.setRGB(...P.tint)),
-        dof: P.dof, focus: V.camPos.distanceTo(V.camLook), aperture: P.aperture, hide: [V.sky, V.clouds, V.rain, V.smoke.points, V.sparks.points],
+        dof: P.dof, focus: V.camPos.distanceTo(V.camLook), aperture: P.aperture, hide: [V.sky, V.clouds, V.rain, V.smoke.points, V.sparks.points, V.streaks.lines],
       });
     } else if (V.post && rp) {
       V.post.render(V.scene, V.camera, {
