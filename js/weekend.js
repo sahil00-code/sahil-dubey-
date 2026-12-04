@@ -123,7 +123,7 @@
 
   UI.renderCarSetup = function () {
     const id = this.sel.circuit, v = SU.get(id), f = SU.fx(v), rec = SU.recommended(id), def = PW.CIRCUITS.find((c) => c.id === id);
-    $('csCirc').textContent = `· ${def.flag || ''} ${def.name} · 2026-spec car`;
+    $('csCirc').textContent = `· ${def.flag || ''} ${def.name} · ${PW.Era && PW.Era.classic() ? '2024' : '2026'}-spec car`;
     SU.ROWS.forEach((r) => {
       const val = v[r.k], txt = r.step < 1 ? val.toFixed(1) : val;
       $('cs_' + r.k).value = val;
@@ -143,7 +143,7 @@
       ${bar('Stability', f.stab, '', pc)}
       ${bar('Braking', f.brake, '', pc)}
       ${bar('Tyre wear', f.wear, '', pc, true)}
-      <p class="muted">${def.name}: ${rec.rw <= 15 ? 'long straights, so trim the wings.' : rec.rw >= 35 ? 'twisty, so pile on the downforce.' : 'a mix of fast and slow corners, so a balanced car.'} ★ marks the engineer's pick. Active aero flattens both wings on the straights whatever you choose.</p>`;
+      <p class="muted">${def.name}: ${rec.rw <= 15 ? 'long straights, so trim the wings.' : rec.rw >= 35 ? 'twisty, so pile on the downforce.' : 'a mix of fast and slow corners, so a balanced car.'} ★ marks the engineer's pick. ${PW.Era && PW.Era.classic() ? 'DRS opens the rear flap in the DRS zones when you are within a second of the car ahead.' : 'Active aero flattens both wings on the straights whatever you choose.'}</p>`;
     $('csNote').textContent = SU.custom(id) ? 'Your setup is saved for this circuit.' : 'Using the recommended setup.';
   };
 

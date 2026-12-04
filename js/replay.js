@@ -109,7 +109,7 @@
       data[o + 3] = c.speed || 0;
       data[o + 4] = c.manual && c.state === 'run' && PW.Drive ? (PW.Drive.input.steer * 0.3) / (1 + (c.speed || 0) / 28) : Math.atan(3.6 * k);
       data[o + 5] = c.state === 'dnf' && race.t - c.dnfT > 150 ? 4 : STATE[c.state];
-      data[o + 6] = c.manual ? (PW.Drive.hud.drs ? 1 : 0) : drsOn && inZone && c.state === 'run' ? 1 : 0;
+      data[o + 6] = c.manual ? (PW.Drive.hud.drs ? 1 : 0) : drsOn && inZone && c.state === 'run' && (race.cfg.era !== '2024' || (race.leaderLap >= 2 && c.aheadGapT < 1)) ? 1 : 0;
       data[o + 7] = COMP.indexOf(c.compound);
       const p = c.state === 'pit' && c.pit;
       if (p) {

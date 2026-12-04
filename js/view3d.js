@@ -763,7 +763,7 @@
       m.setCompound(pv ? pv.compound : c.compound);
       const ss = PW.mod(s, L), inZone = tr.zones.some((z) => ss > z.s0 && ss < z.s1);
       // 2026 active aero: every car's wings go flat in the straight-mode zones
-      m.drs = R ? R.drs : c.remote ? !!c.raero : manual ? PW.Drive.hud.drs : drsOn && inZone && c.state === 'run';
+      m.drs = R ? R.drs : c.remote ? !!c.raero : manual ? PW.Drive.hud.drs : drsOn && inZone && c.state === 'run' && (race.cfg.era !== '2024' || (race.leaderLap >= 2 && c.aheadGapT < 1.0));
       m.aero += ((m.drs ? 1 : 0) - m.aero) * Math.min(1, dtReal * 7);
       m.flap.rotation.z = m.aero * 0.62; if (m.fflap) m.fflap.rotation.z = m.aero * 0.32;
       // damage: a drooping or missing front wing, a bent rear wing, a wheel knocked out of line

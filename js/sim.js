@@ -31,6 +31,7 @@
       this.fc = PW.forecast(this.wx, 0);
       if (this.wx.w > 0.1) this.R.wetUsed = true;
       this.makeCars(cfg);
+      for (const c of this.cars) c.era = cfg.era === '2024' ? '2024' : '2026'; // which car shape the 3D view builds
       if (cfg.mp) { // online: only the human players race; the rest of the field sits out
         this.wx.fake = null; this.wx.events = []; this.fc = [];
         for (const c of this.cars) if (c.absent) Object.assign(c, { state: 'dnf', dnfT: -1e9, dnfReason: 'Not running' });

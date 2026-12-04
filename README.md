@@ -19,6 +19,7 @@ gives you the best expected finish, along with the full spread of finishing posi
 ![Online room](docs/online.png)
 ![Livery editor](docs/livery.png)
 ![Mirror](docs/mirror.png)
+![Back to 2024](docs/back-to-2024.png)
 ![Cars](docs/cars.png)
 ![Driver mode](docs/driver.png)
 ![TV camera](docs/race.png)
@@ -95,6 +96,12 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
   - **Pit stops:** a stop replaces damaged wings, which adds about 6 s for the nose and 8 s for the rear wing. Floor and suspension damage can't be fixed until the end of the race.
   - **AI cars:** they get damaged too, from failed overtakes, scraps on the first lap, kerb strikes, and you running into them. Damage costs them lap time (up to about 3 s a lap for a wrecked nose), and a car with a broken wing pits for a new one. The engineer reports damage on cars near you and at the front. Typically a few cars a race pick up damage.
   - **Options:** set damage to Full, Visual only or Off. Online, other players see your damage.
+- **Back to 2024:**
+  - **Switching:** the ⏪ button on the main menu (or Options → Gameplay → Era) switches the whole game to the 2022–2025 era.
+  - **Cars:** longer (3.6 m wheelbase) and wider (2 m), on fatter tyres, with front-wheel covers, curved endplates, a spoon rear wing with a DRS flap and a beam wing.
+  - **DRS rules:** usable in the DRS zones only within a second of the car ahead at the detection point, from lap 3. It's free in practice, qualifying and time trial, and the AI follows the same rule.
+  - **Other rules:** no manual Overtake boost and no battery clipping, and the cars carry a little more downforce and a little more drag.
+  - **Calendar and online:** championships offer a 2024 season calendar in 2024 race order. Online races use the host's era.
 - **Full race weekend extras** (Options → Gameplay):
   - **Free practice:** an untimed session before qualifying. You can change the car setup mid-session from 🔧 Setup, and the change applies as soon as you're back on track.
   - **Formation lap:** a slow lap with the field in grid order (no overtaking, no lap counted), then back to the grid for the lights.

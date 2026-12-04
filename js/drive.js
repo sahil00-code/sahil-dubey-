@@ -7,7 +7,7 @@
     input: { thr: 0, brk: 0, steer: 0, hasSteer: false },
     hud: { off: false, drs: false, tow: false, spun: false, impact: 0, wall: false, soc: 0.8, boost: false, ovt: false, clip: false },
   });
-  const WB = 3.4; // wheelbase (m), 2026 rules
+  let WB = 3.4; // wheelbase (m): 3.4 in 2026, 3.6 for the 2024 classic cars
 
   window.addEventListener('keydown', (e) => {
     D.keys[e.code] = true;
@@ -103,6 +103,7 @@
 
   D.update = function (race, c, dt) {
     const tr = race.track, L = tr.L, R = race.R, I = D.input, H = D.hud;
+    const classic = race.cfg.era === '2024'; WB = classic ? 3.6 : 3.4;
     D.readInput(dt);
     const s0 = PW.mod(c.dist, L);
     const k = tr.kap[Math.floor(s0 / tr.ds) % tr.K];
@@ -112,7 +113,7 @@
     const off = Math.abs(lat) > 7.6;
     const su = D.setupFx || { grip: 1, vmax: 1, acc: 1, steer: 1 }; // car setup from the garage
     const DG = D.dmgFx(c);
-    const grip = race.def.grip * kf * kf * (off ? 0.55 : 1) * su.grip * (1 + ((su.stab || 1) - 1) * 0.25) * DG.grip;
+    const grip = race.def.grip * kf * kf * (off ? 0.55 : 1) * (classic ? 1.04 : 1) * su.grip * (1 + ((su.stab || 1) - 1) * 0.25) * DG.grip;
     let thr = I.thr, brk = I.brk;
 
     // 2026 rules: active aero ("straight mode") for everyone in the straight zones,
@@ -121,19 +122,20 @@
     const ss = s0;
     const zone = tr.zones.find((z) => ss > z.s0 && ss < z.s1);
     const green = race.flag === 'green';
-    H.drs = green && !!zone;
+    H.drs = green && !!zone && (!classic || ((race.cfg.timeTrial || race.leaderLap >= 2) && !!c.drsArmed)); // 2024: DRS only within a second at the detection point
     H.tow = green && c.aheadGapT < 0.9 && c.aheadGap > 7 && Math.abs(k) < 1 / 400;
     if (c.soc == null) c.soc = race.cfg.timeTrial ? 1 : 0.8;
     if (zone && c.ovtZone !== zone) { // detection point at the start of each zone
-      c.ovtZone = zone;
+      c.ovtZone = zone; c.drsArmed = race.cfg.timeTrial || c.aheadGapT < 1.0; // free DRS in practice, qualifying and time trial
+      if (classic) { if (c.drsArmed && green && race.leaderLap >= 2) D.onDRS && D.onDRS(); } else
       if (green && race.leaderLap >= 1 && c.aheadGapT < 1.0 && !race.cfg.timeTrial) { c.ovtUntil = c.dist + tr.L * 0.5; D.onOvertake && D.onOvertake(); }
     }
     if (!zone && c.ovtZone && PW.mod(ss - c.ovtZone.s1, tr.L) > 30) c.ovtZone = null;
-    H.ovt = (c.ovtUntil || -1) > c.dist;
-    H.boost = I.boost && c.soc > 0.02 && green;
-    H.clip = c.soc <= 0.02;
+    H.ovt = !classic && (c.ovtUntil || -1) > c.dist;
+    H.boost = !classic && I.boost && c.soc > 0.02 && green; // 2024: no manual boost
+    H.clip = !classic && c.soc <= 0.02;
     const ers = H.clip ? 0.8 : H.boost ? (H.ovt ? 1.22 : 1.14) : 1; // electrical share of the power
-    const vmax = 92 * kf * su.vmax * DG.vmax * (H.drs ? 1.03 : 1) * (H.tow ? 1.02 : 1) * (H.clip ? 0.95 : H.boost ? (H.ovt ? 1.04 : 1.025) : 1);
+    const vmax = 92 * kf * su.vmax * DG.vmax * (classic ? 0.985 : 1) * (H.drs ? (classic ? 1.035 : 1.03) : 1) * (H.tow ? 1.02 : 1) * (H.clip ? 0.95 : H.boost ? (H.ovt ? 1.04 : 1.025) : 1);
 
     // assists
     const assistCost = D.assist === 'full' ? 0.965 : D.assist === 'medium' ? 0.985 : 1; // assists are safe, not fast
@@ -170,7 +172,7 @@
     v = Math.max(0, v + acc * dt);
     // battery: deploy on throttle (boost burns it 3x, less in Overtake mode), harvest under braking and lift-off
     const drain = thr * (0.011 + (H.boost ? (H.ovt ? 0.02 : 0.03) : 0)), harvest = brk * 0.07 + (thr < 0.1 && v > 20 ? 0.012 : 0);
-    c.soc = PW.clamp(c.soc + (harvest - drain) * dt, 0, 1);
+    if (!classic) c.soc = PW.clamp(c.soc + (harvest - drain) * dt, 0, 1);
     H.soc = c.soc;
 
     // kinematics in track coordinates

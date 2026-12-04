@@ -47,7 +47,7 @@
     try { O.nr = await O.room.join('pw-' + code); } catch (e) { UI.onlineMsg(e && e.code === 'limit_reached' ? 'Too many rooms open right now, try again shortly.' : 'Could not join that room.'); return false; }
     O.code = code; O.host = !!asHost;
     O.mine = { team: UI.sel.team };
-    O.state = asHost ? { phase: 'lobby', circuit: UI.sel.circuit || 'monza', laps: 5, tod: 'day', raceId: 0 } : null;
+    O.state = asHost ? { phase: 'lobby', circuit: UI.sel.circuit || 'monza', laps: 5, tod: 'day', raceId: 0, era: PW.Era ? PW.Era.get() : '2026' } : null;
     O.unsub = O.nr.onPeers(() => UI.onlineTick());
     O.pushMe(); O.lobbyAd();
     return true;
@@ -182,7 +182,7 @@
     const team = PW.TEAMS[Math.floor(mine.car / 2)].id;
     const cfg = {
       ...this.sel, event: 'online', mode: 'drive', circuit: hs.circuit, team, driver: mine.car % 2, laps: PW.clamp(+hs.laps || 5, 1, 30), tod: hs.tod === 'night' ? 'night' : 'day',
-      weather: 'dry', seed: +hs.seed | 0, tyre: 'M', qualiDone: true, autoEngineer: false, assist: PW.Settings.get('assist'),
+      weather: 'dry', seed: +hs.seed | 0, tyre: 'M', qualiDone: true, era: hs.era === '2024' ? '2024' : '2026', autoEngineer: false, assist: PW.Settings.get('assist'),
       mp: { raceId: O.raceId, humans: grid.map((g) => { const pr = O.players().find((p) => p.peer === g.peer), m = pr && mpOf(pr); return { car: g.car, peer: String(g.peer), name: clean(g.name, 20) || 'Driver', code: codeOf(g.name), liv: m && PW.Livery ? PW.Livery.sanitize(m.liv) : null }; }) },
     };
     this.closeOnline();
