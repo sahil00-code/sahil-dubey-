@@ -2,7 +2,7 @@
 (function (PW) {
   const KEY = 'pitwall.settings.v1', PKEY = 'pitwall.profile.v1';
   const DEFAULTS = {
-    assist: 'medium', autoReplay: true, oracleAuto: true, quali: 'lap', penalties: true,
+    assist: 'medium', autoReplay: true, oracleAuto: true, quali: 'lap', penalties: true, damage: 'full',
     control: 'auto', steer: 100, accel: 50, brake: 50,
     quality: 'high', driveCam: 'chase', fov: 56, motionBlur: true, lensRain: true, racingLine: true, sunRays: true, sharpen: true,
     master: 80, engine: 80, fx: 80, muted: false,
@@ -50,6 +50,7 @@
     gameplay: [
       seg('assist', 'Driving assists', [['full', 'Full'], ['medium', 'Medium'], ['off', 'Off']], 'Full steers and brakes for you. Medium brakes for you. Off is fastest.'),
       seg('quali', 'Qualifying (Driver mode)', [['lap', 'Two hot laps'], ['skip', 'Skip']], 'Drive two flying laps before the race to set your grid slot, or skip it and get a simulated grid.'),
+      seg('damage', 'Car damage', [['full', 'Full'], ['visual', 'Visual only'], ['off', 'Off']], 'Full: hits damage the wings, floor and suspension and change how the car drives. Visual only: you see it but it costs nothing.'),
       tog('penalties', 'Penalties', 'Track-limits warnings, 5-second penalties and jump-start penalties.'),
       tog('autoReplay', 'Auto replays', 'Replay big overtakes and slow stops automatically in Strategist mode.'),
       tog('oracleAuto', 'Strategy Oracle every lap', 'Simulate the race futures automatically at the end of each lap.'),

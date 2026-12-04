@@ -711,13 +711,24 @@
       m.spin += (v * simDt) / 0.365;
       const steer = R ? R.steer : c.remote ? c.rsteer || 0 : manual ? (PW.Drive.input.steer * 0.3) / (1 + v / 28) : Math.atan(3.6 * k);
       m.steer += (steer - m.steer) * Math.min(1, dtReal * 10);
-      for (const wh of m.wheels) { wh.w.rotation.z = -m.spin; if (wh.front) wh.pivot.rotation.y = -m.steer; }
+      for (const wh of m.wheels) {
+        wh.w.rotation.z = -m.spin; if (wh.front) wh.pivot.rotation.y = -m.steer;
+        if (m.fw) wh.pivot.rotation.x = c.dmg && !R && Math.sign(wh.pivot.position.z) === (c.dmg.suspSide || 1) ? c.dmg.susp * 0.22 * (c.dmg.suspSide || 1) : 0;
+      }
       m.setCompound(pv ? pv.compound : c.compound);
       const ss = PW.mod(s, L), inZone = tr.zones.some((z) => ss > z.s0 && ss < z.s1);
       // 2026 active aero: every car's wings go flat in the straight-mode zones
       m.drs = R ? R.drs : c.remote ? !!c.raero : manual ? PW.Drive.hud.drs : drsOn && inZone && c.state === 'run';
       m.aero += ((m.drs ? 1 : 0) - m.aero) * Math.min(1, dtReal * 7);
       m.flap.rotation.z = m.aero * 0.62; if (m.fflap) m.fflap.rotation.z = m.aero * 0.32;
+      // damage: a drooping or missing front wing, a bent rear wing, a wheel knocked out of line
+      const dm = !R && c.dmg && PW.Settings.get('damage') !== 'off' ? c.dmg : null;
+      if (m.fw) {
+        const fwMax = dm ? Math.max(dm.fwL, dm.fwR) : 0;
+        m.fw.visible = fwMax < 0.92;
+        m.fw.rotation.x = dm ? (dm.fwL - dm.fwR) * 0.35 : 0; m.fw.position.y = -fwMax * 0.07;
+        m.rw.rotation.x = dm ? dm.rw * 0.16 : 0; m.rw.rotation.z = dm ? -dm.rw * 0.1 : 0;
+      }
       m.heat = PW.clamp(m.heat + (m.brk > 0.5 && v > 30 ? dtReal * 2.2 : -dtReal * 0.6), 0, 1);
       for (const d of m.discs) d.emissiveIntensity = m.heat * (hdr ? 4 : 1);
       const blink = (w > 0.25 || c.state === 'pit' || race.flag !== 'green') && Math.floor(ts / 160) % 2;
@@ -745,6 +756,14 @@
         }
         if ((manual && PW.Drive.hud.off) || (c.state === 'dnf' && race.t - c.dnfT < 3)) { // dust
           for (let i = 0; i < 2; i++) { const [x, z] = toW(-1.6, (rnd() - 0.5) * 1.6); V.smoke.emit(x, ey + 0.3, z, (rnd() - 0.5) * 4, 1 + rnd() * 2, (rnd() - 0.5) * 4, 1.5, 1, 3, 0.4, 0.62, 0.52, 0.38, 0.95, 0); }
+        }
+        if (dm) { // a broken wing scraping the track, smoke from a battered car
+          const fwMax = Math.max(dm.fwL, dm.fwR);
+          if (fwMax > 0.55 && v > 18 && rnd() < 0.5 * fwMax) {
+            const [x, z] = toW(2.9, (dm.fwR > dm.fwL ? 1 : -1) * 0.6);
+            for (let i = 0; i < 3; i++) V.sparks.emit(x, ey + 0.04, z, -cy * (6 + rnd() * 10) + (rnd() - 0.5) * 4, 0.6 + rnd() * 2.4, -sy * (6 + rnd() * 10) + (rnd() - 0.5) * 4, 0.2 + rnd() * 0.3, 0.05, 0, 1, 1, 0.72, 0.32, 0.9, 9);
+          }
+          if ((dm.floor > 0.55 || dm.susp > 0.7) && rnd() < 0.18) { const [x, z] = toW(-1.4, (rnd() - 0.5) * 0.8); V.smoke.emit(x, ey + 0.5, z, -cy * v * 0.15, 1.2, -sy * v * 0.15, 1.4, 0.8, 3, 0.25, 0.35, 0.35, 0.37, 0.93, -0.3); }
         }
         if (v > 72 && Math.abs(k) < 1 / 500 && w < 0.2 && rnd() < 0.06) { // skid-block sparks
           const [x, z] = toW(-1.2 + rnd() * 1.6, (rnd() - 0.5) * 1.2);

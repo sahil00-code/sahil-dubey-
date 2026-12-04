@@ -86,6 +86,13 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 
     It shows the engineer's pick for each circuit and a live car-balance readout covering top speed, grip, traction, turn-in, stability, braking and tyre wear.
 - **Game-style screens:** the main menu has a chrome logo, three cars on a blue neon garage floor and silver slanted mode buttons. In Driver mode the race fills the whole screen with only the race tag, mini map, dashboard and three buttons (strategy, camera, pause). The pause menu has camera, photo mode and strategy.
+- **Car damage (Driver mode):**
+  - **Parts:** wall hits and contact with other cars damage the left and right front wing, the rear wing, the floor and the suspension, scaled by impact speed and angle.
+  - **Handling:** front wing damage costs grip and turn-in, floor damage costs downforce, rear wing damage makes the rear loose, and suspension damage makes the car pull to one side so you have to counter-steer.
+  - **On the car:** the front wing droops or breaks off and drags sparks, the rear wing bends, a wheel tilts, and a battered car smokes.
+  - **Display:** a small diagram on the dashboard shows each part's condition, and the engineer calls out each kind of damage.
+  - **Pit stops:** a stop replaces damaged wings, which adds about 6 s for the nose and 8 s for the rear wing. Floor and suspension damage can't be fixed until the end of the race.
+  - **Options:** set damage to Full, Visual only or Off. Online, other players see your damage.
 - **Custom liveries:**
   - **Opening it:** 🎨 *Customize livery* on the main menu opens a paint shop beside your car on the garage turntable, which repaints as you change things.
   - **What you can change:** main, accent and pattern colours (16 swatches or any colour), seven patterns (classic, racing stripes, two-tone, fade, chevrons, halftone, waves), gloss, matte or metallic paint, the name on the bodywork, your race number and helmet colour.

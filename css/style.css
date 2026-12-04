@@ -1197,3 +1197,6 @@ body.game.drive.quali .tt-hud { top: 58px; }
   .lv-panel { top: auto; bottom: 0; left: 0; width: 100%; max-height: 56vh; border-radius: 10px 10px 0 0; }
 }
 #lvName { text-transform: uppercase; }
+.hud-wing .dmg { width: 26px; height: 48px; flex: none; margin-left: 4px; }
+.hud-wing .dmg rect { fill: #2fd161; stroke: rgba(0, 0, 0, 0.5); stroke-width: 0.6; transition: fill 0.2s; }
+.hud-wing .dmg.hidden { display: none; }

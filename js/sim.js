@@ -302,6 +302,11 @@
       const stopT = slow ? 4 + this.rnd() * 6 : (2.0 + this.rnd() * 1.1) * (c.stopMul || 1);
       // constant pit-lane speed, so where the box sits doesn't change the time lost
       c.pit = { box: c.dist + tr.boxOffset(PW.TEAMS.indexOf(c.team)), exit: c.dist + tr.pitLen, phase: 'in', stopT, stopT0: stopT, slow, slowCorner: slow ? Math.floor(this.rnd() * 4) : -1, c: c.pitCall, from: c.compound };
+      const d = c.dmg; // wing changes at the stop (floor and suspension can't be fixed in a pit stop)
+      if (d && (Math.max(d.fwL, d.fwR) > 0.12 || d.rw > 0.2)) {
+        const nose = Math.max(d.fwL, d.fwR) > 0.12, rear = d.rw > 0.2, extra = (nose ? 6.5 : 0) + (rear ? 8 : 0) + this.rnd();
+        Object.assign(c.pit, { nose, rearWing: rear }); c.pit.stopT += extra; c.pit.stopT0 += extra;
+      }
       c.passTarget = -1;
     }
 
@@ -309,7 +314,14 @@
       const p = c.pit;
       if (p.phase === 'stop') {
         p.stopT -= dt; c.speed = 0;
-        if (p.stopT <= 0) { this.changeTyres(c, p.c); p.phase = 'out'; }
+        if (p.stopT <= 0) {
+          if (c.dmg && (p.nose || p.rearWing)) {
+            if (p.nose) { c.dmg.fwL = 0; c.dmg.fwR = 0; if (c.dmgSaid) c.dmgSaid.fw = false; }
+            if (p.rearWing) { c.dmg.rw = 0; if (c.dmgSaid) c.dmgSaid.rw = false; }
+            if (c.isPlayer) this.say(`New ${p.nose && p.rearWing ? 'front and rear wings' : p.nose ? 'front wing' : 'rear wing'} fitted.`, 'player', c);
+          }
+          this.changeTyres(c, p.c); p.phase = 'out';
+        }
         return;
       }
       c.speed = this.track.pitSpeed;

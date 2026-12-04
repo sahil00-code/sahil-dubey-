@@ -462,8 +462,8 @@
     });
     const visorMesh = detail.children.find((o) => o.material === S.visor);
     const roles = new Map([[M.paint, 'paint'], [M.accent, 'accent'], [S.carbon, 'carbon'], [S.black, 'black'], [S.mirror, 'mirror']]);
-    consolidate(root, body, detail, (mat) => roles.get(mat), new Set([flap, fflap]));
-    return { root, body, detail, flap, fflap, aero: 0, wheels, discs, lightM, tyreKey: 'M', helm, visor: visorMesh, setCompound(c) { if (this.tyreKey !== c) { this.tyreKey = c; for (const wh of wheels) wh.rings.forEach((r) => (r.material = S.tyre[c])); } } };
+    consolidate(root, body, detail, (mat) => roles.get(mat), new Set(car.isPlayer || car.remote ? [flap, fflap, fw, rw] : [flap, fflap])); // humans' wings stay separate so damage can bend them
+    return { root, body, detail, flap, fflap, fw: car.isPlayer || car.remote ? fw : null, rw: car.isPlayer || car.remote ? rw : null, aero: 0, wheels, discs, lightM, tyreKey: 'M', helm, visor: visorMesh, setCompound(c) { if (this.tyreKey !== c) { this.tyreKey = c; for (const wh of wheels) wh.rings.forEach((r) => (r.material = S.tyre[c])); } } };
   };
 
   // cockpit steering wheel with a live display

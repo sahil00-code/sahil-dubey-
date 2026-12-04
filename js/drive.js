@@ -55,6 +55,41 @@
     I.boost = !!boost;
   };
 
+  // ---- damage: front wing (left/right), rear wing, floor, suspension (0 = fine, 1 = wrecked)
+  const mode = () => (PW.Settings ? PW.Settings.get('damage') : 'full') || 'full';
+  D.dmgFx = function (c) {
+    const d = c.dmg;
+    if (!d || mode() !== 'full') return { grip: 1, steer: 1, vmax: 1, pull: 0 };
+    const fw = (d.fwL + d.fwR) / 2 + Math.abs(d.fwL - d.fwR) * 0.25;
+    return {
+      grip: (1 - 0.14 * fw) * (1 - 0.1 * d.floor) * (1 - 0.06 * d.rw) * (1 - 0.05 * d.susp),
+      steer: 1 - 0.18 * fw,
+      vmax: 1 - 0.015 * d.floor - 0.012 * fw,
+      pull: (d.susp * 0.035 * (d.suspSide || 1)) + (d.fwR - d.fwL) * 0.02, // the car drifts towards the damaged side: counter-steer
+    };
+  };
+  // speed in m/s; side +1 = the car's right (+lat), −1 = its left; kind 'wall' (psi = heading into it), 'car' (front contact) or 'side'
+  D.damage = function (race, c, kind, speed, side, psi) {
+    if (mode() === 'off' || race.cfg.timeTrial || (c.dmgCool || 0) > race.t) return;
+    c.dmgCool = race.t + 0.4;
+    const d = c.dmg || (c.dmg = { fwL: 0, fwR: 0, rw: 0, floor: 0, susp: 0, suspSide: 1 });
+    const s = PW.clamp((speed - 10) / 45, 0, 1.2), R = side > 0, add = (k, x) => (d[k] = PW.clamp(d[k] + x, 0, 1));
+    const near = R ? 'fwR' : 'fwL', far = R ? 'fwL' : 'fwR';
+    if (kind === 'wall') {
+      if (Math.abs(psi || 0) > 0.25) { add(near, s * 0.9); add(far, s * 0.3); } // nose first
+      else { add(near, s * 0.45); add('susp', s * 0.5); d.suspSide = R ? 1 : -1; } // side swipe takes a wheel; the car pulls that way
+      if (s > 0.7) { add('floor', s * 0.3); add('rw', s * 0.25); }
+    } else if (kind === 'car') { add(near, s * 0.6); add(far, s * 0.35); }
+    else { add('floor', s * 0.15); add(near, s * 0.2); }
+    // the engineer reports each part once
+    const said = c.dmgSaid || (c.dmgSaid = {});
+    const tell = (k, cond, msg) => { if (cond && !said[k]) { said[k] = true; race.say(msg, 'player', c); D.onDamage && D.onDamage(msg); } };
+    tell('fw', Math.max(d.fwL, d.fwR) > 0.3, `Front wing damage, ${d.fwR > d.fwL ? 'right' : 'left'} side. Box for a new nose when you can (BOX).`);
+    tell('susp', d.susp > 0.35, `Suspension damage: the car will pull to the ${d.suspSide > 0 ? 'right' : 'left'}. We can't fix that in the pits.`);
+    tell('floor', d.floor > 0.3, 'Floor damage, we\'re losing downforce. Nothing we can do, keep it on the road.');
+    tell('rw', d.rw > 0.3, 'Rear wing damage, the rear will be loose. We can change it at the stop.');
+  };
+
   D.place = function (c) {
     c.dlat = c.grid % 2 ? 2.6 : -2.6; c.psi = 0; c.speed = 0;
   };
@@ -76,7 +111,8 @@
     const kf = PW.clamp(R.refLap / c.target, 0.55, 1.04);
     const off = Math.abs(lat) > 7.6;
     const su = D.setupFx || { grip: 1, vmax: 1, acc: 1, steer: 1 }; // car setup from the garage
-    const grip = race.def.grip * kf * kf * (off ? 0.55 : 1) * su.grip * (1 + ((su.stab || 1) - 1) * 0.25);
+    const DG = D.dmgFx(c);
+    const grip = race.def.grip * kf * kf * (off ? 0.55 : 1) * su.grip * (1 + ((su.stab || 1) - 1) * 0.25) * DG.grip;
     let thr = I.thr, brk = I.brk;
 
     // 2026 rules: active aero ("straight mode") for everyone in the straight zones,
@@ -97,7 +133,7 @@
     H.boost = I.boost && c.soc > 0.02 && green;
     H.clip = c.soc <= 0.02;
     const ers = H.clip ? 0.8 : H.boost ? (H.ovt ? 1.22 : 1.14) : 1; // electrical share of the power
-    const vmax = 92 * kf * su.vmax * (H.drs ? 1.03 : 1) * (H.tow ? 1.02 : 1) * (H.clip ? 0.95 : H.boost ? (H.ovt ? 1.04 : 1.025) : 1);
+    const vmax = 92 * kf * su.vmax * DG.vmax * (H.drs ? 1.03 : 1) * (H.tow ? 1.02 : 1) * (H.clip ? 0.95 : H.boost ? (H.ovt ? 1.04 : 1.025) : 1);
 
     // assists
     const assistCost = D.assist === 'full' ? 0.965 : D.assist === 'medium' ? 0.985 : 1; // assists are safe, not fast
@@ -109,7 +145,7 @@
     if (v > cap) { thr = 0; brk = Math.max(brk, 0.35); }
 
     // steering (angle in rad), speed-sensitive for keyboards
-    const steerMax = su.steer * (0.3 / (1 + v / 28)) * PW.clamp(0.75 + 0.25 * ((D.tune && D.tune.steer) || 1), 0.8, 1.15);
+    const steerMax = su.steer * DG.steer * (0.3 / (1 + v / 28)) * PW.clamp(0.75 + 0.25 * ((D.tune && D.tune.steer) || 1), 0.8, 1.15);
     let ang = I.steer * steerMax;
     const kAhead = tr.kap[Math.floor(PW.mod(s0 + Math.max(6, v * 0.35), L) / tr.ds) % tr.K];
     if (D.assist === 'full') {
@@ -119,7 +155,7 @@
     } else if (D.assist === 'medium' && !I.hasSteer) {
       ang += Math.atan(WB * kAhead) * 0.55 - psi * 0.5;
     }
-    let yaw = (v * Math.tan(ang)) / WB;
+    let yaw = (v * Math.tan(ang)) / WB + DG.pull * Math.min(1, v / 40);
     const aLat = Math.abs(v * yaw);
     if (aLat > grip && v > 1) {
       yaw = (Math.sign(yaw) * grip) / v;
@@ -152,7 +188,7 @@
     if (lat * tr.pitSide > wallPit || lat * -tr.pitSide > 16.3) {
       const lim = lat * tr.pitSide > 0 ? wallPit : 16.3;
       lat = Math.sign(lat) * lim;
-      if (v > 12) { H.impact = Math.min(1, v / 60); race.say(v > 40 ? 'Big hit on the barrier! Car is damaged… keep going.' : 'Touched the wall.', 'player', c); }
+      if (v > 12) { H.impact = Math.min(1, v / 60); if (!c.dmgSaid || v > 40) race.say(v > 40 ? 'Big hit on the barrier! Car is damaged… keep going.' : 'Touched the wall.', 'player', c); D.damage(race, c, 'wall', v, Math.sign(lat), psi); }
       v *= 0.5; psi = -psi * 0.3; H.wall = true;
     }
 
@@ -165,7 +201,9 @@
       const olat = vm ? vm.lat : D.lineLat(tr, o.dist);
       const dl = lat - olat;
       if (Math.abs(dl) < 1.95) {
-        if (ds > 0) { c.dist += ds - 5.4; v = Math.min(v, (o.speed || 0) * 0.96); }
+        // dl > 0: the other car is on our left, so contact is on that side
+        if (ds > 0) { const close = v - (o.speed || 0); if (close > 6) D.damage(race, c, 'car', 10 + close * 2.2, -Math.sign(dl || 1)); c.dist += ds - 5.4; v = Math.min(v, (o.speed || 0) * 0.96); }
+        else if (Math.abs(ds) < 3 && v > 25 && Math.abs(dl) < 1.6) D.damage(race, c, 'side', 10 + v * 0.3, -Math.sign(dl || 1));
         lat += Math.sign(dl || 1) * (1.95 - Math.abs(dl)) * 0.6;
         if (Math.abs(ds) < 5 && v > 10) H.impact = Math.max(H.impact, 0.35);
       }

@@ -216,6 +216,10 @@
     c.dlat = PW.clamp(+car.l || 0, -40, 40); c.psi = PW.clamp(+car.p || 0, -3.2, 3.2); c.speed = PW.clamp(+car.v || 0, 0, 120);
     c.rsteer = PW.clamp(+car.s || 0, -0.5, 0.5); c.raero = !!car.a; c.pen = PW.clamp(+car.pen || 0, 0, 300);
     if (['S', 'M', 'H', 'I', 'W'].includes(car.c)) c.compound = car.c;
+    if (Array.isArray(car.dm) && car.dm.length === 6) { // their damage, for the visuals
+      const q = car.dm.map((x) => PW.clamp(+x || 0, 0, 1));
+      c.dmg = { fwL: q[0], fwR: q[1], rw: q[2], floor: q[3], susp: q[4], suspSide: +car.dm[5] < 0 ? -1 : 1 };
+    } else c.dmg = null;
   };
 
   const baseFrame = UI.frame;
@@ -228,6 +232,7 @@
     O.nr.presence({ car: {
       r: O.raceId, t: r(race.t), d: r(P.dist), l: r(vm ? vm.lat : P.dlat || 0), p: r(P.psi || 0, 1000), v: r(P.speed || 0),
       s: r(vm ? vm.steer : 0, 1000), a: PW.Drive.hud.drs ? 1 : 0, c: P.compound, pen: P.pen || 0,
+      dm: P.dmg ? [P.dmg.fwL, P.dmg.fwR, P.dmg.rw, P.dmg.floor, P.dmg.susp, P.dmg.suspSide || 1].map((x) => r(x)) : null,
     } }).catch(() => {});
   };
 

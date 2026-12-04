@@ -184,6 +184,7 @@
     PW.Drive.setupFx = fx;
     if (fx && P) P.wearMul = (P.wearMul || 1) * fx.wear;
     if (this.cfg && this.cfg.drive && PW.View3D.ok && PW.View3D.scene) this.setCam(PW.Settings.get('driveCam') || 'chase');
+    PW.Drive.onDamage = (msg) => this.flashDrive('⚠ ' + msg.split(/[.,:]/)[0].toUpperCase(), 'bad', 1800);
     PW.Drive.onOvertake = () => this.flashDrive('OVERTAKE MODE · hold BOOST (Shift)', 'info', 1800);
     PW.Drive.onPenalty = (txt, warn) => this.flashDrive(txt, warn ? 'warn' : 'bad', 2600);
     this.react = null; this.lastPen = 0;
@@ -294,7 +295,18 @@
       const el = $('rtPen'), tl = (P.tl || 0) % 4;
       el.innerHTML = P.pen ? `<b>+${P.pen} s</b> PENALTY` : tl && !this.cfg.timeTrial ? `TRACK LIMITS <b>${tl}/3</b>` : '';
       el.className = 'rt-pen' + (P.pen ? ' pen' : tl ? ' warn' : '');
-      $('rcBox').classList.toggle('on', !!P.pitCall); $('rcBox').classList.toggle('hidden', !!this.cfg.timeTrial);
+      $('rcBox').classList.toggle('on', !!P.pitCall);
+      // damage diagram: green fine → yellow → orange → red, grey = gone
+      const dmOn = P.manual && PW.Settings.get('damage') !== 'off' && !this.cfg.timeTrial;
+      $('hudDmg').classList.toggle('hidden', !dmOn);
+      if (dmOn) {
+        const d = P.dmg || { fwL: 0, fwR: 0, rw: 0, floor: 0, susp: 0, suspSide: 1 };
+        const col = (x) => (x >= 0.92 ? '#4a4f5a' : x >= 0.7 ? '#ff3341' : x >= 0.35 ? '#ff8a1f' : x > 0.05 ? '#ffd23f' : '#2fd161');
+        const fill = (id, x) => { $(id).style.fill = col(x); };
+        fill('dmFL', d.fwL); fill('dmFR', d.fwR); fill('dmRW', d.rw); fill('dmFloor', d.floor);
+        // wheels: the car's right is +1; on the diagram the right-hand wheels are W1 and W3
+        ['dmW0', 'dmW1', 'dmW2', 'dmW3'].forEach((id, i) => fill(id, (i % 2 ? 1 : -1) === (d.suspSide || 1) ? d.susp : 0));
+      } $('rcBox').classList.toggle('hidden', !!this.cfg.timeTrial);
     }
   };
 
