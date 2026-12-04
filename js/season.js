@@ -6,8 +6,8 @@
   PW.CALENDARS = {
     classic: { name: 'Classic', desc: '3 original circuits', ids: ['porto', 'kalt', 'sakura'] },
     europe: { name: 'European swing', desc: '6 rounds', ids: ['barcelona', 'monaco', 'redbull', 'silverstone', 'spa', 'monza'] },
-    world: { name: 'World tour', desc: '14 real circuits', ids: ['bahrain', 'melbourne', 'suzuka', 'monaco', 'montreal', 'barcelona', 'redbull', 'silverstone', 'spa', 'monza', 'singapore', 'cota', 'interlagos', 'abudhabi'] },
-    full: { name: 'Full season', desc: 'all 17 circuits', ids: ['bahrain', 'melbourne', 'porto', 'suzuka', 'monaco', 'montreal', 'barcelona', 'redbull', 'kalt', 'silverstone', 'spa', 'monza', 'singapore', 'sakura', 'cota', 'interlagos', 'abudhabi'] },
+    world: { name: 'World tour', desc: '24 real circuits', ids: ['bahrain',  'jeddah',  'melbourne',  'suzuka',  'shanghai',  'miami',  'imola',  'monaco',  'montreal',  'barcelona',  'redbull',  'silverstone',  'hungaroring',  'spa',  'zandvoort',  'monza',  'baku',  'singapore',  'cota',  'mexico',  'interlagos',  'vegas',  'lusail',  'abudhabi'] },
+    full: { name: 'Full season', desc: 'all 27 circuits', ids: ['bahrain',  'jeddah',  'melbourne',  'suzuka',  'shanghai',  'miami',  'porto',  'imola',  'monaco',  'montreal',  'barcelona',  'redbull',  'kalt',  'silverstone',  'hungaroring',  'spa',  'zandvoort',  'monza',  'baku',  'singapore',  'sakura',  'cota',  'mexico',  'interlagos',  'vegas',  'lusail',  'abudhabi'] },
   };
 
   PW.UPGRADES = [

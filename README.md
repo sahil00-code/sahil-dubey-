@@ -20,6 +20,7 @@ gives you the best expected finish, along with the full spread of finishing posi
 ![Livery editor](docs/livery.png)
 ![Mirror](docs/mirror.png)
 ![Back to 2024](docs/back-to-2024.png)
+![2024 circuits](docs/circuits-2024.png)
 ![Cars](docs/cars.png)
 ![Driver mode](docs/driver.png)
 ![TV camera](docs/race.png)
@@ -96,6 +97,7 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
   - **Pit stops:** a stop replaces damaged wings, which adds about 6 s for the nose and 8 s for the rear wing. Floor and suspension damage can't be fixed until the end of the race.
   - **AI cars:** they get damaged too, from failed overtakes, scraps on the first lap, kerb strikes, and you running into them. Damage costs them lap time (up to about 3 s a lap for a wrecked nose), and a car with a broken wing pits for a new one. The engineer reports damage on cars near you and at the front. Typically a few cars a race pick up damage.
   - **Options:** set damage to Full, Visual only or Off. Online, other players see your damage.
+- **The full 2024 calendar:** 10 more real circuits: Jeddah (night), Shanghai, Miami, Imola, Hungaroring, Zandvoort, Baku, Mexico City, Las Vegas (night) and Lusail (night). That makes 24 real and 27 in total. Each is a hand-drawn approximation of the layout, with its length and pace tuned to the 2024 pole lap, plus scenery for the venue. The World tour and 2024 season calendars now run all 24 rounds in 2024 order, and the Full season has 27.
 - **Back to 2024:**
   - **Switching:** the ⏪ button on the main menu (or Options → Gameplay → Era) switches the whole game to the 2022–2025 era.
   - **Cars:** longer (3.6 m wheelbase) and wider (2 m), on fatter tyres, with front-wheel covers, curved endplates, a spoon rear wing with a DRS flap and a beam wing.
@@ -125,7 +127,7 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
   - **Racing:** everyone gets the same grid and the start lights go out together on a shared clock. Each player drives their own car locally and shares its position about 30 times a second, so you see the others' cars live. Cars are equal, with no AI cars and no random incidents. Pausing doesn't stop an online race.
   - **Elsewhere:** the GitHub Pages copy shows the Online screen but explains it isn't available there.
 - **Career mode:**
-  - **Start:** create your driver (name, 3-letter code, race number) and sign for one of the three slowest teams. Pick a season length (6, 14 or 17 races) and a race distance.
+  - **Start:** create your driver (name, 3-letter code, race number) and sign for one of the three slowest teams. Pick a season length (6, 24 or 27 races) and a race distance.
   - **Each race:** your team sets a target finishing position based on how fast its car is. Beat it to raise your **driver rating**, which makes you faster, and your **reputation**.
   - **Between races:** after each round you pick a factory upgrade, and the rival teams develop their cars too.
   - **End of season:** teams make contract offers based on your reputation, so you can move up to a faster team. Your career is saved in the browser.

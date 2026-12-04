@@ -33,6 +33,16 @@
     montreal: { grass: ['#5f9440', '#40702c'], trees: 'round', leaf: [0x2f6a2a, 0x3f7a33, 0xa8662a], sea: true, city: true, hills: 0x7a8a9a, snow: false },
     redbull: { grass: ['#5c8f3a', '#3b6a28'], trees: 'pine', leaf: [0x23472a, 0x2e5a33], sea: false, city: false, hills: 0x5f7a5a, snow: true },
     cota: { grass: ['#7f9a4a', '#617d36'], trees: 'round', leaf: [0x4d7a33, 0x6b8a3f], sea: false, city: false, hills: 0xa39a7c, snow: false },
+    jeddah: { grass: ['#c9b27c', '#b39a63'], trees: 'round', leaf: [0x4f7a3a, 0x6b8f3f], sea: true, city: true, hills: 0xc2a97a, snow: false },
+    shanghai: { grass: ['#6c9b47', '#4a7b33'], trees: 'round', leaf: [0x2f6a2a, 0x3f7a33], sea: false, city: true, hills: 0x8a96a0, snow: false },
+    miami: { grass: ['#6aa04a', '#4c8035'], trees: 'round', leaf: [0x3f8a3a, 0x5a9f3f], sea: true, city: true, hills: 0x8fb0c4, snow: false },
+    imola: { grass: ['#5f9440', '#40702c'], trees: 'round', leaf: [0x2f6a2a, 0x3f7a33, 0x4d7f2f], sea: false, city: false, hills: 0x6f8a68, snow: false },
+    hungaroring: { grass: ['#7f9a4a', '#617d36'], trees: 'round', leaf: [0x4d7a33, 0x5f8a3a], sea: false, city: false, hills: 0x9a9a7c, snow: false },
+    zandvoort: { grass: ['#a9a26a', '#8c8650'], trees: 'pine', leaf: [0x3f5f3a, 0x4d6a3f], sea: true, city: false, hills: 0xd8c89a, snow: false },
+    baku: { grass: ['#a8a07a', '#8c8462'], trees: 'round', leaf: [0x4f7a3a, 0x6b8f3f], sea: true, city: true, hills: 0xa89a80, snow: false },
+    mexico: { grass: ['#6c9b47', '#4a7b33'], trees: 'round', leaf: [0x3f7a33, 0x2f6a2a], sea: false, city: true, hills: 0x8a8a9a, snow: false },
+    vegas: { grass: ['#b8a47a', '#9c8a62'], trees: 'round', leaf: [0x4f7a3a, 0x6b8f3f], sea: false, city: true, hills: 0xa8907a, snow: false },
+    lusail: { grass: ['#cdb47e', '#b89c66'], trees: 'round', leaf: [0x5a7a3a, 0x6b8f3f], sea: false, city: true, hills: 0xc9ad7c, snow: false },
     sakura: { grass: ['#6c9b47', '#4a7b33'], trees: 'cherry', leaf: [0xf2a7c3, 0xf7c4d6, 0xe98fb3, 0x4f8a3a], sea: false, city: false, hills: 0x6e8a78, snow: false, torii: true },
   };
   const QUALITY = {

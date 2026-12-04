@@ -104,6 +104,57 @@ window.PW = window.PW || {};
       blurb: 'Steep climb to the turn 1 hairpin, Silverstone-style esses, a 1 km back straight and a triple-apex stadium section.',
       points: [[70,85],[50,85],[36,84],[28,82],[26,74],[30,66],[24,60],[30,54],[24,48],[30,42],[26,36],[28,28],[24,20],[30,14],[38,18],[60,26],[80,34],[86,40],[84,48],[76,52],[70,56],[66,62],[70,68],[78,70],[84,72],[88,77],[84,84],[77,86]],
     },
+    // ---- more of the 2024 calendar ----
+    {
+      id: 'jeddah', real: true, flag: '🇸🇦', name: 'Jeddah', place: 'Saudi Arabia · Corniche night street circuit', length: 6174, pitLoss: 20.5, abrasion: 0.85, grip: 24.7, nightRace: 'night',
+      blurb: "The fastest street circuit: 27 corners of flat-out sweeps between the walls along the Red Sea, under floodlights. Tiny mistakes end in the barriers.",
+      points: [[60,88],[60,74],[57,68],[61,62],[57,54],[61,48],[57,40],[61,33],[58,25],[60,16],[57,9],[51,6],[46,10],[47,20],[45,30],[47,40],[45,50],[47,60],[45,72],[47,82],[51,90],[56,93]],
+    },
+    {
+      id: 'shanghai', real: true, flag: '🇨🇳', name: 'Shanghai', place: 'China · Shanghai International Circuit', length: 5451, pitLoss: 23, abrasion: 1.1, grip: 13.4,
+      blurb: "The tightening \"snail\" of turns 1 and 2, then a 1.2 km back straight into the turn 14 hairpin: one of the best overtaking spots of the year. Hard on the front-left tyre.",
+      points: [[25,75],[50,75],[64,74],[74,68],[76,58],[70,52],[62,54],[58,48],[62,40],[70,36],[80,34],[86,28],[82,20],[70,20],[50,22],[30,22],[16,22],[10,28],[16,34],[24,36],[22,46],[16,56],[14,66],[18,72]],
+    },
+    {
+      id: 'miami', real: true, flag: '🇺🇸', name: 'Miami', place: 'USA · Miami International Autodrome', length: 5412, pitLoss: 20, abrasion: 0.9, grip: 18.9,
+      blurb: "Around the stadium in the Florida heat: fast esses, three long straights and the tight chicane under the overpass at turns 14 and 15.",
+      points: [[22,72],[42,72],[56,72],[62,68],[60,60],[66,54],[74,56],[80,50],[80,40],[74,34],[64,32],[56,26],[60,18],[74,16],[88,18],[92,26],[88,34],[90,46],[92,62],[88,78],[78,84],[60,86],[40,86],[26,84],[16,80],[14,74]],
+    },
+    {
+      id: 'imola', real: true, flag: '🇮🇹', name: 'Imola', place: 'Italy · Autodromo Enzo e Dino Ferrari', length: 4909, pitLoss: 28, abrasion: 1.0, grip: 33.9,
+      blurb: "Old-school and narrow, run anticlockwise: Tamburello, Tosa, Piratella, the Acque Minerali dip and the double-left Rivazza. Gravel punishes mistakes; passing is hard.",
+      points: [[20,75],[45,72],[60,70],[66,66],[70,68],[74,64],[80,58],[84,60],[90,52],[86,46],[74,40],[66,36],[58,30],[50,34],[46,28],[40,24],[32,26],[30,32],[24,40],[18,48],[12,56],[14,64],[10,70]],
+    },
+    {
+      id: 'hungaroring', real: true, flag: '🇭🇺', name: 'Hungaroring', place: 'Hungary · near Budapest', length: 4381, pitLoss: 20, abrasion: 1.05, grip: 21.3,
+      blurb: "\"Monaco without the walls\": twisty, dusty and hot, with one real straight into the turn 1 hairpin. Qualifying matters; the undercut is powerful.",
+      points: [[30,80],[55,80],[70,80],[78,76],[76,68],[68,64],[64,58],[70,52],[76,42],[78,34],[74,26],[66,24],[62,28],[56,26],[48,22],[42,26],[38,34],[44,40],[40,48],[32,52],[24,48],[18,56],[16,66],[20,76]],
+    },
+    {
+      id: 'zandvoort', real: true, flag: '🇳🇱', name: 'Zandvoort', place: 'Netherlands · in the dunes by the North Sea', length: 4259, pitLoss: 21, abrasion: 1.15, grip: 27.3,
+      blurb: "Rollercoaster through the dunes with banked Hugenholtz and the steep banked final corner onto the straight. Narrow, sandy and hard to pass.",
+      points: [[24,84],[44,84],[62,84],[70,80],[68,72],[58,70],[52,64],[56,56],[64,52],[70,44],[66,36],[58,34],[52,28],[56,20],[66,16],[72,8],[60,5],[44,8],[34,14],[30,24],[36,32],[38,42],[30,50],[22,56],[16,64],[14,74],[18,82]],
+    },
+    {
+      id: 'baku', real: true, flag: '🇦🇿', name: 'Baku', place: 'Azerbaijan · Baku City Circuit', length: 6003, pitLoss: 19, abrasion: 0.8, grip: 23.9,
+      blurb: "Two tracks in one: a 2.2 km flat-out run along the waterfront and the 7.6 m-wide climb past the old city walls at turn 8. Safety cars and chaos are common.",
+      points: [[85,85],[60,85],[52,85],[52,76],[44,76],[40,70],[44,64],[52,60],[50,52],[44,50],[40,44],[44,38],[40,32],[36,28],[30,30],[26,24],[30,18],[38,14],[44,16],[50,12],[56,16],[60,24],[58,30],[64,36],[74,44],[86,52],[92,62],[94,74],[90,84]],
+    },
+    {
+      id: 'mexico', real: true, flag: '🇲🇽', name: 'Mexico City', place: 'Mexico · Autódromo Hermanos Rodríguez', length: 4304, pitLoss: 22, abrasion: 0.85, grip: 24.9,
+      blurb: "At 2,200 m the thin air cuts downforce and cooling. A huge run to turn 1, flowing esses, then through the stadium in front of the fans.",
+      points: [[15,40],[45,40],[70,40],[78,38],[80,44],[86,46],[88,54],[82,58],[74,60],[66,58],[60,62],[54,58],[48,62],[42,58],[36,62],[30,68],[24,66],[22,60],[26,56],[20,52],[14,48],[11,44]],
+    },
+    {
+      id: 'vegas', real: true, flag: '🇺🇸', name: 'Las Vegas', place: 'USA · Las Vegas Strip night circuit', length: 6201, pitLoss: 20, abrasion: 0.75, grip: 14.6, nightRace: 'night',
+      blurb: "Saturday night on the Strip: a 1.9 km flat-out blast past the casinos, cold track, low grip and top speeds above 340 km/h.",
+      points: [[30,85],[50,85],[58,84],[60,78],[66,76],[70,80],[78,78],[82,70],[80,40],[78,20],[72,12],[60,12],[56,18],[50,20],[30,20],[22,22],[18,30],[18,60],[20,76],[24,84]],
+    },
+    {
+      id: 'lusail', real: true, flag: '🇶🇦', name: 'Lusail', place: 'Qatar · Lusail International Circuit', length: 5419, pitLoss: 26, abrasion: 1.3, grip: 24.6, nightRace: 'night',
+      blurb: "Fast, flowing MotoGP track under the lights: long high-speed corners that punish the tyres. Expect a two- or three-stopper.",
+      points: [[20,80],[45,80],[60,80],[72,78],[76,70],[70,62],[74,54],[80,46],[78,36],[70,32],[62,36],[56,30],[60,22],[52,16],[40,18],[30,24],[24,32],[18,42],[22,50],[16,60],[14,72],[16,78]],
+    },
   ];
 
   // life = laps to 100% wear in a full-length (52 lap) race; degK = s lost per lap of age.

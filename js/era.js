@@ -9,7 +9,7 @@
   E.get = () => (PW.Settings.get('era') === '2024' ? '2024' : '2026');
   E.classic = () => E.get() === '2024';
   // the 2024 calendar, in race order, using the circuits in the game
-  PW.CALENDARS.classic24 = { name: '2024 season', desc: '14 rounds in 2024 order', ids: ['bahrain', 'melbourne', 'suzuka', 'monaco', 'montreal', 'barcelona', 'redbull', 'silverstone', 'spa', 'monza', 'singapore', 'cota', 'interlagos', 'abudhabi'] };
+  PW.CALENDARS.classic24 = { name: '2024 season', desc: 'all 24 rounds in 2024 order', ids: ['bahrain',  'jeddah',  'melbourne',  'suzuka',  'shanghai',  'miami',  'imola',  'monaco',  'montreal',  'barcelona',  'redbull',  'silverstone',  'hungaroring',  'spa',  'zandvoort',  'monza',  'baku',  'singapore',  'cota',  'mexico',  'interlagos',  'vegas',  'lusail',  'abudhabi'] };
 
   // paint the menu, labels and garage for the current era
   UI.applyEra = function () {
@@ -20,7 +20,7 @@
     // the championship calendar picker offers the 2024 season in the classic era
     const cal = $('calPick');
     if (cal && !cal.querySelector('[data-v="classic24"]')) {
-      cal.insertAdjacentHTML('beforeend', '<button data-v="classic24">📼 2024 season · 14</button>');
+      cal.insertAdjacentHTML('beforeend', '<button data-v="classic24">📼 2024 season · 24</button>');
       cal.querySelector('[data-v="classic24"]').onclick = () => { this.sel.calendar = 'classic24'; this.refreshSetup(); };
     }
     if (cal) cal.querySelector('[data-v="classic24"]').classList.toggle('hidden', !c);
