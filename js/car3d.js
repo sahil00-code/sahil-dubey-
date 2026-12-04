@@ -351,7 +351,7 @@
     const add = (geo, mat, x, y, z, parent = body, shadow = true) => {
       const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = false; parent.add(m); return m;
     };
-    const num = PW.NUMBERS[idx % PW.NUMBERS.length];
+    const num = car.num || PW.NUMBERS[idx % PW.NUMBERS.length];
     add(G.fus, liveryMat(car.team, num), 0, 0, 0);
     add(G.podL, M.pods, 0, 0, 0); add(G.podR, M.pods, 0, 0, 0);
     add(G.inletL, S.black, 0, 0, 0, body, false); add(G.inletR, S.black, 0, 0, 0, body, false);

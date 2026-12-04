@@ -56,6 +56,12 @@
           });
         });
       }
+      const ca = cfg.career;
+      if (ca) for (const c of this.cars) { // career: your driver in seat one, rival and own-team development
+        c.perf += (ca.dev && ca.dev[c.team.id]) || 0;
+        if (c.team.id === cfg.team && ca.upg) c.perf += ca.upg.perf;
+        if (c.isPlayer) Object.assign(c, { name: ca.name, code: ca.code, skill: ca.skill, num: ca.num });
+      }
       // Qualifying
       const q = this.cars.map((c) => ({ c, t: this.R.refLap + c.perf + c.skill + PW.gauss(r) * 0.22 }));
       if (cfg.playerQ != null) { const pe = q.find((e) => e.c.isPlayer); if (pe) { pe.t = cfg.playerQ; pe.c.qDriven = true; } } // your own qualifying lap
@@ -84,6 +90,7 @@
           aheadGap: Infinity, aheadGapT: Infinity, zoneHit: null, chunkHit: false,
         });
         if (!C[tyre].slick) this.R.wetUsed = true;
+        if (cfg.career && c.team.id === cfg.team && cfg.career.upg) { c.wearMul = cfg.career.upg.wearMul; c.stopMul = cfg.career.upg.stopMul; }
         const se = cfg.season;
         if (se) { // championship: rival development + your team's R&D upgrades
           c.perf += se.dev[c.team.id] || 0;
@@ -206,6 +213,10 @@
 
       if (this.chequered || n >= this.laps) {
         if (!this.chequered) { this.chequered = true; this.say(`🏁 Chequered flag! ${c.name} wins the ${this.def.name} Grand Prix!`, 'flag', c); }
+        if (!this.cfg.timeTrial && !this.R.wetUsed && PW.needsSecondCompound(c, this.R)) { // dry race: two dry compounds are compulsory
+          c.pen = (c.pen || 0) + 30; c.noStop = true;
+          if (c.isPlayer) this.say('PENALTY: 30 seconds for not using a second tyre compound.', 'flag', c);
+        }
         c.state = 'fin'; c.finishT = tc + (c.pen || 0); // time penalties are added at the flag
         c.stints[c.stints.length - 1].to = n;
         this.finishOrder.push(c);
@@ -243,6 +254,12 @@
           c.pitCall = c.schedule.c === 'auto' ? PW.chooseCompound(c, this.R, ctx) : c.schedule.c;
           c.schedule = null;
           this.say(`Box, box this lap. ${C[c.pitCall].name}s are ready.`, 'player', c);
+        }
+        // the engineer reminds a human driver about the mandatory stop while there's still time
+        const rem = this.laps - c.lap;
+        if (!this.cfg.timeTrial && !c.pitCall && !c.schedule && PW.needsSecondCompound(c, this.R) && rem >= 1 && (rem <= Math.max(2, Math.ceil(this.laps * 0.4)) && !c.stopWarn1 || rem === 1 && !c.stopWarn2)) {
+          if (rem === 1) c.stopWarn2 = true; else c.stopWarn1 = true;
+          this.say(`Engineer: we still need the mandatory stop for a second tyre compound${rem === 1 ? ', last chance' : ''}. Press BOX (B) to pit this lap, or it's a 30 s penalty.`, 'player', c);
         }
         return;
       }

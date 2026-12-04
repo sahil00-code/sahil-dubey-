@@ -294,6 +294,7 @@
       const el = $('rtPen'), tl = (P.tl || 0) % 4;
       el.innerHTML = P.pen ? `<b>+${P.pen} s</b> PENALTY` : tl && !this.cfg.timeTrial ? `TRACK LIMITS <b>${tl}/3</b>` : '';
       el.className = 'rt-pen' + (P.pen ? ' pen' : tl ? ' warn' : '');
+      $('rcBox').classList.toggle('on', !!P.pitCall); $('rcBox').classList.toggle('hidden', !!this.cfg.timeTrial);
     }
   };
 
@@ -316,6 +317,7 @@
   };
   UI.bindRaceControls = function () {
     $('rcCam').onclick = () => this.cycleCam();
+    $('rcBox').onclick = () => this.toggleBox();
     $('rcPause').onclick = () => this.openPause();
     $('rcStrat').onclick = () => this.toggleDrawer();
     $('msHelp2').onclick = () => this.menuPanel('howtoPanel');

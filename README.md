@@ -15,6 +15,7 @@ gives you the best expected finish, along with the full spread of finishing posi
 ![2026 cars](docs/car-2026.png)
 ![Car setup](docs/setup-car.png)
 ![Qualifying](docs/qualifying.png)
+![Career](docs/career.png)
 ![Cars](docs/cars.png)
 ![Driver mode](docs/driver.png)
 ![TV camera](docs/race.png)
@@ -83,6 +84,12 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 
     It shows the engineer's pick for each circuit and a live car-balance readout covering top speed, grip, traction, turn-in, stability, braking and tyre wear.
 - **Game-style screens:** the main menu has a chrome logo, three cars on a blue neon garage floor and silver slanted mode buttons. In Driver mode the race fills the whole screen with only the race tag, mini map, dashboard and three buttons (strategy, camera, pause). The pause menu has camera, photo mode and strategy.
+- **Career mode:**
+  - **Start:** create your driver (name, 3-letter code, race number) and sign for one of the three slowest teams. Pick a season length (6, 14 or 17 races) and a race distance.
+  - **Each race:** your team sets a target finishing position based on how fast its car is. Beat it to raise your **driver rating**, which makes you faster, and your **reputation**.
+  - **Between races:** after each round you pick a factory upgrade, and the rival teams develop their cars too.
+  - **End of season:** teams make contract offers based on your reputation, so you can move up to a faster team. Your career is saved in the browser.
+- **Mandatory pit stop:** in a dry race every car must use two different dry tyre compounds, like in real F1. The engineer reminds you, the **BOX** button pits you, and finishing without a second compound adds a 30 s penalty.
 - **Race weekend (Driver mode):**
   - **Car setup:** set wings, gearing and suspension per circuit. You can see the effect on top speed, grip, acceleration, turn-in and tyre wear, or use the engineer's pick for that track.
   - **Qualifying:** two flying laps set your grid slot against the rest of the field. Skip it in Options if you prefer a simulated grid.
