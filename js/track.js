@@ -85,11 +85,41 @@
     }
     const kap = smoothCircular(kraw, 9, 3);
 
-    // Speed profile
+    // Corners: runs of meaningful curvature, numbered from the start line.
+    const corners = runs(K, (i) => Math.abs(kap[i]) > 1 / 220)
+      .filter((r) => r.n * ds > 25)
+      .map((r) => {
+        let best = r.i0, bk = 0;
+        for (let q = 0; q < r.n; q++) {
+          const i = (r.i0 + q) % K;
+          if (Math.abs(kap[i]) > bk) { bk = Math.abs(kap[i]); best = i; }
+        }
+        return { i: best, s: best * ds, dir: Math.sign(kap[best]) };
+      })
+      .sort((a, b) => a.s - b.s)
+      .map((c, idx) => ({ ...c, n: idx + 1 }));
+
+    // Banking (def.banks: [{ corner, deg }]): tan of the bank angle along the lap and which
+    // side is the outside (positive curvature turns towards +lat, so its outside is -lat).
+    const bankTan = new Float64Array(K), bankSide = new Int8Array(K);
+    for (const b of def.banks || []) {
+      const c = corners.find((x) => x.n === b.corner); if (!c) continue;
+      let i0 = c.i, i1 = c.i; // the whole bend, wherever the curvature stays meaningful
+      while (Math.abs(kap[PW.mod(i0 - 1, K)]) > 1 / 450 && (c.i - i0) * ds < 600) i0--;
+      while (Math.abs(kap[(i1 + 1) % K]) > 1 / 450 && (i1 - c.i) * ds < 600) i1++;
+      const t = Math.tan((b.deg * Math.PI) / 180), ramp = Math.max(1, Math.round(45 / ds));
+      for (let q = i0 - ramp; q <= i1 + ramp; q++) {
+        const i = PW.mod(q, K), f = q < i0 ? (q - (i0 - ramp)) / ramp : q > i1 ? ((i1 + ramp) - q) / ramp : 1;
+        const sm = f * f * (3 - 2 * f);
+        if (sm * t > bankTan[i]) { bankTan[i] = sm * t; bankSide[i] = -(c.dir || 1); }
+      }
+    }
+
+    // Speed profile (banking adds cornering capacity: gravity helps hold the car in)
     const vmax = 92, aLat = def.grip || 36, brake = 42;
     const acc = (v) => 16 * (1 - v / vmax) + 1.0;
     const v = new Float64Array(K);
-    for (let i = 0; i < K; i++) v[i] = Math.min(vmax, Math.sqrt(aLat / Math.max(1e-6, Math.abs(kap[i]))));
+    for (let i = 0; i < K; i++) v[i] = Math.min(vmax, Math.sqrt((aLat + 9.81 * bankTan[i] * 1.6) / Math.max(1e-6, Math.abs(kap[i]))));
     for (let pass = 0; pass < 2; pass++) {
       for (let i = 0; i < K; i++) {
         const k2 = (i + 1) % K;
@@ -113,19 +143,7 @@
       return { s0, s1: s0 + r.n * ds, len: r.n * ds, drs: true };
     });
 
-    // Corners: runs of meaningful curvature, numbered from the start line.
-    const corners = runs(K, (i) => Math.abs(kap[i]) > 1 / 220)
-      .filter((r) => r.n * ds > 25)
-      .map((r) => {
-        let best = r.i0, bk = 0;
-        for (let q = 0; q < r.n; q++) {
-          const i = (r.i0 + q) % K;
-          if (Math.abs(kap[i]) > bk) { bk = Math.abs(kap[i]); best = i; }
-        }
-        return { i: best, s: best * ds, dir: Math.sign(kap[best]), minV: v[best] };
-      })
-      .sort((a, b) => a.s - b.s)
-      .map((c, idx) => ({ ...c, n: idx + 1 }));
+    for (const c of corners) c.minV = v[c.i];
 
     // Signed area → which side is the infield (used for the pit lane).
     let area = 0;
@@ -176,6 +194,19 @@
 
     // Elevation: flat everywhere except a bridge where a figure-8 crosses itself.
     T.elev = () => 0;
+    // Banked height: the road pivots on its inside edge (lat 10.4 in), rises to the outside
+    // barrier (lat 17 out), then an embankment runs back down to the ground by lat 52.
+    T.bankTan = bankTan; T.banked = bankTan.some((t) => t > 0);
+    T.bankAt = (s) => { const f = PW.mod(s, L) / ds, i0 = Math.floor(f) % K, i1 = (i0 + 1) % K, u = f - Math.floor(f); return { t: bankTan[i0] + (bankTan[i1] - bankTan[i0]) * u, side: bankSide[i0] || bankSide[i1] }; };
+    T.bankH = (s, lat) => {
+      if (!T.banked) return 0;
+      const b = T.bankAt(s); if (b.t <= 0) return 0;
+      const o = lat * b.side; // + towards the outside of the bend
+      if (o <= -10.4) return 0;
+      if (o <= 17) return (o + 10.4) * b.t;
+      return 27.4 * b.t * Math.max(0, 1 - (o - 17) / 35);
+    };
+    T.bankRoll = (s) => { const b = T.bankAt(s); return Math.atan(b.t) * (b.side || 0); }; // roll towards +lat
     if (def.bridge) {
       const bx = def.bridge.pt[0] * scale, by = def.bridge.pt[1] * scale, near = [];
       for (let i = 0; i < K; i++) if (Math.hypot(x[i] - bx, y[i] - by) < 30) near.push(i);

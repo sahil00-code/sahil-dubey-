@@ -131,8 +131,8 @@ window.PW = window.PW || {};
       points: [[30,80],[55,80],[70,80],[78,76],[76,68],[68,64],[64,58],[70,52],[76,42],[78,34],[74,26],[66,24],[62,28],[56,26],[48,22],[42,26],[38,34],[44,40],[40,48],[32,52],[24,48],[18,56],[16,66],[20,76]],
     },
     {
-      id: 'zandvoort', real: true, flag: '🇳🇱', name: 'Zandvoort', place: 'Netherlands · in the dunes by the North Sea', length: 4259, pitLoss: 21, abrasion: 1.15, grip: 27.3,
-      blurb: "Rollercoaster through the dunes with banked Hugenholtz and the steep banked final corner onto the straight. Narrow, sandy and hard to pass.",
+      id: 'zandvoort', real: true, flag: '🇳🇱', name: 'Zandvoort', place: 'Netherlands · in the dunes by the North Sea', length: 4259, pitLoss: 21, abrasion: 1.15, grip: 26.0, banks: [{ corner: 3, deg: 19 }, { corner: 17, deg: 18 }],
+      blurb: "Rollercoaster through the dunes: the 19° banked Hugenholtz at turn 3 and the 18° banked final corner onto the straight. Narrow, sandy and hard to pass.",
       points: [[24,84],[44,84],[62,84],[70,80],[68,72],[58,70],[52,64],[56,56],[64,52],[70,44],[66,36],[58,34],[52,28],[56,20],[66,16],[72,8],[60,5],[44,8],[34,14],[30,24],[36,32],[38,42],[30,50],[22,56],[16,64],[14,74],[18,82]],
     },
     {
@@ -157,8 +157,8 @@ window.PW = window.PW || {};
     },
     // ---- new for 2026 ----
     {
-      id: 'madring', real: true, flag: '🇪🇸', name: 'Madring', place: 'Spain · Madrid, around IFEMA', length: 5474, pitLoss: 22, abrasion: 1.0, grip: 18.1,
-      blurb: "New for 2026: a semi-street circuit around Madrid's IFEMA exhibition centre. 22 corners, tight sections through the venue and La Monumental, a long sweeping corner (banked in real life).",
+      id: 'madring', real: true, flag: '🇪🇸', name: 'Madring', place: 'Spain · Madrid, around IFEMA', length: 5474, pitLoss: 22, abrasion: 1.0, grip: 17.9, banks: [{ corner: 12, deg: 13.5 }],
+      blurb: "New for 2026: a semi-street circuit around Madrid's IFEMA exhibition centre. 22 corners, tight sections through the venue and La Monumental, a long banked sweeper (13.5°).",
       points: [[20,80],[44,80],[56,78],[62,71],[58,63],[50,61],[45,55],[49,47],[58,45],[66,40],[64,32],[57,28],[59,20],[70,15],[82,16],[90,24],[92,36],[89,48],[83,56],[86,64],[91,72],[88,82],[78,88],[60,90],[40,90],[26,88],[16,85]],
     },
   ];

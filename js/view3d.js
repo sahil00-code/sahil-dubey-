@@ -149,7 +149,7 @@
     V.groundMat = ground.material;
 
     // ---- geometry helpers ----
-    const E = tr.elev;
+    const E = (s, lat) => tr.elev(s) + (tr.banked && lat != null ? tr.bankH(s, lat) : tr.banked ? tr.bankH(s, 0) : 0); // height incl. banking
     V.E = E;
     const ribbon = (s0, s1, step, la, lb, ya, yb, mat, uLen = 20, opts = {}) => {
       // keep winding front-facing from above (left edge must be the smaller offset),
@@ -160,9 +160,9 @@
       let n = 0;
       for (let s = s0; ; s += step) {
         const ss = Math.min(s, s1);
-        const A = P(ss, typeof la === 'function' ? la(ss) : la), B = P(ss, typeof lb === 'function' ? lb(ss) : lb);
-        const e = E(ss);
-        pos.push(A.x, ya + e, A.z, B.x, yb + e, B.z); uv.push(ss / uLen, 0, ss / uLen, 1); nor.push(0, 1, 0, 0, 1, 0);
+        const lA = typeof la === 'function' ? la(ss) : la, lB = typeof lb === 'function' ? lb(ss) : lb;
+        const A = P(ss, lA), B = P(ss, lB);
+        pos.push(A.x, ya + E(ss, lA), A.z, B.x, yb + E(ss, lB), B.z); uv.push(ss / uLen, 0, ss / uLen, 1); nor.push(0, 1, 0, 0, 1, 0);
         if (n > 0) { const i = 2 * n; idx.push(i - 2, i - 1, i, i - 1, i + 1, i); }
         n++;
         if (ss >= s1) break;
@@ -179,8 +179,8 @@
       const pos = [], uv = [], idx = [];
       let n = 0;
       for (let s = s0; ; s += step) {
-        const ss = Math.min(s, s1), A = P(ss, typeof lat === 'function' ? lat(ss) : lat);
-        const e = E(ss);
+        const ss = Math.min(s, s1), lw = typeof lat === 'function' ? lat(ss) : lat, A = P(ss, lw);
+        const e = E(ss, lw);
         pos.push(A.x, y0 + e, A.z, A.x, y0 + h + e, A.z); uv.push(ss / uLen, 0, ss / uLen, 1);
         if (n > 0) { const i = 2 * n; idx.push(i - 2, i, i - 1, i - 1, i, i + 1); }
         n++;
@@ -216,6 +216,17 @@
     // ---- racing surface ----
     V.trackMat = new T.MeshStandardMaterial({ map: asph.map, normalMap: asph.normal, roughnessMap: asph.rough, normalScale: new T.Vector2(0.7, 0.7), roughness: 1, side: T.DoubleSide });
     ribbon(0, Lm, 3, -7.2, 7.2, 0.05, 0.05, V.trackMat, 14);
+    // banked bends: an embankment from the outside barrier back down to the ground
+    if (tr.banked) {
+      let i = 0;
+      while (i < tr.K) {
+        if (tr.bankTan[i] <= 0) { i++; continue; }
+        const i0 = i; while (i < tr.K && tr.bankTan[i] > 0) i++;
+        const s0 = i0 * tr.ds, s1 = i * tr.ds, side = tr.bankAt((s0 + s1) / 2).side || 1;
+        ribbon(s0, s1, 3, side * 16.2, side * 52, 0.02, 0.02, turfM, 10);
+        ribbon(s0, s1, 3, side * 10.2, side * 16.2, 0.03, 0.03, paveM, 14);
+      }
+    }
     const rubM = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.2, depthWrite: false, side: T.DoubleSide });
     ribbon(0, Lm, 4, (s) => lineLat(tr, s) - 1.3, (s) => lineLat(tr, s) + 1.3, 0.056, 0.056, rubM, 20, { receive: false, order: 1 });
     const skidM = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false, side: T.DoubleSide });
@@ -752,7 +763,8 @@
       if (R) m.lat = R.lat; else if (manual) m.lat = c.dlat; else m.lat += (target - m.lat) * (c.state === 'pit' ? 1 : Math.min(1, simDt * 1.6));
       const q = V.P(s, m.lat);
       const pv = PW.Crew.carVisual(c);
-      m.root.position.set(q.x, (pv ? pv.lift : 0) + V.E(s), q.z);
+      m.root.position.set(q.x, (pv ? pv.lift : 0) + V.E(s, m.lat), q.z);
+      if (tr.banked) { m.root.rotation.order = 'YXZ'; m.root.rotation.x = tr.bankH(s, m.lat) > 0 && Math.abs(m.lat) < 17 ? tr.bankRoll(s) : 0; } // lean with the camber
       if (pv || m.wasOff) { m.wasOff = !!pv; m.wheels.forEach((wh, i) => (wh.w.visible = !(pv && pv.off[i]))); }
       const yaw = R ? R.yaw : q.h + (manual ? c.psi : 0) + (c.state === 'dnf' ? (c.crashing ? c.crashing.spin * (1 - Math.exp(-(race.t - c.crashing.t0) * 1.3)) : 0.9) : 0);
       m.yaw = yaw; m.root.rotation.y = -yaw;
