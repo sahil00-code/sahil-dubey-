@@ -9,7 +9,7 @@
   const KEY = 'pitwall.career.v1';
   const WX = ['dry', 'dry', 'mixed', 'dry', 'mixed', 'wet', 'dry', 'mixed'];
   const TODS = ['day', 'golden', 'day', 'dusk', 'day', 'night'];
-  const LENGTHS = [['europe', '6 races'], ['world', '24 races'], ['full', '27 races']];
+  const LENGTHS = [['europe', '6 races'], ['season26', '2026 season · 24'], ['world', '2024 order · 24'], ['full', 'All 28']];
 
   const CA = (PW.Career = { data: null });
   CA.load = function () { try { CA.data = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch (e) { /* storage blocked */ } return CA.data; };

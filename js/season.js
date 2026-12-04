@@ -7,7 +7,8 @@
     classic: { name: 'Classic', desc: '3 original circuits', ids: ['porto', 'kalt', 'sakura'] },
     europe: { name: 'European swing', desc: '6 rounds', ids: ['barcelona', 'monaco', 'redbull', 'silverstone', 'spa', 'monza'] },
     world: { name: 'World tour', desc: '24 real circuits', ids: ['bahrain',  'jeddah',  'melbourne',  'suzuka',  'shanghai',  'miami',  'imola',  'monaco',  'montreal',  'barcelona',  'redbull',  'silverstone',  'hungaroring',  'spa',  'zandvoort',  'monza',  'baku',  'singapore',  'cota',  'mexico',  'interlagos',  'vegas',  'lusail',  'abudhabi'] },
-    full: { name: 'Full season', desc: 'all 27 circuits', ids: ['bahrain',  'jeddah',  'melbourne',  'suzuka',  'shanghai',  'miami',  'porto',  'imola',  'monaco',  'montreal',  'barcelona',  'redbull',  'kalt',  'silverstone',  'hungaroring',  'spa',  'zandvoort',  'monza',  'baku',  'singapore',  'sakura',  'cota',  'mexico',  'interlagos',  'vegas',  'lusail',  'abudhabi'] },
+    season26: { name: '2026 season', desc: 'all 24 rounds in 2026 order', ids: ['melbourne',  'shanghai',  'suzuka',  'bahrain',  'jeddah',  'miami',  'montreal',  'monaco',  'barcelona',  'redbull',  'silverstone',  'spa',  'hungaroring',  'zandvoort',  'monza',  'madring',  'baku',  'singapore',  'cota',  'mexico',  'interlagos',  'vegas',  'lusail',  'abudhabi'] },
+    full: { name: 'Full season', desc: 'all 28 circuits', ids: ['bahrain',  'jeddah',  'melbourne',  'suzuka',  'shanghai',  'miami',  'porto',  'imola',  'monaco',  'montreal',  'barcelona',  'redbull',  'kalt',  'silverstone',  'hungaroring',  'spa',  'zandvoort',  'monza', 'madring',  'baku',  'singapore',  'sakura',  'cota',  'mexico',  'interlagos',  'vegas',  'lusail',  'abudhabi'] },
   };
 
   PW.UPGRADES = [

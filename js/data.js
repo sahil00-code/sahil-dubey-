@@ -155,6 +155,12 @@ window.PW = window.PW || {};
       blurb: "Fast, flowing MotoGP track under the lights: long high-speed corners that punish the tyres. Expect a two- or three-stopper.",
       points: [[20,80],[45,80],[60,80],[72,78],[76,70],[70,62],[74,54],[80,46],[78,36],[70,32],[62,36],[56,30],[60,22],[52,16],[40,18],[30,24],[24,32],[18,42],[22,50],[16,60],[14,72],[16,78]],
     },
+    // ---- new for 2026 ----
+    {
+      id: 'madring', real: true, flag: '🇪🇸', name: 'Madring', place: 'Spain · Madrid, around IFEMA', length: 5474, pitLoss: 22, abrasion: 1.0, grip: 18.1,
+      blurb: "New for 2026: a semi-street circuit around Madrid's IFEMA exhibition centre. 22 corners, tight sections through the venue and La Monumental, a long sweeping corner (banked in real life).",
+      points: [[20,80],[44,80],[56,78],[62,71],[58,63],[50,61],[45,55],[49,47],[58,45],[66,40],[64,32],[57,28],[59,20],[70,15],[82,16],[90,24],[92,36],[89,48],[83,56],[86,64],[91,72],[88,82],[78,88],[60,90],[40,90],[26,88],[16,85]],
+    },
   ];
 
   // life = laps to 100% wear in a full-length (52 lap) race; degK = s lost per lap of age.

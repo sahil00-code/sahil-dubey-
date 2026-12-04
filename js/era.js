@@ -19,13 +19,12 @@
     const tag = $('msEraTag'); if (tag) tag.classList.toggle('hidden', !c);
     // the championship calendar picker offers the 2024 season in the classic era
     const cal = $('calPick');
-    if (cal && !cal.querySelector('[data-v="classic24"]')) {
-      cal.insertAdjacentHTML('beforeend', '<button data-v="classic24">📼 2024 season · 24</button>');
-      cal.querySelector('[data-v="classic24"]').onclick = () => { this.sel.calendar = 'classic24'; this.refreshSetup(); };
+    if (cal && !cal.querySelector('[data-v="classic24"]')) { // one real-season calendar per era
+      cal.insertAdjacentHTML('beforeend', '<button data-v="season26">🗓 2026 season · 24</button><button data-v="classic24">📼 2024 season · 24</button>');
+      ['season26', 'classic24'].forEach((k) => (cal.querySelector(`[data-v="${k}"]`).onclick = () => { this.sel.calendar = k; this.refreshSetup(); }));
     }
-    if (cal) cal.querySelector('[data-v="classic24"]').classList.toggle('hidden', !c);
-    if (!c && this.sel && this.sel.calendar === 'classic24') this.sel.calendar = 'world';
-    if (c && this.sel && this.sel.calendar === 'world') this.sel.calendar = 'classic24';
+    if (cal) { cal.querySelector('[data-v="classic24"]').classList.toggle('hidden', !c); cal.querySelector('[data-v="season26"]').classList.toggle('hidden', c); }
+    if (this.sel && this.sel.calendar === (c ? 'season26' : 'classic24')) this.sel.calendar = c ? 'classic24' : 'season26';
     if (this.showroomOn && PW.Showroom.built) { const t = PW.Showroom.team; PW.Showroom.team = null; try { PW.Showroom.setTeam(t || this.sel.team); } catch (e) { console.error(e); } }
   };
   UI.toggleEra = function () {

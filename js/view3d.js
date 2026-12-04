@@ -43,6 +43,7 @@
     mexico: { grass: ['#6c9b47', '#4a7b33'], trees: 'round', leaf: [0x3f7a33, 0x2f6a2a], sea: false, city: true, hills: 0x8a8a9a, snow: false },
     vegas: { grass: ['#b8a47a', '#9c8a62'], trees: 'round', leaf: [0x4f7a3a, 0x6b8f3f], sea: false, city: true, hills: 0xa8907a, snow: false },
     lusail: { grass: ['#cdb47e', '#b89c66'], trees: 'round', leaf: [0x5a7a3a, 0x6b8f3f], sea: false, city: true, hills: 0xc9ad7c, snow: false },
+    madring: { grass: ['#8a9a58', '#6c7d40'], trees: 'round', leaf: [0x4d7a33, 0x6b8a3f], sea: false, city: true, hills: 0xa8a090, snow: false },
     sakura: { grass: ['#6c9b47', '#4a7b33'], trees: 'cherry', leaf: [0xf2a7c3, 0xf7c4d6, 0xe98fb3, 0x4f8a3a], sea: false, city: false, hills: 0x6e8a78, snow: false, torii: true },
   };
   const QUALITY = {

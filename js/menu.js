@@ -6,7 +6,7 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
 
   const MENU = [
-    { id: 'race', label: 'Quick race', icon: '🏁', sub: '27 circuits · drive or strategise' },
+    { id: 'race', label: 'Quick race', icon: '🏁', sub: '28 circuits · drive or strategise' },
     { id: 'career', label: 'Career', icon: '👤', sub: 'Your driver · contracts · seasons' },
     { id: 'online', label: 'Online', icon: '🌐', sub: 'Race your friends live' },
     { id: 'champ', label: 'Championship', icon: '🏆', sub: 'Seasons, points & upgrades' },
