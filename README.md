@@ -17,6 +17,7 @@ gives you the best expected finish, along with the full spread of finishing posi
 ![Qualifying](docs/qualifying.png)
 ![Career](docs/career.png)
 ![Online room](docs/online.png)
+![Livery editor](docs/livery.png)
 ![Cars](docs/cars.png)
 ![Driver mode](docs/driver.png)
 ![TV camera](docs/race.png)
@@ -85,6 +86,11 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 
     It shows the engineer's pick for each circuit and a live car-balance readout covering top speed, grip, traction, turn-in, stability, braking and tyre wear.
 - **Game-style screens:** the main menu has a chrome logo, three cars on a blue neon garage floor and silver slanted mode buttons. In Driver mode the race fills the whole screen with only the race tag, mini map, dashboard and three buttons (strategy, camera, pause). The pause menu has camera, photo mode and strategy.
+- **Custom liveries:**
+  - **Opening it:** 🎨 *Customize livery* on the main menu opens a paint shop beside your car on the garage turntable, which repaints as you change things.
+  - **What you can change:** main, accent and pattern colours (16 swatches or any colour), seven patterns (classic, racing stripes, two-tone, fade, chevrons, halftone, waves), gloss, matte or metallic paint, the name on the bodywork, your race number and helmet colour.
+  - **Shortcuts:** eight presets and a random button.
+  - **Where it shows:** on your car in every mode, and the other players see it in online races. Switch it off to go back to your team's colours.
 - **Online races:**
   - **Where it works:** in the claude.ai-hosted version only (the page's `room` capability), with people you've shared the game with who are signed in to Claude.
   - **Lobby and rooms:** the lobby lists open rooms. A host creates a room with a 4-character code, players join from the list or by code and pick a team (two per team), and the host picks the circuit, laps and day or night.

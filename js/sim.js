@@ -66,10 +66,11 @@
         for (const c of this.cars) {
           const h = H.get(c.id);
           if (!h) { c.absent = true; continue; }
-          Object.assign(c, { perf: 0, skill: 0, name: h.name, code: h.code });
+          Object.assign(c, { perf: 0, skill: 0, name: h.name, code: h.code, livery: h.liv || null, num: h.liv && h.liv.num != null ? h.liv.num : undefined });
           if (!c.isPlayer) Object.assign(c, { remote: true, peer: h.peer });
         }
       }
+      if (cfg.livery) for (const c of this.cars) if (c.isPlayer) { c.livery = cfg.livery; if (c.num == null && cfg.livery.num != null) c.num = cfg.livery.num; }
       const ca = cfg.career;
       if (ca) for (const c of this.cars) { // career: your driver in seat one, rival and own-team development
         c.perf += (ca.dev && ca.dev[c.team.id]) || 0;

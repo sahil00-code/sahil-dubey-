@@ -38,7 +38,7 @@
   O.pushMe = function (extra) {
     if (!O.nr) return;
     const me = O.me();
-    O.nr.presence({ mp: { v: 1, name: me.name, team: me.team, host: O.host ? O.state : null, ...(extra || {}) } }).catch(() => {});
+    O.nr.presence({ mp: { v: 1, name: me.name, team: me.team, host: O.host ? O.state : null, liv: PW.Livery ? PW.Livery.active() : null, ...(extra || {}) } }).catch(() => {});
   };
 
   O.join = async function (code, asHost) {
@@ -183,7 +183,7 @@
     const cfg = {
       ...this.sel, event: 'online', mode: 'drive', circuit: hs.circuit, team, driver: mine.car % 2, laps: PW.clamp(+hs.laps || 5, 1, 30), tod: hs.tod === 'night' ? 'night' : 'day',
       weather: 'dry', seed: +hs.seed | 0, tyre: 'M', qualiDone: true, autoEngineer: false, assist: PW.Settings.get('assist'),
-      mp: { raceId: O.raceId, humans: grid.map((g) => ({ car: g.car, peer: String(g.peer), name: clean(g.name, 20) || 'Driver', code: codeOf(g.name) })) },
+      mp: { raceId: O.raceId, humans: grid.map((g) => { const pr = O.players().find((p) => p.peer === g.peer), m = pr && mpOf(pr); return { car: g.car, peer: String(g.peer), name: clean(g.name, 20) || 'Driver', code: codeOf(g.name), liv: m && PW.Livery ? PW.Livery.sanitize(m.liv) : null }; }) },
     };
     this.closeOnline();
     this.loadAndStart(cfg);

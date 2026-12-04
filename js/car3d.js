@@ -234,13 +234,14 @@
     g.fillStyle = '#15171b'; g.fillRect(0, vy(0.13), W, H - vy(0.13)); g.fillRect(0, 0, W, vy(0.87));
     for (let x = 0; x < W; x += 6) for (const [a, b] of [[0, 0.13], [0.87, 1]]) { g.fillStyle = (x / 6) % 2 ? '#1c1f24' : '#121418'; g.fillRect(x, vy(b), 3, vy(a) - vy(b)); }
     void cf;
+    if (team.livery) drawPattern(g, W, H, team.livery, kind, ux, vy);
     const text = (str, u, v, size, color, flip, stretch = 0.7) => {
       // left side (v<.5) runs tail→nose to the viewer's left, so mirror it; the right side runs upside-down in v
       g.save(); g.translate(ux(u), vy(v)); if (flip) g.scale(1, -1); else g.scale(-1, 1); g.scale(1, stretch);
       g.font = `900 italic ${size}px Titillium Web, Arial Black, Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
       g.lineWidth = size * 0.12; g.strokeStyle = 'rgba(0,0,0,0.35)'; g.strokeText(str, 0, 0); g.fillStyle = color; g.fillText(str, 0, 0); g.restore();
     };
-    const sponsor = team.name.split(' ')[0].toUpperCase();
+    const sponsor = team.livery ? team.livery.name : team.name.split(' ')[0].toUpperCase();
     if (kind === 'fus') {
       // spine stripe, side flashes, nose tip
       g.fillStyle = acc; g.fillRect(ux(0.04), vy(0.565), ux(0.94), vy(0.435) - vy(0.565));
@@ -252,37 +253,76 @@
       g.fillStyle = acc; g.fillRect(ux(0.95), 0, W - ux(0.95), H);
       // numbers on the nose, sponsor on the engine cover (each side reads correctly)
       text(String(num), 0.82, 0.29, 78, '#fff', false, 0.9); text(String(num), 0.82, 0.71, 78, '#fff', true, 0.9);
-      text(sponsor, 0.2, 0.33, 46, '#fff', false); text(sponsor, 0.2, 0.67, 46, '#fff', true);
+      if (sponsor) { text(sponsor, 0.2, 0.33, 46, '#fff', false); text(sponsor, 0.2, 0.67, 46, '#fff', true); }
       // cockpit surround in accent
       g.fillStyle = acc; g.fillRect(ux(0.48), vy(0.53), ux(0.07), vy(0.47) - vy(0.53));
     } else { // sidepods: u tail→front, outer face is v .25 (left pod) / .75 (right pod)
       for (const [lo, hi, flip] of [[0.18, 0.36, false], [0.64, 0.82, true]]) {
         g.fillStyle = acc; g.beginPath();
         g.moveTo(ux(0.05), vy(flip ? hi : lo)); g.lineTo(ux(0.95), vy(flip ? lo + 0.04 : hi - 0.04)); g.lineTo(ux(0.95), vy(flip ? lo + 0.11 : hi - 0.11)); g.lineTo(ux(0.05), vy(flip ? hi - 0.06 : lo + 0.06)); g.closePath(); g.fill();
-        text(sponsor, 0.55, flip ? 0.73 : 0.27, 40, '#fff', flip, 0.5);
+        if (sponsor) text(sponsor, 0.55, flip ? 0.73 : 0.27, 40, '#fff', flip, 0.5);
       }
       g.fillStyle = acc; g.fillRect(ux(0.97), 0, W, H);
     }
   }
+  // paint finish: gloss (default), matte or metallic
+  const FINISH = { gloss: { metalness: 0.05, roughness: 0.4, clearcoat: 0.55 }, matte: { metalness: 0.02, roughness: 0.8, clearcoat: 0 }, metallic: { metalness: 0.6, roughness: 0.26, clearcoat: 0.85 } };
+  const finishOf = (team) => FINISH[(team.livery && team.livery.finish) || 'gloss'] || FINISH.gloss;
   function teamMaterials(team) {
     if (teamMats.has(team.id)) return teamMats.get(team.id);
-    const phys = (map, color) => new T.MeshPhysicalMaterial({ map, color: color || 0xffffff, metalness: 0.05, roughness: 0.4, clearcoat: 0.55, clearcoatRoughness: 0.12, envMapIntensity: 0.75 });
+    const F = finishOf(team);
+    const phys = (map, color) => new T.MeshPhysicalMaterial({ map, color: color || 0xffffff, metalness: F.metalness, roughness: F.roughness, clearcoat: F.clearcoat, clearcoatRoughness: 0.12, envMapIntensity: 0.75 });
     const m = {
       paint: phys(null, team.color), accent: phys(null, team.accent || '#111'),
       pods: phys(Gx.tex(512, 256, (g, w, h) => paintLivery(g, w, h, team, 0, 'pod'), { repeat: false })),
     };
-    teamMats.set(team.id, m);
+    if (!team.livery) teamMats.set(team.id, m); // custom liveries change while editing: not cached
     return m;
   }
   function liveryMat(team, num) {
     const t = Gx.tex(1024, 256, (g, w, h) => paintLivery(g, w, h, team, num, 'fus'), { repeat: false });
     t.anisotropy = 8;
-    return new T.MeshPhysicalMaterial({ map: t, metalness: 0.05, roughness: 0.4, clearcoat: 0.55, clearcoatRoughness: 0.12, envMapIntensity: 0.75 });
+    const F = finishOf(team);
+    return new T.MeshPhysicalMaterial({ map: t, metalness: F.metalness, roughness: F.roughness, clearcoat: F.clearcoat, clearcoatRoughness: 0.12, envMapIntensity: 0.75 });
+  }
+  // A player's own livery as a team-like object the painter understands.
+  function customTeam(team, L) { return { id: 'liv', name: team.name, color: L.base, accent: L.accent, livery: L }; }
+  // Pattern layer in the third colour. Canvas: u runs tail→nose, v round the
+  // section (0 bottom, .25 left side, .5 top, .75 right side); pods use the outer faces.
+  function drawPattern(g, W, H, L, kind, ux, vy) {
+    const c = L.stripe, sideBands = kind === 'fus' ? [[0.14, 0.4], [0.6, 0.86]] : [[0.1, 0.42], [0.58, 0.9]];
+    g.save(); g.fillStyle = c; g.strokeStyle = c;
+    if (L.pattern === 'stripes') { // twin racing stripes over the top, nose to tail
+      for (const [a, b] of [[0.455, 0.485], [0.515, 0.545]]) g.fillRect(0, vy(b), W, vy(a) - vy(b));
+      if (kind === 'pod') for (const [a, b] of [[0.3, 0.34], [0.66, 0.7]]) g.fillRect(0, vy(b), W, vy(a) - vy(b));
+    } else if (L.pattern === 'split') { // two-tone: lower flanks in the third colour
+      for (const [a, b] of sideBands) { const lo = a < 0.5 ? a : (a + b) / 2, hi = a < 0.5 ? (a + b) / 2 : b; g.fillRect(0, vy(hi), W, vy(lo) - vy(hi)); }
+    } else if (L.pattern === 'fade') { // colour fade from the tail forward
+      const gr = g.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, c); gr.addColorStop(0.55, c + '00');
+      g.fillStyle = gr; g.fillRect(0, vy(0.87), W, vy(0.13) - vy(0.87));
+    } else if (L.pattern === 'chevron') { // arrows along the flanks, pointing forward
+      for (const [a, b] of sideBands) for (let u = 0.08; u < 0.92; u += 0.11) {
+        const m = (a + b) / 2, h = (b - a) * 0.42; g.beginPath();
+        g.moveTo(ux(u), vy(m + h)); g.lineTo(ux(u + 0.05), vy(m)); g.lineTo(ux(u), vy(m - h)); g.lineTo(ux(u - 0.025), vy(m - h)); g.lineTo(ux(u + 0.025), vy(m)); g.lineTo(ux(u - 0.025), vy(m + h)); g.closePath(); g.fill();
+      }
+    } else if (L.pattern === 'halftone') { // dots that grow towards the tail
+      for (let u = 0.02; u < 0.98; u += 0.022) for (let v = 0.15; v < 0.86; v += 0.05) {
+        const r = Math.max(0, (1 - u) * 7 - 1); if (r < 0.5) continue; g.beginPath(); g.arc(ux(u), vy(v), r, 0, 7); g.fill();
+      }
+    } else if (L.pattern === 'waves') { // flowing bands down the sides
+      g.lineWidth = H * 0.05;
+      for (const [a, b] of sideBands) for (const off of [0.3, 0.7]) {
+        g.beginPath();
+        for (let u = 0; u <= 1.001; u += 0.01) { const v = a + (b - a) * (off + 0.18 * Math.sin(u * 18)); u ? g.lineTo(ux(u), vy(v)) : g.moveTo(ux(u), vy(v)); }
+        g.stroke();
+      }
+    }
+    g.restore();
   }
 
   function helmetMat(team, isFirst) {
     const t = Gx.tex(256, 128, (g, w, h) => {
-      g.fillStyle = isFirst ? '#f4f4f4' : team.color; g.fillRect(0, 0, w, h);
+      g.fillStyle = team.livery ? team.livery.helmet : isFirst ? '#f4f4f4' : team.color; g.fillRect(0, 0, w, h);
       g.fillStyle = team.color; g.fillRect(0, 40, w, 22);
       g.fillStyle = team.accent || '#111'; g.fillRect(0, 62, w, 10);
       g.fillStyle = '#ffd23f'; for (let i = 0; i < 6; i++) g.fillRect(i * 44, 18, 16, 8);
@@ -345,14 +385,15 @@
 
   // build one car; returns handles the view animates
   C3.make = function (car, idx) {
-    const G = geoms(), S = shared(), M = teamMats.has(car.team.id) ? teamMats.get(car.team.id) : teamMaterials(car.team);
+    const team = car.livery ? customTeam(car.team, car.livery) : car.team;
+    const G = geoms(), S = shared(), M = teamMats.has(team.id) && !team.livery ? teamMats.get(team.id) : teamMaterials(team);
     const root = new T.Group(), body = new T.Group(), detail = new T.Group();
     root.add(body); body.add(detail);
     const add = (geo, mat, x, y, z, parent = body, shadow = true) => {
       const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = false; parent.add(m); return m;
     };
-    const num = car.num || PW.NUMBERS[idx % PW.NUMBERS.length];
-    add(G.fus, liveryMat(car.team, num), 0, 0, 0);
+    const num = car.num != null ? car.num : PW.NUMBERS[idx % PW.NUMBERS.length];
+    add(G.fus, liveryMat(team, num), 0, 0, 0);
     add(G.podL, M.pods, 0, 0, 0); add(G.podR, M.pods, 0, 0, 0);
     add(G.inletL, S.black, 0, 0, 0, body, false); add(G.inletR, S.black, 0, 0, 0, body, false);
     add(G.floor, S.carbon, 0, 0, 0);
@@ -384,7 +425,7 @@
     const lightM = new T.MeshBasicMaterial({ color: 0x220000 });
     add(G.light, lightM, -2.56, 0.36, 0, body, false);
     // driver, mirrors, T-cam
-    const helm = add(G.helmet, helmetMat(car.team, car.id % 2 === 0), 0.22, 0.8, 0, body, true);
+    const helm = add(G.helmet, helmetMat(team, car.id % 2 === 0), 0.22, 0.8, 0, body, true);
     helm.rotation.y = Math.PI;
     add(G.visor, S.visor, 0.22, 0.8, 0, detail, false);
     [1, -1].forEach((sd) => {

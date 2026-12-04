@@ -5,8 +5,8 @@
   const SR = (PW.Showroom = { ok: !!T, render() {}, setTeam() {} });
   if (!T) return;
 
-  function mkCar(team, idx, mirror) {
-    const car = { team, id: idx * 2, color: team.color };
+  function mkCar(team, idx, mirror, livery) {
+    const car = { team, id: idx * 2, color: team.color, livery: livery || null, num: livery && livery.num != null ? livery.num : undefined };
     const m = PW.Car3D.make(car, idx);
     m.wheels.forEach((w, i) => { if (w.front) w.pivot.rotation.y = 0.32; });
     if (mirror) m.root.scale.y = -1;
@@ -109,8 +109,7 @@
     const team = PW.TEAMS.find((t) => t.id === teamId) || PW.TEAMS[0], idx = PW.TEAMS.indexOf(team);
     // remove old cars
     for (const m of [SR.centre, SR.centreM, ...SR.side]) if (m) m.root.parent.remove(m.root);
-    SR.centre = mkCar(team, idx, false); SR.centreM = mkCar(team, idx, true);
-    SR.scene.add(SR.centre.root); SR.scene.add(SR.centreM.root);
+    SR.buildCentre(team, idx);
     const rivals = [PW.TEAMS[(idx + 1) % PW.TEAMS.length], PW.TEAMS[(idx + 2) % PW.TEAMS.length]];
     SR.side = [];
     rivals.forEach((t, k) => {
@@ -124,6 +123,20 @@
     SR.glowM.color.copy(c);
     SR.rimA.color.copy(c);
     SR.ringM.color.copy(c).multiplyScalar(PW.View3D.post ? 4 : 1.2);
+  };
+
+  // your car on the turntable, in your own livery when it's switched on
+  SR.buildCentre = function (team, idx) {
+    for (const m of [SR.centre, SR.centreM]) if (m && m.root.parent) m.root.parent.remove(m.root);
+    const liv = PW.Livery && PW.Livery.active();
+    SR.centre = mkCar(team, idx, false, liv); SR.centreM = mkCar(team, idx, true, liv);
+    SR.scene.add(SR.centre.root); SR.scene.add(SR.centreM.root);
+    for (const m of [SR.centre, SR.centreM]) m.root.rotation.y = SR.spin;
+  };
+  SR.refreshCentre = function () {
+    if (!SR.built || !SR.team) return;
+    const team = PW.TEAMS.find((t) => t.id === SR.team) || PW.TEAMS[0];
+    SR.buildCentre(team, PW.TEAMS.indexOf(team));
   };
 
   SR.render = function (dt) {
