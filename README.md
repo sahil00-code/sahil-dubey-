@@ -94,6 +94,10 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
   - **Pit stops:** a stop replaces damaged wings, which adds about 6 s for the nose and 8 s for the rear wing. Floor and suspension damage can't be fixed until the end of the race.
   - **AI cars:** they get damaged too, from failed overtakes, scraps on the first lap, kerb strikes, and you running into them. Damage costs them lap time (up to about 3 s a lap for a wrecked nose), and a car with a broken wing pits for a new one. The engineer reports damage on cars near you and at the front. Typically a few cars a race pick up damage.
   - **Options:** set damage to Full, Visual only or Off. Online, other players see your damage.
+- **Crashes and safety cars:**
+  - **The crash:** a crashing AI car slides on, spins off its line into the barrier and stops there with its wings ripped off, in tyre smoke and sparks. Debris is left on the track.
+  - **Multi-car crashes:** the car right behind may be caught up, either crashing too or damaging its nose. A failed overtake can occasionally become a collision.
+  - **Flags:** yellow flags come out at once. A few seconds later race control calls a Safety Car, a Virtual Safety Car or yellows only. The TV director cuts to the crash, and marshals clear the debris once the track is green again.
 - **Custom liveries:**
   - **Opening it:** 🎨 *Customize livery* on the main menu opens a paint shop beside your car on the garage turntable, which repaints as you change things.
   - **What you can change:** main, accent and pattern colours (16 swatches or any colour), seven patterns (classic, racing stripes, two-tone, fade, chevrons, halftone, waves), gloss, matte or metallic paint, the name on the bodywork, your race number and helmet colour.

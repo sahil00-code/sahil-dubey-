@@ -100,7 +100,7 @@
   V.build = function (race, tod = 'day') {
     disposeScene(V.scene);
     const L = TOD[tod] || TOD.day, TH = THEME[race.def.id] || THEME.porto;
-    V.race = race; V.tod = L; V.todName = tod; V.theme = TH;
+    V.race = race; V.tod = L; V.todName = tod; V.theme = TH; V.debris = [];
     const tr = race.track, scene = (V.scene = new T.Scene());
     const b = tr.bbox, cx = (b.minx + b.maxx) / 2, cy = (b.miny + b.maxy) / 2;
     const P = (V.P = (s, lat) => { const p = tr.posAt(s); return { x: p.x - cx + p.nx * lat, z: p.y - cy + p.ny * lat, h: p.h, nx: p.nx, nz: p.ny }; });
@@ -667,8 +667,27 @@
   const tmpV = new T.Vector3(), tmpV2 = new T.Vector3(), tmpC = new T.Color(), tmpC2 = new T.Color();
   const tmpV3 = new T.Vector3(), tmpC4 = new T.Color(), sunUv = new T.Vector2();
   // rp (optional) = a replay frame from PW.Replay.update(): cars are drawn from it instead of the live sim
+  // carbon shards and bodywork scattered where a car hit the barrier; marshals clear them once it's green again
+  V.spawnDebris = function (pos, yaw, color) {
+    const g = new T.Group(), rnd = Math.random;
+    const mats = [new T.MeshStandardMaterial({ color: 0x15171b, roughness: 0.5 }), new T.MeshStandardMaterial({ color, roughness: 0.45 })];
+    for (let i = 0; i < 16; i++) {
+      const piece = new T.Mesh(new T.BoxGeometry(0.15 + rnd() * 0.6, 0.03, 0.1 + rnd() * 0.35), mats[i % 3 === 0 ? 1 : 0]);
+      const fwd = (rnd() - 0.3) * 22, side = (rnd() - 0.5) * 9;
+      piece.position.set(pos.x + Math.cos(yaw) * fwd - Math.sin(yaw) * side, pos.y + 0.03, pos.z + Math.sin(yaw) * fwd + Math.cos(yaw) * side);
+      piece.rotation.set(0, rnd() * 6.3, (rnd() - 0.5) * 0.3); piece.castShadow = true;
+      g.add(piece);
+    }
+    V.scene.add(g);
+    (V.debris = V.debris || []).push({ g, t0: V.race ? V.race.t : 0 });
+  };
+
   V.render = function (dtReal, simDt, ts, paused, rp) {
     const race = V.race;
+    if (race && V.debris && V.debris.length) V.debris = V.debris.filter((d) => { // marshals sweep once it's green again
+      if (race.flag === 'green' && race.t - d.t0 > 25) { V.scene.remove(d.g); d.g.traverse((o) => o.geometry && o.geometry.dispose()); return false; }
+      return true;
+    });
     if (!race || !V.scene) return null;
     const tr = race.track, L = tr.L, w = race.wx.w, rain = race.wx.rain;
     const green = race.flag === 'green', drsOn = green;
@@ -687,7 +706,7 @@
       if (c.state === 'pit') {
         const into = PW.mod(PW.mod(s, L) - (tr.pitIn - 60), L);
         target = tr.pitSide * V.pitLat * Math.max(0, Math.min(1, into / 60, (tr.pitLen + 120 - into) / 60));
-      } else if (c.state === 'dnf') target = -tr.pitSide * 12;
+      } else if (c.state === 'dnf') target = c.crashing ? c.crashing.side * 14.6 : -tr.pitSide * 12; // crashed cars end up against the barrier
       else {
         target = PW.Drive ? PW.Drive.lineLat(tr, s) : 0;
         if (c.passTarget >= 0) target = m.passSide = target > 0.5 ? -3.2 : 3.2;
@@ -699,8 +718,9 @@
       const pv = PW.Crew.carVisual(c);
       m.root.position.set(q.x, (pv ? pv.lift : 0) + V.E(s), q.z);
       if (pv || m.wasOff) { m.wasOff = !!pv; m.wheels.forEach((wh, i) => (wh.w.visible = !(pv && pv.off[i]))); }
-      const yaw = R ? R.yaw : q.h + (manual ? c.psi : 0) + (c.state === 'dnf' ? 0.9 : 0);
+      const yaw = R ? R.yaw : q.h + (manual ? c.psi : 0) + (c.state === 'dnf' ? (c.crashing ? c.crashing.spin * (1 - Math.exp(-(race.t - c.crashing.t0) * 1.3)) : 0.9) : 0);
       m.yaw = yaw; m.root.rotation.y = -yaw;
+      if (!R && c.crashing && !c.crashing.debris && race.t - c.crashing.t0 > 0.9) { c.crashing.debris = true; V.spawnDebris(m.root.position, yaw, c.team.color); }
       const v = c.speed || 0, acc = simDt > 0 ? (v - m.v) / simDt : 0;
       m.acc += (acc - m.acc) * Math.min(1, dtReal * 8); m.v = v;
       const k = tr.kap[Math.floor(PW.mod(s, L) / tr.ds) % tr.K];
@@ -764,6 +784,11 @@
             for (let i = 0; i < 3; i++) V.sparks.emit(x, ey + 0.04, z, -cy * (6 + rnd() * 10) + (rnd() - 0.5) * 4, 0.6 + rnd() * 2.4, -sy * (6 + rnd() * 10) + (rnd() - 0.5) * 4, 0.2 + rnd() * 0.3, 0.05, 0, 1, 1, 0.72, 0.32, 0.9, 9);
           }
           if ((dm.floor > 0.55 || dm.susp > 0.7) && rnd() < 0.18) { const [x, z] = toW(-1.4, (rnd() - 0.5) * 0.8); V.smoke.emit(x, ey + 0.5, z, -cy * v * 0.15, 1.2, -sy * v * 0.15, 1.4, 0.8, 3, 0.25, 0.35, 0.35, 0.37, 0.93, -0.3); }
+        }
+        if (c.crashing && race.t - c.crashing.t0 < 3) { // the crash: tyre smoke, sparks off the barrier
+          const u = race.t - c.crashing.t0;
+          for (let i = 0; i < 2; i++) { const [x, z] = toW((rnd() - 0.5) * 3, (rnd() - 0.5) * 1.6); V.smoke.emit(x, ey + 0.3, z, (rnd() - 0.5) * 3, 0.8 + rnd(), (rnd() - 0.5) * 3, 1.6 + rnd(), 1.2, 4, 0.5 * (1 - u / 3), 0.88, 0.88, 0.9, 0.9, -0.3); }
+          if (u > 0.8 && u < 2) { const [x, z] = toW(1.5, c.crashing.side * 0.9); for (let i = 0; i < 4; i++) V.sparks.emit(x, ey + 0.2, z, (rnd() - 0.5) * 14, 1 + rnd() * 4, (rnd() - 0.5) * 14, 0.3 + rnd() * 0.4, 0.05, 0, 1, 1, 0.7, 0.3, 0.9, 9); }
         }
         if (v > 72 && Math.abs(k) < 1 / 500 && w < 0.2 && rnd() < 0.06) { // skid-block sparks
           const [x, z] = toW(-1.2 + rnd() * 1.6, (rnd() - 0.5) * 1.2);

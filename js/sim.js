@@ -172,8 +172,12 @@
 
       if (this.flag === 'sc' && this.sc) this.sc.dist += tr.speedAt(this.sc.dist) * dt / 1.5;
 
+      if (this.pendingFlag && this.t >= this.pendingFlag.t) { const pf = this.pendingFlag; this.pendingFlag = null; this.raceControl(pf.crash); }
       for (const c of this.cars) {
-        if (c.state === 'dnf') continue;
+        if (c.state === 'dnf') { // a crashing car slides on, scrubbing speed, then stops at the barrier
+          if (c.crashing && this.t - c.crashing.t0 < 3.2) { c.speed *= Math.exp(-1.5 * dt); c.dist += c.speed * dt; }
+          continue;
+        }
         c.prevDist = c.dist;
         if (c.state === 'pit') { this.stepPit(c, dt); }
         else {
@@ -429,6 +433,12 @@
               // a failed lunge can end in contact: the attacker's nose, the defender's rear
               if (this.rnd() < 0.005 + b.aggr * 0.008) {
                 const sev = 0.2 + this.rnd() * 0.6;
+                if (sev > 0.7 && this.rnd() < 0.2 && !b.manual && !b.remote && this.flag === 'green') { // the big one
+                  this.say(`CONTACT! ${b.code} and ${a.code} collide!`, 'dnf', b);
+                  this.retire(b, 'Accident', true);
+                  if (!a.manual && !a.remote && this.rnd() < 0.5) this.retire(a, 'Accident', true, true); else if (!a.manual && !a.remote) this.hurt(a, 'rear', 0.6, `after the collision with ${b.code}`);
+                  continue;
+                }
                 this.hurt(b, 'nose', sev, `after contact with ${a.code}`);
                 if (this.rnd() < 0.5) (a.manual ? (PW.Drive && PW.Drive.damage(this, a, 'side', 30 + sev * 30, this.rnd() < 0.5 ? 1 : -1)) : this.hurt(a, 'rear', sev * 0.7, `after contact with ${b.code}`));
               }
@@ -478,15 +488,41 @@
       for (const c of this.cars) if (c.punct && c.state === 'pit') c.punct = false;
     }
 
-    retire(c, reason, crash) {
+    retire(c, reason, crash, chain) {
       c.state = 'dnf'; c.dnfReason = reason; c.dnfT = this.t;
       c.stints[c.stints.length - 1].to = c.lap;
+      if (crash && !c.manual && !c.remote) { // spin off the line into the barrier, wings ripped off
+        const side = this.rnd() < 0.5 ? 1 : -1;
+        c.crashing = { t0: this.t, side, spin: side * (1.6 + this.rnd() * 2.2) };
+        c.speed = Math.max(c.speed || 0, 25);
+        c.dmg = { fwL: 1, fwR: 0.6 + this.rnd() * 0.4, rw: 0.4 + this.rnd() * 0.5, floor: 0.7, susp: 1, suspSide: side };
+      }
       this.say(c.isPlayer ? `We're out. ${reason}. I'm so sorry, guys.` : `${c.code} is OUT — ${reason}${crash ? ' at turn ' + this.nearestCorner(c.dist) : ''}.`, c.isPlayer ? 'player' : 'dnf', c);
+      if (crash && !chain && !c.manual) { // the car right behind can be caught up in it
+        for (const o of this.cars) {
+          if (o.state !== 'run' || o.aheadId !== c.id || o.aheadGapT > 0.8 || o.manual || o.remote) continue;
+          if (this.rnd() < 0.35) {
+            if (this.rnd() < 0.45) { this.say(`${o.code} can't avoid the wreckage!`, 'dnf', o); this.retire(o, 'Accident', true, true); }
+            else this.hurt(o, 'nose', 0.5 + this.rnd() * 0.4, `avoiding ${c.code}'s crash`);
+          }
+        }
+      }
       if (this.flag !== 'green' || this.leaderLap >= this.laps - 1) return;
+      if (crash) { // yellows first; race control decides a few seconds later
+        this.say(`Double yellow flags at turn ${this.nearestCorner(c.dist)}.`, 'flag');
+        if (!this.pendingFlag) this.pendingFlag = { t: this.t + 3 + this.rnd() * 3, crash: true };
+        return;
+      }
+      this.raceControl(false);
+    }
+
+    // Safety car, virtual safety car or just yellows
+    raceControl(crash) {
+      if (this.flag !== 'green' || this.leaderLap >= this.laps - 1 || this.chequered) return;
       const r = this.rnd();
       if (crash ? r < 0.55 : r < 0.15) this.deploySC();
       else if (crash ? r < 0.85 : r < 0.5) this.deployVSC();
-      else if (crash) this.say('Double yellow flags. Car stopped off line.', 'flag');
+      else if (crash) this.say('Race control: yellow flags only, the car is in a safe place.', 'flag');
     }
 
     nearestCorner(dist) {
