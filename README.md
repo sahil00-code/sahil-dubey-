@@ -92,6 +92,7 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
   - **On the car:** the front wing droops or breaks off and drags sparks, the rear wing bends, a wheel tilts, and a battered car smokes.
   - **Display:** a small diagram on the dashboard shows each part's condition, and the engineer calls out each kind of damage.
   - **Pit stops:** a stop replaces damaged wings, which adds about 6 s for the nose and 8 s for the rear wing. Floor and suspension damage can't be fixed until the end of the race.
+  - **AI cars:** they get damaged too, from failed overtakes, scraps on the first lap, kerb strikes, and you running into them. Damage costs them lap time (up to about 3 s a lap for a wrecked nose), and a car with a broken wing pits for a new one. The engineer reports damage on cars near you and at the front. Typically a few cars a race pick up damage.
   - **Options:** set damage to Full, Visual only or Off. Online, other players see your damage.
 - **Custom liveries:**
   - **Opening it:** 🎨 *Customize livery* on the main menu opens a paint shop beside your car on the garage turntable, which repaints as you change things.

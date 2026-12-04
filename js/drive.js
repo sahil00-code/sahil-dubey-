@@ -202,8 +202,8 @@
       const dl = lat - olat;
       if (Math.abs(dl) < 1.95) {
         // dl > 0: the other car is on our left, so contact is on that side
-        if (ds > 0) { const close = v - (o.speed || 0); if (close > 6) D.damage(race, c, 'car', 10 + close * 2.2, -Math.sign(dl || 1)); c.dist += ds - 5.4; v = Math.min(v, (o.speed || 0) * 0.96); }
-        else if (Math.abs(ds) < 3 && v > 25 && Math.abs(dl) < 1.6) D.damage(race, c, 'side', 10 + v * 0.3, -Math.sign(dl || 1));
+        if (ds > 0) { const close = v - (o.speed || 0); if (close > 6) { D.damage(race, c, 'car', 10 + close * 2.2, -Math.sign(dl || 1)); if (race.hurt) race.hurt(o, 'rear', PW.clamp(close / 25, 0.15, 0.9), 'after you hit them'); } c.dist += ds - 5.4; v = Math.min(v, (o.speed || 0) * 0.96); }
+        else if (Math.abs(ds) < 3 && v > 25 && Math.abs(dl) < 1.6) { D.damage(race, c, 'side', 10 + v * 0.3, -Math.sign(dl || 1)); if (race.hurt && (o.dmgCool || 0) < race.t) { o.dmgCool = race.t + 1; race.hurt(o, 'side', 0.25, 'after banging wheels with you'); } }
         lat += Math.sign(dl || 1) * (1.95 - Math.abs(dl)) * 0.6;
         if (Math.abs(ds) < 5 && v > 10) H.impact = Math.max(H.impact, 0.35);
       }

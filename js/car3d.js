@@ -354,34 +354,41 @@
     out.computeBoundingSphere();
     return out;
   }
-  function consolidate(root, body, detail, roleOf, skip) {
-    root.updateMatrixWorld(true);
-    for (const [layer, grp] of [['b', body], ['d', detail]]) {
-      const byRole = {};
-      grp.traverse((o) => {
-        if (!o.isMesh || skip.has(o) || o.parent === null) return;
-        let p = o.parent; while (p && p !== grp) { if (skip.has(p)) return; if (p === detail && grp === body) return; p = p.parent; }
-        const role = roleOf(o.material);
-        if (!role) return;
-        (byRole[role] = byRole[role] || []).push(o);
-      });
-      for (const role in byRole) {
-        const list = byRole[role], key = layer + role;
-        if (!MERGED[key]) {
-          const inv = new T.Matrix4().copy(grp.matrixWorld).invert();
-          // geometry relative to the group: temporarily express world matrices in group space
-          const saved = list.map((m) => m.matrixWorld.clone());
-          list.forEach((m) => m.matrixWorld.premultiply(inv));
-          MERGED[key] = mergeParts(list.map((m) => ({ ...m, updateMatrixWorld() {}, geometry: m.geometry, matrixWorld: m.matrixWorld })));
-          list.forEach((m, i) => m.matrixWorld.copy(saved[i]));
-        }
-        const mat = list[0].material, shadow = list.some((m) => m.castShadow);
-        list.forEach((m) => m.parent.remove(m));
-        const merged = new T.Mesh(MERGED[key], mat); merged.castShadow = shadow; merged.userData.shared = true;
-        grp.add(merged);
+  // Merge every mesh under `grp` that shares a material role into one mesh (cached per
+  // group kind + role: every car is built the same way, so the geometry is identical).
+  function mergeInto(grp, kind, roleOf, skip) {
+    const byRole = {};
+    grp.traverse((o) => {
+      if (!o.isMesh || skip.has(o) || o.parent === null) return;
+      let p = o.parent; while (p && p !== grp) { if (skip.has(p)) return; p = p.parent; }
+      const role = roleOf(o.material);
+      if (!role) return;
+      (byRole[role] = byRole[role] || []).push(o);
+    });
+    for (const role in byRole) {
+      const list = byRole[role], key = kind + role;
+      if (!MERGED[key]) {
+        const inv = new T.Matrix4().copy(grp.matrixWorld).invert();
+        // geometry relative to the group: temporarily express world matrices in group space
+        const saved = list.map((m) => m.matrixWorld.clone());
+        list.forEach((m) => m.matrixWorld.premultiply(inv));
+        MERGED[key] = mergeParts(list.map((m) => ({ ...m, updateMatrixWorld() {}, geometry: m.geometry, matrixWorld: m.matrixWorld })));
+        list.forEach((m, i) => m.matrixWorld.copy(saved[i]));
       }
+      const mat = list[0].material, shadow = list.some((m) => m.castShadow);
+      list.forEach((m) => m.parent.remove(m));
+      const merged = new T.Mesh(MERGED[key], mat); merged.castShadow = shadow; merged.userData.shared = true;
+      grp.add(merged);
     }
   }
+  // body (without the detail group), detail, and each wing on its own so damage can move it
+  function consolidate(root, body, detail, roleOf, skip, wings) {
+    root.updateMatrixWorld(true);
+    mergeInto(body, 'b', roleOf, new Set([...skip, ...wings, detail]));
+    mergeInto(detail, 'd', roleOf, new Set([...skip, ...wings]));
+    wings.forEach((w, i) => mergeInto(w, 'w' + i, roleOf, skip));
+  }
+
 
   // build one car; returns handles the view animates
   C3.make = function (car, idx) {
@@ -462,8 +469,8 @@
     });
     const visorMesh = detail.children.find((o) => o.material === S.visor);
     const roles = new Map([[M.paint, 'paint'], [M.accent, 'accent'], [S.carbon, 'carbon'], [S.black, 'black'], [S.mirror, 'mirror']]);
-    consolidate(root, body, detail, (mat) => roles.get(mat), new Set(car.isPlayer || car.remote ? [flap, fflap, fw, rw] : [flap, fflap])); // humans' wings stay separate so damage can bend them
-    return { root, body, detail, flap, fflap, fw: car.isPlayer || car.remote ? fw : null, rw: car.isPlayer || car.remote ? rw : null, aero: 0, wheels, discs, lightM, tyreKey: 'M', helm, visor: visorMesh, setCompound(c) { if (this.tyreKey !== c) { this.tyreKey = c; for (const wh of wheels) wh.rings.forEach((r) => (r.material = S.tyre[c])); } } };
+    consolidate(root, body, detail, (mat) => roles.get(mat), new Set([flap, fflap]), [fw, rw]); // wings stay their own groups so damage can bend them
+    return { root, body, detail, flap, fflap, fw, rw, aero: 0, wheels, discs, lightM, tyreKey: 'M', helm, visor: visorMesh, setCompound(c) { if (this.tyreKey !== c) { this.tyreKey = c; for (const wh of wheels) wh.rings.forEach((r) => (r.material = S.tyre[c])); } } };
   };
 
   // cockpit steering wheel with a live display

@@ -120,7 +120,33 @@
       if (this.wetSwap) this.say(`Engineer: track is soaked, we've fitted ${C[this.wetSwap].name}s instead of slicks.`, 'player', this.player);
     }
 
-    lapTime(c) { return PW.lapTime(c, this.R, this.wx.w, this.rnd); }
+    lapTime(c) { return PW.lapTime(c, this.R, this.wx.w, this.rnd) + (c.manual ? 0 : this.dmgLoss(c)); }
+    // seconds a damaged AI car loses per lap (the human car feels damage in the driving model instead)
+    dmgLoss(c) {
+      const d = c.dmg;
+      if (!d || (PW.Settings && PW.Settings.get('damage') !== 'full')) return 0;
+      const fw = (d.fwL + d.fwR) / 2 + Math.abs(d.fwL - d.fwR) * 0.25;
+      return this.R.refLap * (0.035 * fw + 0.02 * d.floor + 0.012 * d.rw + 0.015 * d.susp);
+    }
+    // damage an AI car: 'nose' (front wing), 'rear' (hit from behind), 'side', 'kerb' (floor and suspension)
+    hurt(c, kind, sev, why) {
+      if (c.manual || c.remote || c.state !== 'run' || this.cfg.mp || (PW.Settings && PW.Settings.get('damage') === 'off')) return;
+      const d = c.dmg || (c.dmg = { fwL: 0, fwR: 0, rw: 0, floor: 0, susp: 0, suspSide: 1 });
+      const add = (k, x) => (d[k] = PW.clamp(d[k] + x, 0, 1)), R = this.rnd() < 0.5;
+      if (kind === 'nose') { add(R ? 'fwR' : 'fwL', sev); add(R ? 'fwL' : 'fwR', sev * 0.35); }
+      else if (kind === 'rear') { add('rw', sev * 0.8); add('floor', sev * 0.4); }
+      else if (kind === 'side') { add(R ? 'fwR' : 'fwL', sev * 0.5); add('susp', sev * 0.6); d.suspSide = R ? 1 : -1; }
+      else { add('floor', sev * 0.6); add('susp', sev * 0.35); d.suspSide = R ? 1 : -1; }
+      c.target = this.lapTime(c); // slower straight away
+      const fw = Math.max(d.fwL, d.fwR), part = kind === 'rear' ? 'rear wing' : kind === 'kerb' ? 'floor' : fw > 0.3 ? 'front wing' : 'suspension';
+      const pos = this.positionOf(c), near = this.player && Math.abs(pos - this.positionOf(this.player)) <= 2;
+      if (pos <= 6 || near || c.team === (this.player && this.player.team)) this.say(`${c.code} has ${part} damage${why ? ' ' + why : ''}.`, 'info', c);
+      // a broken nose or rear wing: straight into the pits for a new one
+      if ((fw > 0.3 || d.rw > 0.35) && !c.pitCall && !this.chequered && this.laps - c.lap > 1 && (!PW.Settings || PW.Settings.get('damage') === 'full')) {
+        c.pitCall = PW.chooseCompound(c, this.R, this.ctxFor(c));
+        if (pos <= 6 || near) this.say(`${c.code} is coming in for a new ${fw > 0.3 ? 'front wing' : 'rear wing'}.`, 'pit', c);
+      }
+    }
     say(text, kind = 'info', car = null) {
       const m = { t: this.t, lap: Math.max(1, this.leaderLap + 1), text, kind, car };
       this.radio.push(m);
@@ -398,7 +424,15 @@
               b.passTarget = a.id;
               b.passUntil = b.dist + (b.zoneHit ? b.zoneHit.len + 120 : 240);
               b.boostUntil = b.passUntil;
-            } else b.nextTry = this.t + 2;
+            } else {
+              b.nextTry = this.t + 2;
+              // a failed lunge can end in contact: the attacker's nose, the defender's rear
+              if (this.rnd() < 0.005 + b.aggr * 0.008) {
+                const sev = 0.2 + this.rnd() * 0.6;
+                this.hurt(b, 'nose', sev, `after contact with ${a.code}`);
+                if (this.rnd() < 0.5) (a.manual ? (PW.Drive && PW.Drive.damage(this, a, 'side', 30 + sev * 30, this.rnd() < 0.5 ? 1 : -1)) : this.hurt(a, 'rear', sev * 0.7, `after contact with ${b.code}`));
+              }
+            }
           }
         }
         const minGap = sc ? 16 : 6.5;
@@ -437,6 +471,7 @@
           continue;
         }
         if (c.manual) continue; // your crashes are your own
+        if (!c.remote && this.rnd() < pl * 2.5 * per) this.hurt(c, this.rnd() < 0.55 ? 'kerb' : 'side', 0.15 + this.rnd() * 0.45, c.lap === 0 ? 'in the first-lap scramble' : 'from a trip over the kerbs');
         if (this.rnd() < pl * per) this.retire(c, 'Accident', true);
         else if (this.rnd() < 0.0006 * per) this.retire(c, MECH[Math.floor(this.rnd() * MECH.length)], false);
       }
