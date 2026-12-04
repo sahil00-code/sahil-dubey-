@@ -31,6 +31,10 @@
       this.fc = PW.forecast(this.wx, 0);
       if (this.wx.w > 0.1) this.R.wetUsed = true;
       this.makeCars(cfg);
+      if (cfg.mp) { // online: only the human players race; the rest of the field sits out
+        this.wx.fake = null; this.wx.events = []; this.fc = [];
+        for (const c of this.cars) if (c.absent) Object.assign(c, { state: 'dnf', dnfT: -1e9, dnfReason: 'Not running' });
+      }
       if (cfg.timeTrial) { // solo: park the field out of sight, put the player on a flying out-lap
         this.wx.fake = null; this.wx.events = []; this.fc = [];
         for (const c of this.cars) if (!c.isPlayer) Object.assign(c, { state: 'dnf', dnfT: -1e9, dnfReason: 'Not running' });
@@ -56,6 +60,16 @@
           });
         });
       }
+      const mp = cfg.mp;
+      if (mp) { // online: equal cars; other players are remote cars driven from their live data
+        const H = new Map(mp.humans.map((h) => [h.car, h]));
+        for (const c of this.cars) {
+          const h = H.get(c.id);
+          if (!h) { c.absent = true; continue; }
+          Object.assign(c, { perf: 0, skill: 0, name: h.name, code: h.code });
+          if (!c.isPlayer) Object.assign(c, { remote: true, peer: h.peer });
+        }
+      }
       const ca = cfg.career;
       if (ca) for (const c of this.cars) { // career: your driver in seat one, rival and own-team development
         c.perf += (ca.dev && ca.dev[c.team.id]) || 0;
@@ -63,7 +77,7 @@
         if (c.isPlayer) Object.assign(c, { name: ca.name, code: ca.code, skill: ca.skill, num: ca.num });
       }
       // Qualifying
-      const q = this.cars.map((c) => ({ c, t: this.R.refLap + c.perf + c.skill + PW.gauss(r) * 0.22 }));
+      const q = this.cars.map((c) => ({ c, t: this.R.refLap + c.perf + c.skill + PW.gauss(r) * 0.22 + (c.absent ? 1000 : 0) }));
       if (cfg.playerQ != null) { const pe = q.find((e) => e.c.isPlayer); if (pe) { pe.t = cfg.playerQ; pe.c.qDriven = true; } } // your own qualifying lap
       q.sort((a, b) => a.t - b.t);
       q.forEach((e, i) => { e.c.grid = i + 1; e.c.qTime = e.t; });
@@ -137,7 +151,8 @@
         if (c.state === 'pit') { this.stepPit(c, dt); }
         else {
           const s0 = PW.mod(c.dist, L);
-          if (c.manual && c.state === 'run') PW.Drive.update(this, c, dt);
+          if (c.remote) this.onRemote && this.onRemote(c, dt);
+          else if (c.manual && c.state === 'run') PW.Drive.update(this, c, dt);
           else {
           let mult;
           if (c.state === 'fin') mult = 0.55;
@@ -229,7 +244,7 @@
       if (c.isPlayer && c.mode === 'save' && c.fuel / this.R.fuelPerLap - (this.laps - n) < 0) this.say('Fuel is critical, keep lifting and coasting.', 'player', c);
       if (c.isPlayer && c.wear > 85 && c.wear - PW.wearRate(c, this.R, this.wx.w) <= 85) this.say('Tyres are really going off now, mate.', 'player', c);
       c.target = this.lapTime(c);
-      this.decide(c);
+      if (!c.remote) this.decide(c);
       if (c.isPlayer && this.onPlayerLap) this.onPlayerLap(n);
     }
 
@@ -355,7 +370,7 @@
         const gap = a.dist - b.dist, gapT = gap / Math.max(10, b.speed);
         b.aheadGap = gap; b.aheadGapT = gapT; b.aheadId = a.id;
         if (gapT < 1.2) b.dirtyT += dt;
-        if (b.manual) continue; // the human drives their own line
+        if (b.manual || b.remote) continue; // humans drive their own line
 
         if (green && b.passTarget !== a.id && this.t > b.nextTry) {
           const lap1 = b.lap === 0;
@@ -388,6 +403,7 @@
 
     // ---------------- incidents & flags ----------------
     incidents(dt) {
+      if (this.cfg.mp) return; // online races: no random failures or safety cars
       if (this.t < 5 || this.chequered) return;
       const w = this.wx.w;
       for (const c of this.cars) {

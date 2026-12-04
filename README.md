@@ -16,6 +16,7 @@ gives you the best expected finish, along with the full spread of finishing posi
 ![Car setup](docs/setup-car.png)
 ![Qualifying](docs/qualifying.png)
 ![Career](docs/career.png)
+![Online room](docs/online.png)
 ![Cars](docs/cars.png)
 ![Driver mode](docs/driver.png)
 ![TV camera](docs/race.png)
@@ -84,6 +85,11 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 
     It shows the engineer's pick for each circuit and a live car-balance readout covering top speed, grip, traction, turn-in, stability, braking and tyre wear.
 - **Game-style screens:** the main menu has a chrome logo, three cars on a blue neon garage floor and silver slanted mode buttons. In Driver mode the race fills the whole screen with only the race tag, mini map, dashboard and three buttons (strategy, camera, pause). The pause menu has camera, photo mode and strategy.
+- **Online races:**
+  - **Where it works:** in the claude.ai-hosted version only (the page's `room` capability), with people you've shared the game with who are signed in to Claude.
+  - **Lobby and rooms:** the lobby lists open rooms. A host creates a room with a 4-character code, players join from the list or by code and pick a team (two per team), and the host picks the circuit, laps and day or night.
+  - **Racing:** everyone gets the same grid and the start lights go out together on a shared clock. Each player drives their own car locally and shares its position about 30 times a second, so you see the others' cars live. Cars are equal, with no AI cars and no random incidents. Pausing doesn't stop an online race.
+  - **Elsewhere:** the GitHub Pages copy shows the Online screen but explains it isn't available there.
 - **Career mode:**
   - **Start:** create your driver (name, 3-letter code, race number) and sign for one of the three slowest teams. Pick a season length (6, 14 or 17 races) and a race distance.
   - **Each race:** your team sets a target finishing position based on how fast its car is. Beat it to raise your **driver rating**, which makes you faster, and your **reputation**.

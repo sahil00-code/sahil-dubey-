@@ -693,7 +693,7 @@
         if (c.passTarget >= 0) target = m.passSide = target > 0.5 ? -3.2 : 3.2;
         if (c.lap === 0 && race.t < 14) target = (c.grid % 2 ? 2.6 : -2.6) * Math.max(0, 1 - race.t / 9) + target * Math.min(1, race.t / 9);
       }
-      const manual = c.manual && c.state === 'run';
+      const manual = (c.manual || c.remote) && c.state === 'run';
       if (R) m.lat = R.lat; else if (manual) m.lat = c.dlat; else m.lat += (target - m.lat) * (c.state === 'pit' ? 1 : Math.min(1, simDt * 1.6));
       const q = V.P(s, m.lat);
       const pv = PW.Crew.carVisual(c);
@@ -709,13 +709,13 @@
       m.thr = m.acc > -3 ? Math.min(1, 0.55 + m.acc / 20) : 0;
       m.brk = m.acc < -6 ? Math.min(1, -m.acc / 40) : 0;
       m.spin += (v * simDt) / 0.365;
-      const steer = R ? R.steer : manual ? (PW.Drive.input.steer * 0.3) / (1 + v / 28) : Math.atan(3.6 * k);
+      const steer = R ? R.steer : c.remote ? c.rsteer || 0 : manual ? (PW.Drive.input.steer * 0.3) / (1 + v / 28) : Math.atan(3.6 * k);
       m.steer += (steer - m.steer) * Math.min(1, dtReal * 10);
       for (const wh of m.wheels) { wh.w.rotation.z = -m.spin; if (wh.front) wh.pivot.rotation.y = -m.steer; }
       m.setCompound(pv ? pv.compound : c.compound);
       const ss = PW.mod(s, L), inZone = tr.zones.some((z) => ss > z.s0 && ss < z.s1);
       // 2026 active aero: every car's wings go flat in the straight-mode zones
-      m.drs = R ? R.drs : manual ? PW.Drive.hud.drs : drsOn && inZone && c.state === 'run';
+      m.drs = R ? R.drs : c.remote ? !!c.raero : manual ? PW.Drive.hud.drs : drsOn && inZone && c.state === 'run';
       m.aero += ((m.drs ? 1 : 0) - m.aero) * Math.min(1, dtReal * 7);
       m.flap.rotation.z = m.aero * 0.62; if (m.fflap) m.fflap.rotation.z = m.aero * 0.32;
       m.heat = PW.clamp(m.heat + (m.brk > 0.5 && v > 30 ? dtReal * 2.2 : -dtReal * 0.6), 0, 1);

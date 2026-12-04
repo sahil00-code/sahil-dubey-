@@ -8,6 +8,7 @@
   const MENU = [
     { id: 'race', label: 'Quick race', icon: '🏁', sub: '17 circuits · drive or strategise' },
     { id: 'career', label: 'Career', icon: '👤', sub: 'Your driver · contracts · seasons' },
+    { id: 'online', label: 'Online', icon: '🌐', sub: 'Race your friends live' },
     { id: 'champ', label: 'Championship', icon: '🏆', sub: 'Seasons, points & upgrades' },
     { id: 'tt', label: 'Time trial', icon: '⏱', sub: 'Beat your ghost · medals' },
   ];

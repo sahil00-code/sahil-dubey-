@@ -902,6 +902,7 @@
       // tower
       let html = '';
       order.forEach((c, i) => {
+        if (c.absent) return; // online: cars sitting out
         const ahead = order[i - 1];
         let gap;
         if (c.state === 'dnf') gap = 'OUT';
@@ -1400,7 +1401,7 @@
       const race = this.race, order = race.order(), P = race.player, pi = order.indexOf(P);
       const win = order[0];
       const total = (c) => (c === win ? fmtClock(c.finishT).replace(/^0:/, '') : race.gapToLeader(c).txt);
-      const rows = order.map((c, i) => {
+      const rows = order.filter((c) => !c.absent).map((c, i) => {
         const st = c.stints.map((s) => {
           const to = s.to ?? c.lap, len = Math.max(0.3, to - s.from);
           return `<i style="width:${(len / race.laps) * 100}%;background:${C[s.c].color}" title="${C[s.c].name}: laps ${s.from + 1}–${to}"></i>`;

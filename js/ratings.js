@@ -19,7 +19,7 @@
     // consistency is judged against the field (weather and safety cars affect everyone)
     const sdOf = (c) => { const clean = (c.lapLog || []).filter((l) => l.clean).map((l) => l.t); if (!clean.length) return null; const med = clean.slice().sort((a, b) => a - b)[clean.length >> 1]; return stdev(clean.filter((t) => t < med * 1.04)); };
     const sds = race.cars.map(sdOf).filter((v) => v != null).sort((a, b) => a - b), fieldSd = sds.length ? sds[sds.length >> 1] : 1;
-    const out = race.cars.map((c) => {
+    const out = race.cars.filter((c) => !c.absent).map((c) => {
       const pos = order.indexOf(c) + 1, fin = c.state === 'fin', exp = expected.get(c.id);
       const mate = race.cars.find((o) => o !== c && o.team === c.team);
       const parts = {};

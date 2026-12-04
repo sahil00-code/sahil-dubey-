@@ -1148,3 +1148,21 @@ body.game.drive.quali .tt-hud { top: 58px; }
 .rc-bar #rcBox { font-size: 12px; letter-spacing: 1px; }
 .rc-bar #rcBox.on { background: #ffd23f; color: #111; border-bottom-color: #fff; }
 .rc-bar button.hidden { display: none; }
+
+/* ONLINE */
+.ol-join { display: flex; gap: 8px; }
+.ol-join input, .online select { background: #0d0a0c; border: 1px solid #4a1e22; color: #fff; font: 700 16px var(--font); padding: 9px 12px; border-radius: 4px; outline: none; }
+.ol-join input { width: 120px; letter-spacing: 4px; text-transform: lowercase; font-family: var(--mono); }
+.online .cr-offer > i { background: var(--accent); }
+.ol-players { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+.ol-players td { padding: 7px 6px; border-bottom: 1px solid #2a1e22; } .ol-players td:last-child { color: #9aa4b5; text-align: right; font-size: 12px; }
+.ol-players td i { display: inline-block; width: 4px; height: 13px; margin-right: 8px; vertical-align: -2px; }
+.ol-players tr.me td { background: rgba(225, 6, 0, 0.22); font-weight: 800; }
+.ol-players em { font-style: normal; font-size: 10px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase; padding: 1px 5px; margin-left: 6px; background: rgba(255, 255, 255, 0.1); border-radius: 3px; } .ol-players em.h { background: #ffd23f; color: #111; }
+.ol-teams { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.ol-teams button { position: relative; text-align: left; padding: 8px 10px 8px 16px; border: 1px solid #3a2a2e; background: rgba(255, 255, 255, 0.04); color: #e8ecf3; font-weight: 800; font-size: 12.5px; border-radius: 4px; overflow: hidden; }
+.ol-teams button i { position: absolute; left: 0; top: 0; bottom: 0; width: 5px; background: var(--c); }
+.ol-teams button.on { border-color: var(--accent2); box-shadow: 0 0 0 1px var(--accent2); background: rgba(225, 6, 0, 0.18); }
+.ol-teams button:disabled { opacity: 0.35; cursor: not-allowed; }
+.ol-room .cr-next { gap: 10px; } .ol-room .cr-f { width: 100%; text-align: left; }
+.ms-modes .mi { width: clamp(130px, 14.5vw, 230px); }
