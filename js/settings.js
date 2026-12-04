@@ -4,7 +4,7 @@
   const DEFAULTS = {
     assist: 'medium', autoReplay: true, oracleAuto: true, quali: 'lap', penalties: true, damage: 'full', era: '2026', practice: false, formation: false, mirror: true, tiltSens: 22,
     control: 'auto', steer: 100, accel: 50, brake: 50,
-    quality: 'high', driveCam: 'chase', fov: 56, motionBlur: true, lensRain: true, racingLine: true, sunRays: true, sharpen: true,
+    quality: 'high', menuBg: '3d', driveCam: 'chase', fov: 56, motionBlur: true, lensRain: true, racingLine: true, sunRays: true, sharpen: true,
     master: 80, engine: 80, fx: 80, muted: false,
     units: 'kmh', hudScale: 100, minimap: true, tower: true, radioBubbles: true,
   };
@@ -69,6 +69,7 @@
     video: [
       seg('quality', 'Graphics quality', [['low', 'Low'], ['high', 'High'], ['ultra', 'Ultra']], 'Low for phones and older laptops; Ultra adds detail, sharper shadows and depth of field.'),
       seg('driveCam', 'Driving camera', [['chase', 'Chase'], ['cockpit', 'Cockpit'], ['onboard', 'T-cam'], ['tv', 'TV']], 'The camera you drive with. The 🎥 button in a race changes it, and your choice is remembered.'),
+      seg('menuBg', 'Main menu background', [['3d', 'Live 3D garage'], ['art', 'Key art']], 'Key art shows a cinematic picture behind the menu and is lighter on phones.'),
       sl('fov', 'Chase camera field of view', 40, 80, 'Wider shows more of the track; narrower feels closer to the car.', '°'),
       tog('motionBlur', 'Speed blur', 'Radial blur on the onboard and chase cameras at high speed.'),
       tog('sunRays', 'Sun rays', 'Light shafts streaming from the sun through trees and grandstands (High and Ultra).'),
