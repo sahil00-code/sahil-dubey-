@@ -489,6 +489,9 @@
     return { root, body, detail, flap, fflap: C ? null : fflap, era, fw, rw, aero: 0, wheels, discs, lightM, tyreKey: 'M', helm, visor: visorMesh, setCompound(c) { if (this.tyreKey !== c) { this.tyreKey = c; for (const wh of wheels) wh.rings.forEach((r) => (r.material = S.tyre[c])); } } };
   };
 
+  // shared with carmodel.js, which builds cars from the real 3D model
+  C3.parts = { shared: () => shared(), teamMaterials: (t) => teamMaterials(t), liveryMat: (t, n) => liveryMat(t, n), helmetMat: (t, f) => helmetMat(t, f), customTeam: (t, L) => customTeam(t, L), geoms: (e) => geoms(e), finishOf: (t) => finishOf(t) };
+
   // cockpit steering wheel with a live display
   C3.makeWheel = function () {
     const G = geoms('2026'), S = shared();

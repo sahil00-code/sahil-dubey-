@@ -1239,3 +1239,4 @@ body.era-2024 .hud-wing .ovt, body.era-2024 .hud-wing .ers, body.era-2024 .touch
 @keyframes kenburns { from { transform: scale(1.02) translate(0, 0); } to { transform: scale(1.12) translate(-1.5%, -1%); } }
 @media (prefers-reduced-motion: reduce) { .kb { animation: none; } }
 .opts { background: linear-gradient(180deg, rgba(14, 6, 9, 0.74), rgba(8, 6, 10, 0.88)), var(--panel-art) center / cover no-repeat, #0b0a0d !important; }
+.ms-panel .credit { font-size: 11.5px; margin-top: 12px; } .ms-panel .credit a { color: #c3cbd8; }
