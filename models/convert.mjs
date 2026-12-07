@@ -95,13 +95,22 @@ for (const g of Object.keys(groups).filter((g) => g.startsWith('wheel_'))) {
 // ---- livery UVs on the paint: u along the car (tail 0 → nose 1), v around the section like the game's painter
 let XMIN = 1e9, XMAX = -1e9;
 for (const p of groups.body.paint) for (let i = 0; i < p.pos.length; i += 3) { XMIN = Math.min(XMIN, p.pos[i]); XMAX = Math.max(XMAX, p.pos[i]); }
+// the bodywork's cross-section along the car, in 10 cm slices: its vertical centre and half-height/width,
+// so the painter wraps round each slice like it does on the game's own cars (stripes stay continuous)
+const NB = Math.ceil((XMAX - XMIN) / 0.1) + 1, sl = Array.from({ length: NB }, () => ({ y0: 1e9, y1: -1e9, z: 0 }));
+for (const p of groups.body.paint) for (let i = 0; i < p.pos.length; i += 3) {
+  const b = sl[Math.min(NB - 1, Math.floor((p.pos[i] - XMIN) / 0.1))];
+  b.y0 = Math.min(b.y0, p.pos[i + 1]); b.y1 = Math.max(b.y1, p.pos[i + 1]); b.z = Math.max(b.z, Math.abs(p.pos[i + 2]));
+}
+for (let k = 0; k < NB; k++) if (sl[k].y0 > sl[k].y1) sl[k] = { ...sl[k - 1 >= 0 ? k - 1 : k + 1] }; // fill gaps
+const sm = sl.map((_, k) => { let y0 = 0, y1 = 0, z = 0, n = 0; for (let q = k - 3; q <= k + 3; q++) { const b = sl[Math.max(0, Math.min(NB - 1, q))]; y0 += b.y0; y1 += b.y1; z += b.z; n++; } return { yc: (y0 + y1) / (2 * n), hh: Math.max(0.05, (y1 - y0) / (2 * n)), hw: Math.max(0.05, z / n) }; });
 const uvOf = (p) => {
   const uv = new Float32Array((p.pos.length / 3) * 2);
   for (let i = 0, j = 0; i < p.pos.length; i += 3, j += 2) {
-    const x = p.pos[i], y = p.nor[i + 1], z = p.nor[i + 2]; // from the surface's facing direction: robust on any body shape
+    const x = p.pos[i], b = sm[Math.min(NB - 1, Math.floor((x - XMIN) / 0.1))];
     uv[j] = (x - XMIN) / (XMAX - XMIN);
-    // angle round the car's centre line: 0 bottom, .25 left (+z), .5 top, .75 right
-    const a = Math.atan2(z, -y); // the painter's left side (v .25) is +z
+    // angle round the slice's centre, normalised by its size: 0 bottom, .25 left (+z), .5 top, .75 right
+    const a = Math.atan2(p.pos[i + 2] / b.hw, -(p.pos[i + 1] - b.yc) / b.hh);
     uv[j + 1] = ((a / (2 * Math.PI)) + 1) % 1;
   }
   return uv;
@@ -162,7 +171,7 @@ const buildGroup = (name, lod, ratio, origin) => {
 const report = {};
 for (const [lod, target] of [[0, +T0], [1, +T1]]) {
   const ratio = target / total; let tris = 0;
-  for (const g of Object.keys(groups)) tris += buildGroup(g, lod, ratio, g.startsWith('wheel_') ? hubs[g] : null);
+  for (const g of Object.keys(groups)) if (!g.startsWith('wheel_')) tris += buildGroup(g, lod, ratio, null); // wheels: the game builds perfectly round ones at the hubs
   report['lod' + lod] = tris;
 }
 out.getRoot().getAsset().extras = {

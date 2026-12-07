@@ -19,6 +19,8 @@
       const done = (gltf) => {
         const g = (M.groups = {});
         for (const o of gltf.scene.children) { const m = (o.name || '').match(/^(.*)_lod([01])$/); if (m) (g[m[1]] = g[m[1]] || [])[+m[2]] = o; }
+        // the painter puts the mirrored side at v .25, which on this model is the other flank: swap the flanks
+        gltf.scene.traverse((o) => { if (o.isMesh && o.material && o.material.name === 'paint' && o.geometry.attributes.uv && !o.geometry.userData.flanked) { const a = o.geometry.attributes.uv; for (let i = 0; i < a.count; i++) a.setY(i, 1 - a.getY(i)); a.needsUpdate = true; o.geometry.userData.flanked = true; } });
         M.hubs = (gltf.asset && gltf.asset.extras && gltf.asset.extras.hubs) || null;
         M.ready = !!(g.body && M.hubs);
         M.failed = !M.ready;
@@ -47,11 +49,11 @@
   // per-role materials (paint comes from the livery painter)
   let MAT = null;
   const mats = () => MAT || (MAT = {
-    carbon: new T.MeshPhysicalMaterial({ color: 0x15171b, metalness: 0.25, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1 }),
+    carbon: new T.MeshPhysicalMaterial({ color: 0x07080a, metalness: 0, roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.15, envMapIntensity: 0.3 }),
     metal: new T.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.85, roughness: 0.25 }),
     glass: new T.MeshPhysicalMaterial({ color: 0x2a4f66, metalness: 0.1, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.7 }),
     lamp: new T.MeshBasicMaterial({ color: 0xffffff }),
-    tyre: new T.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.92, envMapIntensity: 0.12 }), // rubber hardly reflects the sky
+    tyre: new T.MeshStandardMaterial({ color: 0x111112, roughness: 0.85, envMapIntensity: 0.25 }), // rubber hardly reflects the sky
     rim: new T.MeshStandardMaterial({ color: 0x08090b, metalness: 0.1, roughness: 0.55, envMapIntensity: 0.2 }), // carbon wheel covers
     side: Object.fromEntries(Object.entries(PW.COMPOUNDS).map(([k, c]) => [k, new T.MeshStandardMaterial({ color: c.color, roughness: 0.6 })])),
   });
@@ -80,7 +82,8 @@
     const P = C3.parts, S = P.shared(), X = mats();
     const team = car.livery ? P.customTeam(car.team, car.livery) : car.team;
     const num = car.num != null ? car.num : PW.NUMBERS[idx % PW.NUMBERS.length];
-    const paint = P.liveryMat(team, num), lightM = new T.MeshBasicMaterial({ color: 0x220000 });
+    const paint = P.liveryMat(team, num).clone(); paint.envMapIntensity = 0.45; paint.clearcoatRoughness = 0.16;
+    const lightM = new T.MeshBasicMaterial({ color: 0x220000 });
     const role = (r) => (r === 'paint' ? paint : r === 'light' ? lightM : X[r] || X.carbon);
 
     const root = new T.Group(), body = new T.Group(), detail = new T.Group();
@@ -96,21 +99,26 @@
     const helm = new T.Mesh(P.geoms('2026').helmet, P.helmetMat(team, car.id % 2 === 0)); helm.position.set(0.12, 0.8, 0); helm.rotation.y = Math.PI; helm.castShadow = true; body.add(helm);
     const visor = new T.Mesh(P.geoms('2026').visor, S.visor); visor.position.copy(helm.position); detail.add(visor);
 
-    const wheels = [];
+    // perfectly round procedural wheels at the model's hubs (the scanned tyres were faceted)
+    const G = P.geoms('2024'), wheels = [], discs = [];
     for (const key of ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR']) {
       const h = M.hubs[key]; if (!h) continue;
-      const pivot = new T.Group(); pivot.position.set(h.x, h.y, h.z); root.add(pivot);
+      const rear = key[6] === 'R', z = h.z;
+      const pivot = new T.Group(); pivot.position.set(h.x, h.y, z); root.add(pivot);
       const w = new T.Group(); pivot.add(w);
       const fine = new T.Group(); w.add(fine);
-      const rings = [];
-      const lod = lodOf(key, (r) => { if (r === 'sidewall') return X.side.M; return r === 'tyre' ? X.tyre : X.rim; }, true);
-      lod.traverse((o) => { if (o.isMesh && o.material && o.material.color && Object.values(X.side).includes(o.material)) rings.push(o); });
-      w.add(lod);
-      wheels.push({ pivot, w, tyre: lod, rings, fine, front: key[6] === 'F' });
+      const tyre = new T.Mesh(rear ? G.tyreR : G.tyreF, X.tyre); tyre.castShadow = true; w.add(tyre);
+      const hw = (rear ? 0.42 : 0.35) / 2 + 0.002, rings = [];
+      [1, -1].forEach((sd) => { const rg = new T.Mesh(G.ring, S.tyre.M); rg.position.z = sd * hw; if (sd < 0) rg.rotation.y = Math.PI; fine.add(rg); rings.push(rg); });
+      const rim = new T.Mesh(G.rim, X.rim); rim.scale.z = rear ? 1.3 : 1.1; fine.add(rim);
+      const face = new T.Mesh(G.rimFace, S.rimFace); face.position.z = Math.sign(z) * (rear ? 0.19 : 0.16); if (z < 0) face.rotation.y = Math.PI; fine.add(face);
+      const dm = new T.MeshStandardMaterial({ color: 0x2a2a2a, emissive: 0xff4a10, emissiveIntensity: 0, metalness: 0.7, roughness: 0.4 });
+      const disc = new T.Mesh(G.disc, dm); disc.position.z = Math.sign(z) * (rear ? 0.12 : 0.1); if (z < 0) disc.rotation.y = Math.PI; fine.add(disc); discs.push(dm);
+      wheels.push({ pivot, w, tyre, rings, fine, front: !rear });
     }
     return {
-      root, body, detail, flap, fflap: null, era: '2026', fw, rw, aero: 0, wheels, discs: [], lightM, tyreKey: 'M', helm, visor, real: true,
-      setCompound(c) { if (this.tyreKey !== c && X.side[c]) { this.tyreKey = c; for (const wh of wheels) wh.rings.forEach((r) => (r.material = X.side[c])); } },
+      root, body, detail, flap, fflap: null, era: '2026', fw, rw, aero: 0, wheels, discs, lightM, tyreKey: 'M', helm, visor, real: true,
+      setCompound(c) { if (this.tyreKey !== c && S.tyre[c]) { this.tyreKey = c; for (const wh of wheels) wh.rings.forEach((r) => (r.material = S.tyre[c])); } },
     };
   };
 
