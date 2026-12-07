@@ -126,7 +126,7 @@
   const credit = () => {
     const panel = document.getElementById('howtoPanel'); if (!panel || panel.querySelector('.credit')) return;
     const p = document.createElement('p'); p.className = 'muted credit';
-    p.innerHTML = 'Car model: <a href="https://sketchfab.com/3d-models/2027-formula-1-car-900b2d93db1b4fd7bfce436067e25287" target="_blank" rel="noopener">"2027 Formula 1 Car"</a> by <a href="https://sketchfab.com/abuhossain844" target="_blank" rel="noopener">Abu Saif</a>, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (rescaled, simplified and repainted for PITWALL). Key art made with Google Flow.';
+    p.innerHTML = 'Car model: <a href="https://sketchfab.com/3d-models/2027-formula-1-car-900b2d93db1b4fd7bfce436067e25287" target="_blank" rel="noopener">"2027 Formula 1 Car"</a> by <a href="https://sketchfab.com/abuhossain844" target="_blank" rel="noopener">Abu Saif</a>, licensed <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a> (rescaled, simplified and repainted for PITWALL). Key art made with Google Flow. Music, sound effects and the race engineer's voice made with ElevenLabs.';
     panel.querySelector('.mp-back').before(p);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', credit); else credit();
