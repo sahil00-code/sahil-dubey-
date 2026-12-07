@@ -161,6 +161,7 @@
     }
     let yaw = (v * Math.tan(ang)) / WB + DG.pull * Math.min(1, v / 40);
     const aLat = Math.abs(v * yaw);
+    H.slide = v > 12 ? PW.clamp((aLat - grip * 0.88) / (grip * 0.3), 0, 1) : 0; // tyres at the limit: squeal
     if (aLat > grip && v > 1) {
       yaw = (Math.sign(yaw) * grip) / v;
       v -= (aLat - grip) * 0.06 * dt; // understeer scrub

@@ -662,6 +662,11 @@
         let rpm = this.startSeq ? 9000 + Math.sin(ts / 90) * 1500 + this.startSeq.lit * 300 : tel.rpm;
         if (rp) { rpm *= 0.5 + 0.5 * rp.speed; dop *= 0.6 + 0.4 * rp.speed; } // slow-mo drops the pitch
         const wind = PW.clamp(tel.kmh / 320, 0, 1) * (res.cam === 'onboard' || res.cam === 'cockpit' ? 1 : 0.3) + race.wx.rain * 0.7;
+        // throttle, tyre squeal and kerb rumble for the car on screen
+        const fc = res.focus, fm = fc && PW.View3D.cars && PW.View3D.cars.get(fc.id), mine = fc && fc.manual && !rp;
+        const thrA = this.startSeq ? 1 : mine ? PW.Drive.input.thr : fm ? (fm.thr != null ? fm.thr : 1) : 1;
+        const lat = fm ? Math.abs(fm.lat || 0) : 0, kerbA = tel.kmh > 40 && lat > 6.9 && lat < 9.5 && (res.cam === 'chase' || res.cam === 'cockpit' || res.cam === 'onboard') ? 1 : 0;
+        PW.Audio.extra(thrA, mine ? PW.Drive.hud.slide || 0 : 0, kerbA, this.paused ? 0 : vol);
         PW.Audio.update(rpm, vol, dop, this.paused ? 0 : wind);
       }
     },

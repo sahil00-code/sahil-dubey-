@@ -98,6 +98,16 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
   - **AI cars:** they get damaged too, from failed overtakes, scraps on the first lap, kerb strikes, and you running into them. Damage costs them lap time (up to about 3 s a lap for a wrecked nose), and a car with a broken wing pits for a new one. The engineer reports damage on cars near you and at the front. Typically a few cars a race pick up damage.
   - **Options:** set damage to Full, Visual only or Off. Online, other players see your damage.
 - **The full 2024 calendar:** 10 more real circuits: Jeddah (night), Shanghai, Miami, Imola, Hungaroring, Zandvoort, Baku, Mexico City, Las Vegas (night) and Lusail (night). That makes 24 real and 27 in total. Each is a hand-drawn approximation of the layout, with its length and pace tuned to the 2024 pole lap, plus scenery for the venue. The World tour and 2024 season calendars now run all 24 rounds in 2024 order, and the Full season has 27.
+- **Driving feel:**
+  - **Chase camera:** it hangs on a spring. It trails the car's heading, so it swings wide through corners, drops back under acceleration and closes in under braking, sinks lower and widens with speed (with an FOV kick on BOOST), leans into turns, and buzzes with road vibration and kerb thumps.
+  - **Cockpit:** your head is pushed around by g-forces.
+  - **Engine sound:** a V6 note at the real firing frequency with saturation, turbo and electric-motor whine, a duller note off throttle, exhaust crackles on lift-off and an ignition cut on every gearshift.
+  - **Other sounds:** tyre squeal at the grip limit and kerb rumble.
+- **Tracks:**
+  - **Tarmac:** finer and darker, with stone chips and patches of wear instead of bright speckle.
+  - **Horizon:** one continuous rolling ridgeline (with snowcaps in mountain venues) in place of cone "pyramids".
+  - **Trees:** lumpy, irregular, smoothly shaded canopies.
+- **Menus:** screens slide in, the loading screen wipes in, the selected mode plate catches the light, buttons press down, a glint runs across the logo, and the timing tower is slimmer in Driver mode.
 - **Real 3D car model:**
   - **The car:** the 2026-era cars use a real model, ["2027 Formula 1 Car"](https://sketchfab.com/3d-models/2027-formula-1-car-900b2d93db1b4fd7bfce436067e25287) by [Abu Saif](https://sketchfab.com/abuhossain844), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
   - **Conversion:** `models/convert.mjs` rescales it to F1 size and turns it to the game's axes, splits out the four wheels (spin and steer) and the front and rear wings (damage), and generates livery coordinates so team colours, numbers, sponsors and custom liveries paint onto the body.

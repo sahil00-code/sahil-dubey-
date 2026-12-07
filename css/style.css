@@ -1240,3 +1240,30 @@ body.era-2024 .hud-wing .ovt, body.era-2024 .hud-wing .ers, body.era-2024 .touch
 @media (prefers-reduced-motion: reduce) { .kb { animation: none; } }
 .opts { background: linear-gradient(180deg, rgba(14, 6, 9, 0.74), rgba(8, 6, 10, 0.88)), var(--panel-art) center / cover no-repeat, #0b0a0d !important; }
 .ms-panel .credit { font-size: 11.5px; margin-top: 12px; } .ms-panel .credit a { color: #c3cbd8; }
+
+/* =====================================================================
+   MENU POLISH: transitions, button life, logo glint, compact race tower
+   ===================================================================== */
+@keyframes screenIn { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+@keyframes cardIn { from { opacity: 0; transform: translateY(18px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes wipe { from { clip-path: polygon(0 0, 0 0, -20% 100%, -20% 100%); } to { clip-path: polygon(0 0, 120% 0, 100% 100%, -20% 100%); } }
+@keyframes sheen { 0% { transform: translateX(-130%) skewX(-24deg); } 55%, 100% { transform: translateX(260%) skewX(-24deg); } }
+@keyframes glint { 0%, 78% { background-position: -160% 0; } 100% { background-position: 260% 0; } }
+.opts:not(.hidden) .opts-card, .opts:not(.hidden) .cr-body > *, .lv:not(.hidden) .lv-panel { animation: screenIn 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.cr-body > * > .cr-card:nth-child(2) { animation: cardIn 0.4s 0.06s both; } .cr-body > * > .cr-card:nth-child(3) { animation: cardIn 0.4s 0.12s both; }
+.modal:not(.hidden) .modal-card { animation: cardIn 0.32s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.loading.in { animation: wipe 0.38s cubic-bezier(0.7, 0, 0.3, 1) both; }
+/* the selected mode plate catches the light; plates press down when tapped */
+.ms-modes .mi { overflow: hidden; }
+.ms-modes .mi::after { content: ''; position: absolute; top: 0; bottom: 0; left: 0; width: 38%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.85), transparent); opacity: 0; pointer-events: none; }
+.ms-modes .mi.focus::after { opacity: 0.55; animation: sheen 2.6s ease-in-out infinite; }
+.ms-modes .mi:active { transform: skewX(-24deg) translateY(1px) scale(0.97) !important; transition-duration: 0.05s; }
+.ms-chip, .opts-continue, .cr-offer, .rc-bar button { transition: transform 0.12s, background 0.15s, box-shadow 0.15s; }
+.ms-chip:active, .opts-continue:active, .rc-bar button:active { transform: scale(0.96) skewX(-14deg); }
+/* a glint running across the chrome logo now and then */
+.ms-top .ms-logo .logo { position: relative; }
+.ms-top .ms-logo .logo::after { content: 'PITWALL'; position: absolute; inset: 0; color: transparent; background: linear-gradient(105deg, transparent 40%, rgba(255, 255, 255, 0.95) 50%, transparent 60%) no-repeat; background-size: 60% 100%; -webkit-background-clip: text; background-clip: text; animation: glint 6s ease-in-out infinite; pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .ms-modes .mi.focus::after, .ms-top .ms-logo .logo::after, .loading.in { animation: none; } }
+/* Driver mode: a slimmer timing tower that covers less of the track */
+body.game.drive .tower { width: 214px; max-height: min(330px, calc(100vh - 380px)); opacity: 0.92; }
+body.game.drive #tower { font-size: 11px; } body.game.drive #tower td { padding: 1px 4px; }

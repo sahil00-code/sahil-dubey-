@@ -489,8 +489,15 @@
     const seaZ = b.maxy - cy + 260;
 
     const treeN = 1400, pine = TH.trees === 'pine';
-    const leafG = pine ? new T.ConeGeometry(3.6, 12, 8) : new T.IcosahedronGeometry(4.2, 1);
-    const leafM = new T.MeshStandardMaterial({ roughness: 0.85, flatShading: TH.trees !== 'cherry', envMapIntensity: 0.6 });
+    const lumpy = (g, amt) => { // push each vertex in or out by smooth noise: a natural, irregular canopy
+      const p = g.attributes.position, v = new T.Vector3();
+      for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + amt * (Math.sin(v.x * 1.7) * Math.cos(v.y * 1.3) + Math.sin(v.z * 2.1 + v.y) * 0.6); v.multiplyScalar(k); p.setXYZ(i, v.x, v.y, v.z); }
+      if (g.index) g.computeVertexNormals();
+      else { const nn = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); nn[i * 3] = v.x; nn[i * 3 + 1] = v.y; nn[i * 3 + 2] = v.z; } g.setAttribute('normal', new T.BufferAttribute(nn, 3)); } // smooth, like a sphere
+      return g;
+    };
+    const leafG = pine ? lumpy(new T.ConeGeometry(3.6, 12, 12, 3), 0.08) : lumpy(new T.IcosahedronGeometry(4.2, 3), 0.16);
+    const leafM = new T.MeshStandardMaterial({ roughness: 0.9, flatShading: false, envMapIntensity: 0.5 });
     const tl = new T.InstancedMesh(leafG, leafM, treeN), tk = new T.InstancedMesh(new T.CylinderGeometry(0.35, 0.55, 4, 6), new T.MeshStandardMaterial({ color: 0x4a3426, roughness: 1 }), treeN);
     const tl2 = pine ? new T.InstancedMesh(new T.ConeGeometry(2.8, 8, 8), leafM, treeN) : null;
     tl.castShadow = true;
@@ -516,14 +523,35 @@
 
     const hillM = new T.MeshStandardMaterial({ color: night ? 0x0c1322 : TH.hills, roughness: 1, flatShading: true });
     const snowM = new T.MeshStandardMaterial({ color: night ? 0x5a6478 : 0xf4f7fb, roughness: 0.7, flatShading: true });
-    const R0 = Math.max(gw, gh) * 0.55;
-    for (let i = 0; i < 44; i++) {
-      const a = (i / 44) * Math.PI * 2 + rnd() * 0.1, rr = R0 + rnd() * 900;
-      if (TH.sea && Math.sin(a) > 0.25) continue;
-      const hgt = (TH.snow ? 450 : 160) + rnd() * (TH.snow ? 700 : 380), rad = 280 + rnd() * 420;
-      const hill = new T.Mesh(new T.ConeGeometry(rad, hgt, 7), hillM);
-      hill.position.set(Math.cos(a) * rr, hgt / 2 - 10, Math.sin(a) * rr); scene.add(hill);
-      if (TH.snow) { const cap = new T.Mesh(new T.ConeGeometry(rad * 0.36, hgt * 0.36, 7), snowM); cap.position.set(hill.position.x, hgt - hgt * 0.18 - 10, hill.position.z); scene.add(cap); }
+    // a ring of rolling hills: one smooth ridgeline round the venue, darker at the foot, hazier and
+    // lighter towards the crest, snow on the high tops in mountain venues, dipping to nothing towards the sea
+    {
+      void snowM;
+      const R0 = Math.max(gw, gh) * 0.55, AS = 256, RS = 8, peak = TH.snow ? 900 : 300;
+      const ph = [rnd() * 6, rnd() * 6, rnd() * 6, rnd() * 6];
+      const ridge = (a) => {
+        let h = 0.55 + 0.25 * Math.sin(a * 3 + ph[0]) + 0.14 * Math.sin(a * 7 + ph[1]) + 0.07 * Math.sin(a * 17 + ph[2]) + 0.04 * Math.sin(a * 41 + ph[3]);
+        if (TH.sea) h *= PW.clamp((0.25 - Math.sin(a)) / 0.5, 0, 1);
+        return Math.max(0, h);
+      };
+      const pos = [], colA = [], idx = [], base = new T.Color(night ? 0x0c1322 : TH.hills), top = base.clone().lerp(new T.Color(night ? 0x1a2236 : 0xc9d6e2), 0.45), snowC = new T.Color(night ? 0x5a6478 : 0xf4f7fb), cc = new T.Color();
+      for (let i = 0; i <= AS; i++) {
+        const a = (i / AS) * Math.PI * 2, r = ridge(a);
+        for (let j = 0; j <= RS; j++) {
+          const f = j / RS, rr = R0 + f * 1500, prof = Math.sin(Math.PI * Math.min(1, f * 1.15)) ** 0.8; // rises from the plain to a crest, then away
+          const y = peak * r * prof - 12 + Math.sin(a * 23 + f * 9) * 18 * prof;
+          pos.push(Math.cos(a) * rr, y, Math.sin(a) * rr);
+          const hn = PW.clamp(y / (peak * 0.9), 0, 1);
+          cc.copy(base).lerp(top, hn * 0.8); if (TH.snow && hn > 0.62) cc.lerp(snowC, PW.clamp((hn - 0.62) / 0.12, 0, 1));
+          colA.push(cc.r, cc.g, cc.b);
+          if (i < AS && j < RS) { const q = i * (RS + 1) + j, w = q + RS + 1; idx.push(q, q + 1, w, q + 1, w + 1, w); }
+        }
+      }
+      const hg = new T.BufferGeometry();
+      hg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); hg.setAttribute('color', new T.Float32BufferAttribute(colA, 3));
+      hg.setIndex(idx); hg.computeVertexNormals();
+      hillM.vertexColors = true; hillM.flatShading = false; hillM.color.set(0xffffff); hillM.side = T.DoubleSide;
+      scene.add(new T.Mesh(hg, hillM));
     }
 
     V.water = null;
@@ -1022,16 +1050,31 @@
       const fw = tmpV.set(Math.cos(m.yaw), 0, Math.sin(m.yaw));
       const kmh = (focus.speed || 0) * 3.6, ease = (a) => Math.min(1, dtReal * a);
       if (cam === 'chase') {
-        const drv = focus.manual;
-        V.camera.fov += ((PW.Settings ? PW.Settings.get('fov') : 56) + kmh * 0.045 - V.camera.fov) * ease(3);
-        V.camPos.lerp(p.clone().addScaledVector(fw, drv ? -8.2 : -10).setY(p.y + (drv ? 2.6 : 3.2)), ease(drv ? 9 : 5));
-        V.camLook.lerp(p.clone().addScaledVector(fw, 8).setY(p.y + 1.0), ease(drv ? 14 : 8));
+        const drv = focus.manual, H = PW.Drive ? PW.Drive.hud : {};
+        // a camera on a spring: it trails the car's heading (swinging wide through corners), drops back under
+        // acceleration and closes in under braking, sinks and widens with speed, and leans into the turn
+        const cs = (V.chase = V.chase || { yaw: m.yaw, acc: 0, roll: 0, t: 0 });
+        let dy = m.yaw - cs.yaw; while (dy > Math.PI) dy -= 2 * Math.PI; while (dy < -Math.PI) dy += 2 * Math.PI;
+        cs.yaw += dy * ease(drv ? 5.5 : 4); cs.acc += ((m.acc || 0) - cs.acc) * ease(3); cs.t += dtReal;
+        const cfw = tmpV3.set(Math.cos(cs.yaw), 0, Math.sin(cs.yaw)), sp = Math.min(1, kmh / 330);
+        const back = (drv ? 7.6 : 9.5) + sp * 1.4 + PW.clamp(cs.acc * 0.035, -0.9, 0.7), up = (drv ? 2.55 : 3.1) - sp * 0.55;
+        V.camera.fov += ((PW.Settings ? PW.Settings.get('fov') : 56) + kmh * 0.06 + (H.boost ? 4 : 0) - V.camera.fov) * ease(3);
+        V.camPos.lerp(p.clone().addScaledVector(cfw, -back).setY(p.y + up), ease(drv ? 11 : 6));
+        V.camLook.lerp(p.clone().addScaledVector(fw, 9 + sp * 6).setY(p.y + 0.9), ease(drv ? 14 : 8));
+        cs.roll += (PW.clamp(-dy * 1.6, -0.06, 0.06) - cs.roll) * ease(4); V.camRoll = cs.roll;
+        // road texture through the chassis: fine vibration with speed, a thump over the kerbs
+        const kerb = Math.abs(m.lat || 0) > 6.9 && Math.abs(m.lat || 0) < 9.5 && kmh > 40 ? 1 : 0;
+        const vib = sp * 0.012 + kerb * 0.05;
+        if (vib) V.camPos.y += (Math.sin(cs.t * 61) * 0.6 + Math.sin(cs.t * 97) * 0.4) * vib;
         const sh = drv && PW.Drive ? PW.Drive.hud.impact * 0.5 + (PW.Drive.hud.off ? 0.06 : 0) : 0;
         if (sh) V.camPos.add(tmpV2.set((Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh, (Math.random() - 0.5) * sh));
       } else if (cam === 'cockpit') {
-        V.camera.fov = 76;
+        V.camera.fov = 76 + Math.min(1, kmh / 330) * 6;
         const g = (focus.speed || 0) * (m.steer || 0) * 0.02, vib = Math.min(1, kmh / 300) * 0.004;
-        V.camPos.copy(m.root.localToWorld(tmpV2.set(0.2, 0.86, PW.clamp(-g, -0.06, 0.06))));
+        // the driver's head is pushed by g-forces: sideways in corners, forward under braking, back on throttle
+        const surge = PW.clamp(-(m.acc || 0) * 0.0018, -0.035, 0.05);
+        V.camPos.copy(m.root.localToWorld(tmpV2.set(0.2 + surge, 0.86 - Math.abs(surge) * 0.4, PW.clamp(-g * 1.4, -0.09, 0.09))));
+        V.camRoll = PW.clamp(-g * 0.35, -0.05, 0.05);
         V.camLook.copy(m.root.localToWorld(tmpV2.set(10, 0.45 + (Math.random() - 0.5) * vib * 20, 0)));
       } else if (cam === 'onboard') {
         V.camera.fov = 72;
@@ -1082,6 +1125,8 @@
     V.activeCam = cam;
     V.camera.position.copy(V.camPos);
     V.camera.lookAt(V.camLook);
+    if (V.camRoll && (cam === 'chase' || cam === 'cockpit')) V.camera.rotateZ(V.camRoll); // lean with the car
+    V.camRoll = 0;
     if (V.photo) V.camera.rotateZ(V.photo.roll);
     V.camera.updateProjectionMatrix();
     V.sky.position.copy(V.camera.position);

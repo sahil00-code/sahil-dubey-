@@ -59,13 +59,14 @@
 
   // asphalt: aggregate albedo + matching normal & roughness
   G.asphalt = function () {
-    const S = 512, n = G.noise(S, 8, 5, 11), h = new Float32Array(S * S);
-    for (let i = 0; i < h.length; i++) h[i] = n[i] * 0.6 + (R() < 0.18 ? R() * 0.9 : 0);
+    // real tarmac: dark binder with fine stone chips, broad patches of wear and repair, no bright speckle
+    const S = 1024, n = G.noise(S, 8, 5, 11), big = G.noise(S, 2, 3, 41), h = new Float32Array(S * S);
+    for (let i = 0; i < h.length; i++) h[i] = n[i] * 0.35 + R() * 0.45 + (R() < 0.05 ? 0.35 : 0);
     const map = G.tex(S, S, (g) => {
       const img = g.createImageData(S, S), d = img.data;
       for (let i = 0; i < S * S; i++) {
-        const v = 52 + n[i] * 34 + (h[i] - n[i] * 0.6) * 70;
-        d[i * 4] = v; d[i * 4 + 1] = v; d[i * 4 + 2] = v + 3; d[i * 4 + 3] = 255;
+        const chip = R(), v = 40 + big[i] * 22 + n[i] * 12 + chip * 16 + (chip > 0.96 ? 22 : 0);
+        d[i * 4] = v; d[i * 4 + 1] = v + 1; d[i * 4 + 2] = v + 4; d[i * 4 + 3] = 255;
       }
       g.putImageData(img, 0, 0);
     });
@@ -74,7 +75,7 @@
       for (let i = 0; i < S * S; i++) { const v = 170 + n[i] * 70; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
       g.putImageData(img, 0, 0);
     }, { srgb: false });
-    return { map, normal: fromHeight(S, h, 2.2), rough };
+    return { map, normal: fromHeight(S, h, 1.6), rough };
   };
 
   G.grass = function (c1, c2) {

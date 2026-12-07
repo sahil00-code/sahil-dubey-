@@ -51,8 +51,8 @@
     metal: new T.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.85, roughness: 0.25 }),
     glass: new T.MeshPhysicalMaterial({ color: 0x2a4f66, metalness: 0.1, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.7 }),
     lamp: new T.MeshBasicMaterial({ color: 0xffffff }),
-    tyre: new T.MeshStandardMaterial({ color: 0x141416, roughness: 0.8, envMapIntensity: 0.45 }),
-    rim: new T.MeshStandardMaterial({ color: 0x0b0c0f, metalness: 0.1, roughness: 0.5, envMapIntensity: 0.35 }), // carbon wheel covers
+    tyre: new T.MeshStandardMaterial({ color: 0x0c0c0d, roughness: 0.92, envMapIntensity: 0.12 }), // rubber hardly reflects the sky
+    rim: new T.MeshStandardMaterial({ color: 0x08090b, metalness: 0.1, roughness: 0.55, envMapIntensity: 0.2 }), // carbon wheel covers
     side: Object.fromEntries(Object.entries(PW.COMPOUNDS).map(([k, c]) => [k, new T.MeshStandardMaterial({ color: c.color, roughness: 0.6 })])),
   });
 
