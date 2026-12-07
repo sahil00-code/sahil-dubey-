@@ -223,8 +223,8 @@
       [[0, a.clone().multiplyScalar(1.06)], [w / 2, a.clone().lerp(b, 0.8)]].forEach(([x, c]) => { g.fillStyle = '#' + c.getHexString(); g.fillRect(x, 0, w / 2, h); });
       for (let i = 0; i < 2600; i++) { g.fillStyle = Gx.rnd() < 0.5 ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.07)'; g.fillRect(Gx.rnd() * w, Gx.rnd() * h, 1, 2); }
     });
-    const mowM = new T.MeshStandardMaterial({ map: mowT, normalMap: gr.normal, normalScale: new T.Vector2(0.5, 0.5), roughness: 0.95, envMapIntensity: 0.5, side: T.DoubleSide, color: night ? 0x8a9a88 : 0xffffff, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
-    ribbon(0, Lm, 4, 10.4, 17.2, 0.012, 0.012, mowM, 16); ribbon(0, Lm, 4, -17.2, -10.4, 0.012, 0.012, mowM, 16); // inside the barriers only, so they never reach a neighbouring stretch of track
+    const mowM = new T.MeshStandardMaterial({ map: mowT, normalMap: gr.normal, normalScale: new T.Vector2(0.5, 0.5), roughness: 0.95, envMapIntensity: 0.5, side: T.DoubleSide, color: night ? 0x8a9a88 : 0xffffff });
+    ribbon(0, Lm, 4, 10.4, 17.2, 0.02, 0.02, mowM, 16); ribbon(0, Lm, 4, -17.2, -10.4, 0.02, 0.02, mowM, 16); // inside the barriers only, so they never reach a neighbouring stretch of track
     tr.corners.forEach((cn, i) => {
       const out = -Math.sign(cn.dir || 1), slow = cn.minV < 0.55 * tr.vmax, y = 0.036 + (i % 5) * 0.002;
       ribbon(cn.s - 120, cn.s + 80, 4, out > 0 ? 10.2 : -16.2, out > 0 ? 16.2 : -10.2, y, y, slow ? gravelM : paintM, slow ? 12 : 28);
@@ -627,6 +627,91 @@
       [-6, 6].forEach((z) => { const pl = new T.Mesh(new T.CylinderGeometry(0.6, 0.7, 14, 12), red); pl.position.set(0, 7, z); pl.castShadow = true; g.add(pl); });
       const top = new T.Mesh(new T.BoxGeometry(1.6, 1.2, 19), new T.MeshStandardMaterial({ color: 0x1a1a1a })); top.position.y = 14.4; g.add(top);
       const top2 = new T.Mesh(new T.BoxGeometry(1.2, 0.8, 15), red); top2.position.y = 12; g.add(top2);
+    }
+
+    // ---- more of a race weekend round the circuit: paddock, spectator banks, big screens, tents, farmland ----
+    {
+      const spots = (n, gen, need, tries = 400) => { const out = []; for (let t = 0; t < tries && out.length < n; t++) { const c = gen(); if (c && clearOf(c.x, c.z, need)) out.push(c); } return out; };
+      const yawM = (x, y, z, h, sx, sy, sz) => m4.compose(v3.set(x, y, z), yawQ(h), s3.set(sx, sy, sz));
+      // paddock: rows of team motorhomes behind the pit building, in team colours
+      const homes = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ roughness: 0.45, metalness: 0.15 }), 60);
+      const awn = new T.InstancedMesh(new T.BoxGeometry(1, 0.15, 1), new T.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.6 }), 60);
+      let hn = 0;
+      for (let i = 0; i < 30 && hn < 60; i++) for (const row of [66, 86]) {
+        const sq = pIn + pLen * 0.12 + i * 16; if (sq > pIn + pLen * 0.9) break;
+        const q = P(sq, ps * row); if (!clearOf(q.x, q.z, 28)) continue;
+        yawM(q.x, 3, q.z, q.h, 13, 6, 6.5); homes.setMatrixAt(hn, m4); homes.setColorAt(hn, col.set(PW.TEAMS[i % PW.TEAMS.length].color).lerp(new T.Color(0x1a1d22), (i >> 3) % 2 ? 0.55 : 0.1));
+        const qa = P(sq, ps * (row - 5)); yawM(qa.x, 3.6, qa.z, qa.h, 12, 1, 4); awn.setMatrixAt(hn, m4); hn++;
+      }
+      homes.count = awn.count = hn; homes.castShadow = true; scene.add(homes, awn);
+
+      // spectator banks: grass slopes covered in fans, with umbrellas, along the straights and at corners
+      const bankG = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2 + 0.36);
+      const fanT = crowdT.clone(); fanT.needsUpdate = true; fanT.repeat.set(10, 2);
+      const fansM = new T.MeshStandardMaterial({ map: fanT, roughness: 0.95, color: 0xdddddd });
+      const umbI = new T.InstancedMesh(new T.ConeGeometry(1.3, 0.7, 8), new T.MeshStandardMaterial({ roughness: 0.7, side: T.DoubleSide }), 700);
+      let un = 0;
+      const ucols = [0xe10600, 0xffd23f, 0xf2f2f2, 0x19a3e5, 0xff7a1a, 0x2ecc71];
+      const banks = spots(14, () => { const s = rnd() * Lm, side = rnd() < 0.5 ? -1 : 1, q = P(s, side * 34); q.side = side; q.s = s; return q; }, 24);
+      for (const q of banks) {
+        const len = 50 + rnd() * 40, g = new T.Group(); g.position.set(q.x, 0, q.z); g.rotation.y = -q.h + (q.side > 0 ? Math.PI : 0); scene.add(g);
+        const m = new T.Mesh(bankG, fansM); m.scale.set(len, 1, 14); m.position.set(0, 2.4, -7); m.receiveShadow = true; g.add(m);
+        for (let k = 0; k < len / 5 && un < 700; k++) {
+          const lx = (rnd() - 0.5) * len, d = rnd() * 12, wp = new T.Vector3(lx, 0.4 + d * 0.375 + 1.6, -1 - d).applyAxisAngle(upY, g.rotation.y).add(g.position);
+          m4.compose(wp, qn.identity(), s3.set(1, 1, 1)); umbI.setMatrixAt(un, m4); umbI.setColorAt(un, col.set(ucols[(rnd() * ucols.length) | 0])); un++;
+        }
+      }
+      umbI.count = un; scene.add(umbI);
+
+      // big screens facing the slowest corners
+      const scrT = Gx.tex(512, 256, (g, w, h) => {
+        const gr2 = g.createLinearGradient(0, 0, w, h); gr2.addColorStop(0, '#0b1b3a'); gr2.addColorStop(1, '#30061a'); g.fillStyle = gr2; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#e10600'; g.fillRect(0, 0, w, 44); g.fillStyle = '#fff'; g.font = '900 italic 32px Titillium Web, Arial'; g.fillText('PITWALL GRAND PRIX · LIVE', 16, 32);
+        for (let i = 0; i < 5; i++) { g.fillStyle = i % 2 ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.14)'; g.fillRect(16, 60 + i * 38, w - 32, 32); g.fillStyle = '#ffd23f'; g.font = '700 24px Arial'; g.fillText(String(i + 1), 28, 84 + i * 38); g.fillStyle = '#fff'; g.fillText(PW.TEAMS[i % PW.TEAMS.length].name.toUpperCase(), 64, 84 + i * 38); }
+      }, { repeat: false });
+      const scrM = new T.MeshStandardMaterial({ map: scrT, emissive: 0xffffff, emissiveMap: scrT, emissiveIntensity: lit ? 1.2 : 1.6, roughness: 0.4, toneMapped: true });
+      const frameM = new T.MeshStandardMaterial({ color: new T.Color(0x22262c).convertSRGBToLinear(), roughness: 0.8 });
+      tr.corners.filter((c) => c.slow).slice(0, 4).forEach((cn) => {
+        const q = P(cn.s + 40, cn.out * 46); if (!clearOf(q.x, q.z, 26)) return;
+        const g = new T.Group(); g.position.set(q.x, 0, q.z); scene.add(g);
+        const tgt = P(cn.s - 60, 0); g.rotation.y = Math.atan2(tgt.x - q.x, tgt.z - q.z);
+        const fr = new T.Mesh(new T.BoxGeometry(16.6, 9.6, 0.8), frameM); fr.position.y = 11; fr.castShadow = true; fr.receiveShadow = false; g.add(fr);
+        const sc = new T.Mesh(new T.PlaneGeometry(15.6, 8.6), scrM); sc.position.set(0, 11, 0.42); g.add(sc);
+        [-5, 5].forEach((x) => { const l = new T.Mesh(new T.BoxGeometry(0.6, 7, 0.6), steel); l.position.set(x, 3.5, -0.2); g.add(l); });
+      });
+
+      // hospitality tents: white peaked marquees in small clusters
+      const tentB = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ color: 0xf4f5f7, roughness: 0.7 }), 80);
+      const tentR = new T.InstancedMesh(new T.ConeGeometry(0.72, 1, 4).rotateY(Math.PI / 4), new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }), 80);
+      let tn2 = 0;
+      for (const c0 of spots(7, () => { const s = rnd() * Lm, q = P(s, (rnd() < 0.5 ? -1 : 1) * (55 + rnd() * 30)); return q; }, 32)) {
+        for (let k = 0; k < 6 && tn2 < 80; k++) {
+          const x = c0.x + (k % 3) * 11 - 11, z = c0.z + Math.floor(k / 3) * 11 - 5; if (!clearOf(x, z, 24)) continue;
+          yawM(x, 1.6, z, c0.h, 9, 3.2, 9); tentB.setMatrixAt(tn2, m4); yawM(x, 4.4, z, c0.h, 9, 2.6, 9); tentR.setMatrixAt(tn2, m4); tn2++;
+        }
+      }
+      tentB.count = tentR.count = tn2; tentB.castShadow = tentR.castShadow = true; scene.add(tentB, tentR);
+
+      // countryside: farmhouses and barns with pitched roofs scattered beyond the circuit
+      if (!TH.city || rnd() < 0.5) {
+        const N = 160, walls = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ roughness: 0.9 }), N);
+        const roofG = new T.CylinderGeometry(0.0001, 0.62, 1, 4, 1).rotateY(Math.PI / 4); // a hip roof
+        const roofs = new T.InstancedMesh(roofG, new T.MeshStandardMaterial({ roughness: 0.8 }), N);
+        const wallC = [0xefe6d6, 0xe8dcc4, 0xdad4cc, 0xc9b79a, TH.city ? 0xd0d4da : 0xb4523a], roofC = [0x8c3b2a, 0x6b2f24, 0x4a4f57, 0x7a5a3a];
+        let fn = 0;
+        for (let t = 0; t < 6000 && fn < N; t++) {
+          const x0 = (rnd() - 0.5) * (gw - 900), z0 = (rnd() - 0.5) * (gh - 900);
+          if (!free(x0, z0) || (TH.sea && z0 > seaZ - 60)) continue;
+          const n = 1 + ((rnd() * 4) | 0), h0 = rnd() * 6;
+          for (let k = 0; k < n && fn < N; k++) {
+            const x = x0 + (rnd() - 0.5) * 50, z = z0 + (rnd() - 0.5) * 50; if (!free(x, z)) continue;
+            const w = 8 + rnd() * 10, d = 7 + rnd() * 6, hh = 4 + rnd() * 4, h = h0 + rnd() * 0.4;
+            yawM(x, hh / 2, z, h, w, hh, d); walls.setMatrixAt(fn, m4); walls.setColorAt(fn, col.set(wallC[(rnd() * wallC.length) | 0]));
+            yawM(x, hh + 1.6, z, h, w * 1.15, 3.2, d * 1.15); roofs.setMatrixAt(fn, m4); roofs.setColorAt(fn, col.set(roofC[(rnd() * roofC.length) | 0])); fn++;
+          }
+        }
+        walls.count = roofs.count = fn; scene.add(walls, roofs);
+      }
     }
 
     V.clouds = new T.Group();
@@ -1188,13 +1273,13 @@
     if (V.post && V.photo) {
       const P = V.photo;
       V.post.render(V.scene, V.camera, {
-        exposure: V.tod.exposure * P.exposure, bloom: (V.todName === 'night' ? 0.9 : 0.4) * P.bloom, threshold: V.todName === 'night' ? 0.9 : 1.6,
+        exposure: V.tod.exposure * P.exposure, bloom: (V.todName === 'night' ? 0.9 : 0.3) * P.bloom, threshold: V.todName === 'night' ? 0.9 : 2.3,
         vignette: P.vignette, grain: P.grain, blur: 0, sat: P.sat, contrast: P.contrast, tint: tmpC.setRGB(...V.tod.tint).multiply(tmpC2.setRGB(...P.tint)),
         dof: P.dof, focus: V.camPos.distanceTo(V.camLook), aperture: P.aperture, hide: [V.sky, V.clouds, V.rain, V.smoke.points, V.sparks.points, V.streaks.lines],
       });
     } else if (V.post && rp) {
       V.post.render(V.scene, V.camera, {
-        exposure: V.tod.exposure * 0.95 * (1 - rain * 0.15), bloom: V.todName === 'night' ? 0.85 : 0.35, threshold: V.todName === 'night' ? 0.95 : 1.8,
+        exposure: V.tod.exposure * 0.95 * (1 - rain * 0.15), bloom: V.todName === 'night' ? 0.85 : 0.28, threshold: V.todName === 'night' ? 0.95 : 2.3,
         vignette: 0.6, grain: 0.035, blur: 0, sat: 0.92 - rain * 0.2, contrast: 1.12, tint: tmpC.setRGB(...V.tod.tint),
         grade: PW.Settings.get('cinematic') !== false ? 1 : 0, warm: V.todName === 'golden' || V.todName === 'dusk' ? 1 : 0,
       });
@@ -1214,7 +1299,7 @@
       V.postFx = { grade: SG('cinematic') !== false ? 1 : 0, warm: V.todName === 'golden' || V.todName === 'dusk' ? 1 : 0, sun: sunUv, rays, rayCol: tmpC2.set(V.sun.color).lerp(tmpC4.setRGB(1, 1, 1), 0.25), sharp: SG('sharpen') !== false ? (V.quality === 'ultra' ? 0.55 : 0.4) : 0, ca: 0.0012 + fast * 0.006 };
       const blur = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' ? PW.clamp((kmhF - 190) / 140, 0, 1) * (V.quality === 'ultra' ? 0.55 : 0.3) * (!PW.Settings || PW.Settings.get('motionBlur') ? 1 : 0) : 0;
       V.post.render(V.scene, V.camera, {
-        exposure: V.tod.exposure * (1 - rain * 0.15), bloom: V.todName === 'night' ? 0.9 : V.todName === 'golden' ? 0.3 : 0.45, threshold: V.todName === 'night' ? 0.9 : V.todName === 'golden' ? 2.2 : 1.4,
+        exposure: V.tod.exposure * (1 - rain * 0.15), bloom: V.todName === 'night' ? 0.9 : V.todName === 'golden' ? 0.28 : 0.3, threshold: V.todName === 'night' ? 0.9 : V.todName === 'golden' ? 2.4 : 2.3,
         vignette: cam === 'cockpit' ? 0.55 : 0.32, grain: V.quality === 'ultra' ? 0.03 : 0.015, blur,
         sat: 1.1 - rain * 0.25, contrast: 1.06, tint: tmpC.setRGB(...V.tod.tint), ...V.postFx,
       });
