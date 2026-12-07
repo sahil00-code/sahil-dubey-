@@ -16,7 +16,7 @@
     if (M.loading || M.ready) return M.loading;
     if (!T.GLTFLoader) { M.failed = true; return Promise.resolve(false); }
     M.loading = new Promise((res) => {
-      new T.GLTFLoader().load('models/f1car.glb', (gltf) => {
+      const done = (gltf) => {
         const g = (M.groups = {});
         for (const o of gltf.scene.children) { const m = (o.name || '').match(/^(.*)_lod([01])$/); if (m) (g[m[1]] = g[m[1]] || [])[+m[2]] = o; }
         M.hubs = (gltf.asset && gltf.asset.extras && gltf.asset.extras.hubs) || null;
@@ -24,7 +24,22 @@
         M.failed = !M.ready;
         res(M.ready);
         M.onReady && M.onReady();
-      }, undefined, () => { M.failed = true; res(false); });
+      };
+      const fail = () => { M.failed = true; res(false); };
+      // the plain .glb where the host serves it; otherwise the same file packed into a script
+      const fromScript = () => {
+        const sc = document.createElement('script'); sc.src = 'models/f1car.glb.js';
+        sc.onload = () => {
+          try {
+            const bin = atob(window.PW_CARMODEL_B64 || ''), buf = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+            window.PW_CARMODEL_B64 = null;
+            new T.GLTFLoader().parse(buf.buffer, '', done, fail);
+          } catch (e) { fail(); }
+        };
+        sc.onerror = fail; document.head.appendChild(sc);
+      };
+      new T.GLTFLoader().load('models/f1car.glb', done, undefined, fromScript);
     });
     return M.loading;
   };
