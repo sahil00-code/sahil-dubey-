@@ -146,6 +146,17 @@
     gr.map.repeat.set(gw / 50, gh / 50); gr.normal.repeat.set(gw / 50, gh / 50);
     const ground = new T.Mesh(new T.PlaneGeometry(gw, gh), new T.MeshStandardMaterial({ map: gr.map, normalMap: gr.normal, normalScale: new T.Vector2(0.6, 0.6), roughness: 0.95, envMapIntensity: 0.5, color: night ? 0x8a9a88 : 0xffffff }));
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+    // break up the tiling with a big, soft patchwork of lighter and darker turf
+    const macro = Gx.tex(256, 256, (g, w, h) => {
+      const n = Gx.noise(256, 4, 4, 71), img = g.createImageData(w, h);
+      for (let i = 0; i < n.length; i++) { const v = 150 + (n[i] - 0.5) * 150; img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = Math.max(0, Math.min(255, v)); img.data[i * 4 + 3] = 255; }
+      g.putImageData(img, 0, 0);
+    }, { srgb: false });
+    ground.material.onBeforeCompile = (sh) => {
+      sh.uniforms.macroMap = { value: macro }; sh.uniforms.macroK = { value: new T.Vector2(gw / 600, gh / 600) };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform sampler2D macroMap; uniform vec2 macroK;')
+        .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= 0.55 + 0.75 * texture2D(macroMap, vUv / vec2(' + (gw / 50).toFixed(3) + ',' + (gh / 50).toFixed(3) + ') * macroK).r;');
+    };
     V.groundMat = ground.material;
 
     // ---- geometry helpers ----
@@ -200,12 +211,20 @@
 
     // ---- run-off: paved strip everywhere, gravel / painted areas at corners ----
     const asph = Gx.asphalt();
-    const paveM = new T.MeshStandardMaterial({ map: asph.map, normalMap: asph.normal, roughnessMap: asph.rough, color: 0x9a9da3, roughness: 1, side: T.DoubleSide });
+    const paveM = new T.MeshStandardMaterial({ map: asph.map, normalMap: asph.normal, roughnessMap: asph.rough, color: 0x83868b, roughness: 1, envMapIntensity: 0.35, side: T.DoubleSide });
     ribbon(0, Lm, 6, 8.6, 10.4, 0.03, 0.03, paveM, 14); ribbon(0, Lm, 6, -10.4, -8.6, 0.03, 0.03, paveM, 14);
     const gravelM = new T.MeshStandardMaterial({ map: Gx.gravel(), roughness: 1, side: T.DoubleSide, envMapIntensity: 0.4 });
     const stripeT = Gx.tex(64, 64, (g) => { const c = ['#2f5fa6', '#8f9bab', '#b8202e', '#8f9bab']; for (let i = 0; i < 4; i++) { g.fillStyle = c[i]; g.fillRect(i * 16, 0, 16, 64); } });
     const paintM = new T.MeshStandardMaterial({ map: stripeT, roughness: 0.7, side: T.DoubleSide });
-    const turfM = new T.MeshStandardMaterial({ color: 0x1f6a3c, roughness: 0.95, side: T.DoubleSide });
+    const turfM = new T.MeshStandardMaterial({ color: new T.Color(0x2b6e3e).convertSRGBToLinear(), normalMap: gr.normal, roughness: 0.9, envMapIntensity: 0.4, side: T.DoubleSide }); // astroturf, a deeper green than the grass
+    // mown verges: bands across the track direction, like a freshly cut circuit
+    const mowT = Gx.tex(128, 64, (g, w, h) => {
+      const a = new T.Color(TH.grass[0]), b = new T.Color(TH.grass[1]);
+      [[0, a.clone().multiplyScalar(1.06)], [w / 2, a.clone().lerp(b, 0.8)]].forEach(([x, c]) => { g.fillStyle = '#' + c.getHexString(); g.fillRect(x, 0, w / 2, h); });
+      for (let i = 0; i < 2600; i++) { g.fillStyle = Gx.rnd() < 0.5 ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.07)'; g.fillRect(Gx.rnd() * w, Gx.rnd() * h, 1, 2); }
+    });
+    const mowM = new T.MeshStandardMaterial({ map: mowT, normalMap: gr.normal, normalScale: new T.Vector2(0.5, 0.5), roughness: 0.95, envMapIntensity: 0.5, side: T.DoubleSide, color: night ? 0x8a9a88 : 0xffffff, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+    ribbon(0, Lm, 4, 10.4, 17.2, 0.012, 0.012, mowM, 16); ribbon(0, Lm, 4, -17.2, -10.4, 0.012, 0.012, mowM, 16); // inside the barriers only, so they never reach a neighbouring stretch of track
     tr.corners.forEach((cn, i) => {
       const out = -Math.sign(cn.dir || 1), slow = cn.minV < 0.55 * tr.vmax, y = 0.036 + (i % 5) * 0.002;
       ribbon(cn.s - 120, cn.s + 80, 4, out > 0 ? 10.2 : -16.2, out > 0 ? 16.2 : -10.2, y, y, slow ? gravelM : paintM, slow ? 12 : 28);
@@ -326,6 +345,17 @@
     const nG = PW.TEAMS.length, gW = (pLen * 0.62) / nG;
     const glass = new T.MeshStandardMaterial({ color: 0x1a2a3a, metalness: 0.95, roughness: 0.05 });
     const facade = new T.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.5 });
+    const pitT = Gx.tex(256, 256, (g, w, h) => {
+      g.fillStyle = '#d9dde2'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#1c2430'; for (let y of [28, 98]) g.fillRect(0, y, w, 46); // two floors of tinted glass
+      g.fillStyle = 'rgba(120,170,210,0.35)'; for (let y of [28, 98]) g.fillRect(0, y, w, 8);
+      g.strokeStyle = '#9aa1aa'; g.lineWidth = 3; for (let x = 0; x <= w; x += 32) { g.beginPath(); g.moveTo(x, 20); g.lineTo(x, 152); g.stroke(); }
+      g.fillStyle = '#b8bec6'; g.fillRect(0, 150, w, 6); g.fillRect(0, 0, w, 6);
+      g.fillStyle = '#2a2f36'; g.fillRect(0, 170, w, h - 170); // garage level: shutters
+      g.strokeStyle = '#3a4048'; g.lineWidth = 2; for (let y = 174; y < h; y += 7) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+    });
+    pitT.repeat.set(Math.max(1, Math.round(pLen * 0.72 / Math.max(4, Math.ceil(pLen * 0.72 / 9)) / 9)), 1);
+    const pitFacade = new T.MeshStandardMaterial({ map: pitT, roughness: 0.55, emissive: lit ? 0xffe6c0 : 0x000000, emissiveMap: pitT, emissiveIntensity: lit ? 0.25 : 0 });
     // Pit building in short sections that follow the pit straight's curve (one long
     // box would swing its ends into the track on a curved straight). Sections that
     // would sit near any other part of the circuit are left out.
@@ -338,7 +368,7 @@
     for (let i = 0; i < nSeg; i++) {
       const pb = P(s0b + (i + 0.5) * segL, ps * 40);
       if (!clearOf(pb.x, pb.z, 31)) continue;
-      [[segGeo[0], facade, 4.5], [segGeo[1], glass, 11.2], [segGeo[2], facade, 13.7]].forEach(([g, m, y], j) => {
+      [[segGeo[0], [pitFacade, pitFacade, facade, facade, pitFacade, pitFacade], 4.5], [segGeo[1], glass, 11.2], [segGeo[2], facade, 13.7]].forEach(([g, m, y], j) => {
         const b = new T.Mesh(g, m); b.position.set(pb.x, y, pb.z); b.rotation.y = -pb.h; b.castShadow = j < 2; b.receiveShadow = j === 0; scene.add(b);
       });
     }
@@ -359,7 +389,8 @@
       const sw = w / ads.length;
       ads.forEach(([t, bg, fg], i) => { g.fillStyle = bg; g.fillRect(i * sw, 0, sw, h); g.fillStyle = fg; g.font = '900 italic 34px Titillium Web, Arial'; g.textAlign = 'center'; g.fillText(t, i * sw + sw / 2, 45); });
     });
-    const adMat = (side) => new T.MeshStandardMaterial({ map: adT, roughness: 0.55, side, emissive: 0xffffff, emissiveMap: adT, emissiveIntensity: lit ? 0.45 : 0.04 });
+    const adR = adT.clone(); adR.needsUpdate = true; adR.repeat.x = -1; // seen from the back face, so mirror it back
+    const adMat = (side) => { const t = side === T.BackSide ? adR : adT; return new T.MeshStandardMaterial({ map: t, roughness: 0.55, side, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: lit ? 0.45 : 0.04 }); };
     const backF = new T.MeshStandardMaterial({ color: 0xa6abb2, roughness: 0.9 });
     const backB = new T.MeshStandardMaterial({ color: 0xa6abb2, roughness: 0.9, side: T.BackSide });
     const fenceT = Gx.tex(64, 64, (g) => {
