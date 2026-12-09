@@ -5,7 +5,10 @@
   const A = PW.Audio, UI = PW.UI;
   const SN = (PW.Snd = { buf: {}, ready: false, bus: false, loops: {}, queue: [], said: {}, speaking: false });
   const NAMES = ['crowd_loop', 'rain_loop', 'cheer', 'crash', 'bump', 'gravel', 'wheelgun', 'radio', 'menu_music', 'podium_music',
-    'vo_box', 'vo_sc', 'vo_red', 'vo_yellow', 'vo_green', 'vo_last', 'vo_fastest', 'vo_win', 'vo_podium', 'vo_finish', 'vo_rain', 'vo_penalty', 'vo_blue', 'vo_damage'];
+    'menu_music_2', 'menu_music_3', 'menu_music_4',
+    'vo_box', 'vo_sc', 'vo_red', 'vo_yellow', 'vo_green', 'vo_last', 'vo_fastest', 'vo_win', 'vo_podium', 'vo_finish', 'vo_rain', 'vo_penalty', 'vo_blue', 'vo_damage',
+    'vo_box2', 'vo_sc2', 'vo_win2', 'vo_podium2', 'vo_finish2', 'vo_points', 'vo_overtake', 'vo_overtake2', 'vo_lost', 'vo_pitdone', 'vo_tyres', 'vo_fuel', 'vo_puncture',
+    'vo_out', 'vo_lights', 'vo_formation', 'vo_vsc', 'vo_scin', 'vo_limits', 'vo_pole', 'vo_quali', 'vo_dry', 'vo_mandatory', 'vo_wall', 'vo_fastest2', 'vo_last2'];
 
   // ---------------------------------------------------------------- loading
   // .mp3 files where the host serves them; otherwise one script holding them all as base64
@@ -72,21 +75,37 @@
   };
 
   // ---------------------------------------------------------------- music
+  // the menu plays a playlist of clips, each crossfading into the next (gains even out their loudness)
+  const TRACKS = [['menu_music', 1], ['menu_music_2', 0.68], ['menu_music_3', 0.7], ['menu_music_4', 0.88]], XF = 3;
+  const fadeOut = (t, tc = 0.8) => { if (!t) return; const now = A.ctx.currentTime; t.g.gain.cancelScheduledValues(now); t.g.gain.setTargetAtTime(0, now, tc); try { t.src.stop(now + tc * 5); } catch (e) {} };
+  SN.nextTrack = function () {
+    const have = TRACKS.filter(([n]) => SN.buf[n]); if (!have.length) return;
+    let i = SN.mt ? (SN.mt.i + 1) % have.length : Math.floor(Math.random() * have.length);
+    const [n, gain] = have[i], c = A.ctx, now = c.currentTime, src = c.createBufferSource(), g = c.createGain();
+    src.buffer = SN.buf[n]; g.gain.setValueAtTime(0.0001, now); g.gain.linearRampToValueAtTime(gain, now + (SN.mt ? XF : 1.5));
+    src.connect(g); g.connect(SN.mus); src.start(now);
+    fadeOut(SN.mt, XF / 3);
+    SN.mt = { src, g, i, end: now + SN.buf[n].duration - 0.1 };
+  };
+  SN.stopMusic = function () { fadeOut(SN.mt, 0.35); SN.mt = null; };
   SN.syncMusic = function () {
-    if (!SN.bus) return;
+    if (!SN.bus || !SN.ready) return;
     const menu = !!(UI.inMenu || (UI.cfg && UI.cfg.attract));
-    SN.level('menu_music', SN.mus, menu ? 1 : 0, menu ? 0.6 : 0.35);
+    if (menu && !A.muted) { if (!SN.mt || A.ctx.currentTime > SN.mt.end - XF) SN.nextTrack(); }
+    else if (SN.mt) SN.stopMusic();
   };
   SN.podium = function () {
-    SN.level('menu_music', SN.mus, 0, 0.2);
+    SN.stopMusic();
     if (SN.podiumSrc) try { SN.podiumSrc.stop(); } catch (e) {}
     SN.podiumSrc = SN.play('podium_music', 1, { to: SN.mus });
   };
 
   // ---------------------------------------------------------------- race engineer
-  const COOL = { box: 20, sc: 30, red: 30, yellow: 25, green: 20, rain: 60, penalty: 10, blue: 25, damage: 15, fastest: 30 };
+  const COOL = { box: 20, sc: 30, red: 30, yellow: 25, green: 20, rain: 60, penalty: 10, blue: 25, damage: 15, fastest: 30, overtake: 10, lost: 12, limits: 25, wall: 12, tyres: 60, fuel: 60, mandatory: 60, vsc: 30, scin: 30, dry: 60 };
+  const VARIANTS = { box: ['box', 'box2'], sc: ['sc', 'sc2'], win: ['win', 'win2'], podium: ['podium', 'podium2'], finish: ['finish', 'finish2'], overtake: ['overtake', 'overtake2'], fastest: ['fastest', 'fastest2'], last: ['last', 'last2'] };
+  const pick = (key) => { const v = (VARIANTS[key] || [key]).filter((k) => SN.buf['vo_' + k]); return v.length ? v[Math.floor(Math.random() * v.length)] : null; };
   SN.say = function (key) {
-    if (!SN.bus || !SN.buf['vo_' + key] || (PW.Settings && PW.Settings.get('engineerVoice') === false)) return;
+    if (!SN.bus || !pick(key) || (PW.Settings && PW.Settings.get('engineerVoice') === false)) return;
     const now = A.ctx.currentTime;
     if (SN.said[key] && now - SN.said[key] < (COOL[key] || 8)) return;
     SN.said[key] = now;
@@ -95,7 +114,8 @@
   };
   SN.next = function () {
     if (SN.speaking || !SN.queue.length) return;
-    const key = SN.queue.shift(), b = SN.buf['vo_' + key];
+    const key = pick(SN.queue.shift()), b = key && SN.buf['vo_' + key];
+    if (!key) return SN.next();
     SN.speaking = true; SN.duck = 0.45;
     SN.play('radio', 0.35, { to: SN.radioIn });
     const s = SN.play('vo_' + key, 1.5, { to: SN.radioIn, delay: 0.12 });
@@ -123,7 +143,23 @@
     else if (/^Blue flags/.test(text)) SN.say('blue');
     else if (mine && /^PENALTY/.test(text)) SN.say('penalty');
     else if (mine && /Fastest lap:/.test(text)) SN.say('fastest');
-    else if (mine && (m = text.match(/^Finished P(\d+)/))) { const p = +m[1]; SN.say(p === 1 ? 'win' : p <= 3 ? 'podium' : 'finish'); }
+    else if (/VIRTUAL SAFETY CAR/.test(text)) SN.say('vsc');
+    else if (/^Safety car in this lap/.test(text)) SN.say('scin');
+    else if (/^Rain has stopped/.test(text)) SN.say('dry');
+    else if (/^Formation lap/.test(text) && race.cfg.drive) SN.say('formation');
+    else if (/^Lights out at/.test(text) && race.cfg.drive) SN.say('lights');
+    else if (mine && (m = text.match(/^Finished P(\d+)/))) { const p = +m[1]; SN.say(p === 1 ? 'win' : p <= 3 ? 'podium' : p <= 10 ? 'points' : 'finish'); }
+    else if (mine && (m = text.match(/^Qualified P(\d+)/))) SN.say(+m[1] === 1 ? 'pole' : 'quali');
+    else if (mine && /^PUNCTURE/.test(text)) SN.say('puncture');
+    else if (mine && /^We're out/.test(text)) SN.say('out');
+    else if (mine && /^Great move!/.test(text)) SN.say('overtake');
+    else if (/got past us/.test(text) && kind === 'player') SN.say('lost');
+    else if (mine && /^Pit stop done/.test(text)) SN.say('pitdone');
+    else if (mine && /^Tyres are really going off/.test(text)) SN.say('tyres');
+    else if (mine && /^Fuel is critical/.test(text)) SN.say('fuel');
+    else if (mine && /^Track limits warning/.test(text)) SN.say('limits');
+    else if (mine && /^Touched the wall/.test(text)) SN.say('wall');
+    else if (mine && /mandatory stop/.test(text)) SN.say('mandatory');
     else if (mine && /damage|Big hit/.test(text)) SN.say('damage');
     else if (kind === 'player' && /box,? box|box this lap/i.test(text) && !/safety car/i.test(text)) SN.say('box');
     // crashes elsewhere on track, as loud as they are close
