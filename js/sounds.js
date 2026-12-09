@@ -12,9 +12,21 @@
     'vo_box2', 'vo_sc2', 'vo_win2', 'vo_podium2', 'vo_finish2', 'vo_points', 'vo_overtake', 'vo_overtake2', 'vo_lost', 'vo_pitdone', 'vo_tyres', 'vo_fuel', 'vo_puncture',
     'vo_out', 'vo_lights', 'vo_formation', 'vo_vsc', 'vo_scin', 'vo_limits', 'vo_pole', 'vo_quali', 'vo_dry', 'vo_mandatory', 'vo_wall', 'vo_fastest2', 'vo_last2'];
 
+  const CODES = [].concat(...(PW.TEAMS || []).map((t) => t.drivers.map((d) => d[1])));
+  const TAILS = ['lead', 'through', 'out', 'wins', 'pits', 'fastest', 'puncture', 'penalty', 'crash'];
+  NAMES.push(...CODES.map((c) => 'cn_' + c), ...CODES.map((c) => 'cw_' + c), ...CODES.map((c) => 'cl_' + c), ...TAILS.map((k) => 'ct_' + k));
+
   // ---------------------------------------------------------------- loading
   // .mp3 files where the host serves them; otherwise one script holding them all as base64
   const b64 = (s) => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
+  // where the speech starts and ends in a clip, so a name and its ending join without a gap
+  SN.edge = {};
+  const edges = (b) => {
+    const d = b.getChannelData(0), th = 0.025, sr = b.sampleRate; let a = 0, z = d.length - 1;
+    while (a < z && Math.abs(d[a]) < th) a++;
+    while (z > a && Math.abs(d[z]) < th) z--;
+    return { s: Math.max(0, a / sr - 0.02), e: Math.min(b.duration, z / sr + 0.06) };
+  };
   const decode = (ab) => new Promise((res, rej) => A.ctx.decodeAudioData(ab, res, rej));
   const fromPack = () => SN.packP || (SN.packP = new Promise((res) => {
     if (window.PW_SOUNDS) return res(window.PW_SOUNDS);
@@ -25,7 +37,7 @@
     if (SN.loading) return SN.loading;
     const one = (n) => fetch('sounds/' + n + '.mp3').then((r) => (r.ok && /audio|mpeg|octet/.test(r.headers.get('content-type') || 'audio') ? r.arrayBuffer() : Promise.reject(0)))
       .then(decode).catch(() => fromPack().then((p) => (p && p[n] ? decode(b64(p[n])) : null))).then((b) => { if (b) SN.buf[n] = b; }).catch(() => {});
-    SN.loading = Promise.all(NAMES.map(one)).then(() => { SN.ready = true; SN.syncMusic(); });
+    SN.loading = Promise.all(NAMES.map(one)).then(() => { for (const n in SN.buf) if (/^c[ntwl]_/.test(n)) SN.edge[n] = edges(SN.buf[n]); }).then(() => { SN.ready = true; SN.syncMusic(); });
     return SN.loading;
   };
 
@@ -177,20 +189,29 @@
   // until the radio is quiet, says one thing at a time, and drops lines that have gone stale.
   const CM = {
     start: ['start1', 'start2'], formation: ['formation'], ot: ['ot1', 'ot2', 'ot3'], lead: ['lead'], crash: ['crash1', 'crash2'], contact: ['contact'],
-    sc: ['sc'], vsc: ['vsc'], red: ['red'], restart: ['restart'], rain: ['rain'], drying: ['drying'], pit: ['pit1', 'pit2'], slowstop: ['slowstop'],
+    out: ['crash2'], sc: ['sc'], vsc: ['vsc'], red: ['red'], restart: ['restart'], rain: ['rain'], drying: ['drying'], pit: ['pit1', 'pit2'], slowstop: ['slowstop'],
     fastest: ['fastest'], lastlap: ['lastlap'], puncture: ['puncture'], penalty: ['penalty'], win: ['win1', 'win2'], fill: ['fill1', 'fill2', 'fill3', 'fill4', 'fill5', 'fill6'],
   };
   const CM_COOL = { ot: 14, pit: 25, penalty: 20, contact: 15, crash: 10, fill: 40, fastest: 30 }, CM_PRI = { start: 3, win: 3, red: 3, crash: 2, sc: 2, lead: 2, lastlap: 2, restart: 2 };
   SN.cmSaid = {};
-  SN.comment = function (key, force) {
+  // which named line fits each call: a full sentence where we recorded one, else the name plus an ending
+  const NAMED = { lead: ['cl_', 'lead'], ot: [null, 'through'], crash: [null, 'crash'], win: ['cw_', 'wins'], pit: [null, 'pits'], fastest: [null, 'fastest'], puncture: [null, 'puncture'], penalty: [null, 'penalty'], out: [null, 'out'] };
+  const named = (key, car) => {
+    const N = NAMED[key], code = car && car.code; if (!N || !code) return null;
+    if (N[0] && SN.buf[N[0] + code]) return [N[0] + code];
+    if (SN.buf['cn_' + code] && SN.buf['ct_' + N[1]]) return ['cn_' + code, 'ct_' + N[1]];
+    return null;
+  };
+  SN.comment = function (key, force, car) {
     if (!SN.bus || (PW.Settings && PW.Settings.get('commentary') === false)) return;
-    const opts = (CM[key] || []).filter((k) => SN.buf['cm_' + k]); if (!opts.length) return;
+    const nm = named(key, car), useName = nm && (Math.random() < 0.75 || !CM[key]);
+    const opts = useName ? [nm] : (CM[key] || []).filter((k) => SN.buf['cm_' + k]).map((k) => ['cm_' + k]); if (!opts.length) return;
     const now = A.ctx.currentTime;
     if (!force && SN.cmSaid[key] && now - SN.cmSaid[key] < (CM_COOL[key] || 12)) return;
     const pri = CM_PRI[key] || 1;
     if (SN.cmNext && SN.cmNext.pri > pri) return; // keep the more important line that's waiting
     SN.cmSaid[key] = now;
-    SN.cmNext = { k: opts[Math.floor(Math.random() * opts.length)], pri, t: now };
+    SN.cmNext = { parts: opts[Math.floor(Math.random() * opts.length)], pri, t: now };
     SN.cmTick();
   };
   SN.cmTick = function () {
@@ -198,9 +219,17 @@
     const n = SN.cmNext, now = A.ctx.currentTime; SN.cmNext = null;
     if (now - n.t > 6) return; // too late to be news
     const cam = SN.cam || 'chase', g = cam === 'tv' || cam === 'heli' || cam === 'grid' || cam === 'pitcam' ? 1.25 : cam === 'chase' ? 0.95 : 0.7;
-    const s = SN.play('cm_' + n.k, g, { to: SN.cmBus }); if (!s) return;
+    // play the parts back to back, each trimmed to its speech
+    const c = A.ctx, gn = c.createGain(); gn.gain.value = g; gn.connect(SN.cmBus);
+    let at = now + 0.02, last = null;
+    for (const part of n.parts) {
+      const b = SN.buf[part]; if (!b) continue;
+      const E = SN.edge[part] || { s: 0, e: b.duration }, src = c.createBufferSource();
+      src.buffer = b; src.connect(gn); src.start(at, E.s, E.e - E.s); at += E.e - E.s + 0.03; last = src;
+    }
+    if (!last) return;
     SN.cmTalking = true; SN.lastTalk = now; SN.duck = Math.min(SN.duck, 0.7);
-    s.onended = () => { SN.cmTalking = false; SN.lastTalk = A.ctx.currentTime; if (!SN.speaking) SN.duck = 1; };
+    last.onended = () => { SN.cmTalking = false; SN.lastTalk = A.ctx.currentTime; if (!SN.speaking) SN.duck = 1; };
   };
   SN.onComment = function (race, text, kind, car) {
     let m;
@@ -212,16 +241,17 @@
     else if (/GREEN FLAG/.test(text)) SN.comment('restart');
     else if (/Rain reported|Heavy rain is falling/.test(text)) SN.comment('rain');
     else if (/^Rain has stopped/.test(text)) SN.comment('drying');
-    else if (/Chequered flag!/.test(text)) SN.comment('win', true);
+    else if (/Chequered flag!/.test(text)) SN.comment('win', true, car);
     else if (/CONTACT!/.test(text)) SN.comment('contact');
-    else if (/can't avoid|is OUT — .*(Accident|Crash|Collision)/.test(text)) SN.comment('crash');
-    else if (/has a puncture|^PUNCTURE/.test(text)) SN.comment('puncture');
-    else if (/^PENALTY/.test(text)) SN.comment('penalty');
-    else if (/^Fastest lap:/.test(text)) SN.comment('fastest');
-    else if (kind === 'ot' && / for P1!/.test(text)) SN.comment('lead');
-    else if ((m = text.match(/passes \w+ for P(\d)/)) || (/^Great move!/.test(text))) SN.comment(m && +m[1] === 1 ? 'lead' : 'ot');
+    else if (/can't avoid|is OUT — .*(Accident|Crash|Collision)/.test(text)) SN.comment('crash', false, car);
+    else if (/is OUT — /.test(text)) SN.comment('out', false, car);
+    else if (/has a puncture|^PUNCTURE/.test(text)) SN.comment('puncture', false, car);
+    else if (/^PENALTY/.test(text)) SN.comment('penalty', false, car);
+    else if (/^Fastest lap:/.test(text)) SN.comment('fastest', false, car);
+    else if (kind === 'ot' && / for P1!/.test(text)) SN.comment('lead', false, car);
+    else if ((m = text.match(/passes \w+ for P(\d)/)) || (/^Great move!/.test(text))) SN.comment(m && +m[1] === 1 ? 'lead' : 'ot', false, car);
     else if (/SLOW STOP/.test(text)) SN.comment('slowstop');
-    else if (kind === 'pit' && /pits from P(\d+)/.test(text) && +text.match(/pits from P(\d+)/)[1] <= 5) SN.comment('pit');
+    else if (kind === 'pit' && /pits from P(\d+)/.test(text) && +text.match(/pits from P(\d+)/)[1] <= 5) SN.comment('pit', false, car);
   };
   if (PW.Race) {
     const baseSay = PW.Race.prototype.say;
