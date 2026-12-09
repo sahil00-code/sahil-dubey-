@@ -6,6 +6,7 @@
   const SN = (PW.Snd = { buf: {}, ready: false, bus: false, loops: {}, queue: [], said: {}, speaking: false });
   const NAMES = ['crowd_loop', 'rain_loop', 'cheer', 'crash', 'bump', 'gravel', 'wheelgun', 'radio', 'menu_music', 'podium_music',
     'menu_music_2', 'menu_music_3', 'menu_music_4',
+    'cm_start1', 'cm_start2', 'cm_formation', 'cm_ot1', 'cm_ot2', 'cm_ot3', 'cm_lead', 'cm_crash1', 'cm_crash2', 'cm_contact', 'cm_sc', 'cm_vsc', 'cm_red', 'cm_restart', 'cm_rain', 'cm_drying', 'cm_pit1', 'cm_pit2', 'cm_slowstop', 'cm_fastest', 'cm_lastlap', 'cm_puncture', 'cm_penalty', 'cm_win1', 'cm_win2', 'cm_fill1', 'cm_fill2', 'cm_fill3', 'cm_fill4', 'cm_fill5', 'cm_fill6',
     'eng_low', 'eng_mid', 'flyby', 'flyby2', 'overtake', 'downshift', 'launch', 'limiter', 'screech',
     'vo_box', 'vo_sc', 'vo_red', 'vo_yellow', 'vo_green', 'vo_last', 'vo_fastest', 'vo_win', 'vo_podium', 'vo_finish', 'vo_rain', 'vo_penalty', 'vo_blue', 'vo_damage',
     'vo_box2', 'vo_sc2', 'vo_win2', 'vo_podium2', 'vo_finish2', 'vo_points', 'vo_overtake', 'vo_overtake2', 'vo_lost', 'vo_pitdone', 'vo_tyres', 'vo_fuel', 'vo_puncture',
@@ -41,6 +42,7 @@
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3400;
     const sh = c.createWaveShaper(), cv = new Float32Array(512); for (let i = 0; i < 512; i++) { const x = (i / 511) * 2 - 1; cv[i] = Math.tanh(x * 1.8); } sh.curve = cv;
     SN.radioIn = c.createGain(); SN.radioIn.gain.value = 1.6; SN.radioIn.connect(hp); hp.connect(sh); sh.connect(lp); lp.connect(SN.vo);
+    SN.cmBus = c.createGain(); SN.cmBus.connect(A.master); // the TV commentator: clean, not through the radio
     SN.duck = 1;
     SN.bus = true; SN.vols(); SN.load();
   };
@@ -50,6 +52,7 @@
     SN.fx.gain.setTargetAtTime(v.fx, t, 0.05);
     SN.mus.gain.setTargetAtTime((v.music != null ? v.music : 0.6) * 0.55, t, 0.05);
     SN.vo.gain.setTargetAtTime((v.voice != null ? v.voice : 0.9) * 0.9, t, 0.05);
+    SN.cmBus.gain.setTargetAtTime((v.comm != null ? v.comm : 0.85) * 0.9, t, 0.05);
   };
   const baseInit = A.init;
   A.init = function () { baseInit.apply(this, arguments); SN.setup(); };
@@ -168,9 +171,61 @@
     // crashes elsewhere on track, as loud as they are close
     if (/CONTACT!|can't avoid|is OUT — (Accident|Crash|Collision)/.test(text) && !mine) SN.play('crash', 0.9 * near(race, car) ** 1.5);
   };
+
+  // ---------------------------------------------------------------- TV commentator
+  // A second voice for the broadcast. The engineer always comes first: the commentator waits
+  // until the radio is quiet, says one thing at a time, and drops lines that have gone stale.
+  const CM = {
+    start: ['start1', 'start2'], formation: ['formation'], ot: ['ot1', 'ot2', 'ot3'], lead: ['lead'], crash: ['crash1', 'crash2'], contact: ['contact'],
+    sc: ['sc'], vsc: ['vsc'], red: ['red'], restart: ['restart'], rain: ['rain'], drying: ['drying'], pit: ['pit1', 'pit2'], slowstop: ['slowstop'],
+    fastest: ['fastest'], lastlap: ['lastlap'], puncture: ['puncture'], penalty: ['penalty'], win: ['win1', 'win2'], fill: ['fill1', 'fill2', 'fill3', 'fill4', 'fill5', 'fill6'],
+  };
+  const CM_COOL = { ot: 14, pit: 25, penalty: 20, contact: 15, crash: 10, fill: 40, fastest: 30 }, CM_PRI = { start: 3, win: 3, red: 3, crash: 2, sc: 2, lead: 2, lastlap: 2, restart: 2 };
+  SN.cmSaid = {};
+  SN.comment = function (key, force) {
+    if (!SN.bus || (PW.Settings && PW.Settings.get('commentary') === false)) return;
+    const opts = (CM[key] || []).filter((k) => SN.buf['cm_' + k]); if (!opts.length) return;
+    const now = A.ctx.currentTime;
+    if (!force && SN.cmSaid[key] && now - SN.cmSaid[key] < (CM_COOL[key] || 12)) return;
+    const pri = CM_PRI[key] || 1;
+    if (SN.cmNext && SN.cmNext.pri > pri) return; // keep the more important line that's waiting
+    SN.cmSaid[key] = now;
+    SN.cmNext = { k: opts[Math.floor(Math.random() * opts.length)], pri, t: now };
+    SN.cmTick();
+  };
+  SN.cmTick = function () {
+    if (!SN.cmNext || SN.cmTalking || SN.speaking) return;
+    const n = SN.cmNext, now = A.ctx.currentTime; SN.cmNext = null;
+    if (now - n.t > 6) return; // too late to be news
+    const cam = SN.cam || 'chase', g = cam === 'tv' || cam === 'heli' || cam === 'grid' || cam === 'pitcam' ? 1.25 : cam === 'chase' ? 0.95 : 0.7;
+    const s = SN.play('cm_' + n.k, g, { to: SN.cmBus }); if (!s) return;
+    SN.cmTalking = true; SN.lastTalk = now; SN.duck = Math.min(SN.duck, 0.7);
+    s.onended = () => { SN.cmTalking = false; SN.lastTalk = A.ctx.currentTime; if (!SN.speaking) SN.duck = 1; };
+  };
+  SN.onComment = function (race, text, kind, car) {
+    let m;
+    if (/^Lights out at/.test(text)) SN.comment('start');
+    else if (/^Formation lap/.test(text)) SN.comment('formation');
+    else if (/SAFETY CAR DEPLOYED/.test(text)) SN.comment('sc');
+    else if (/VIRTUAL SAFETY CAR/.test(text)) SN.comment('vsc');
+    else if (/RED FLAG/.test(text)) SN.comment('red');
+    else if (/GREEN FLAG/.test(text)) SN.comment('restart');
+    else if (/Rain reported|Heavy rain is falling/.test(text)) SN.comment('rain');
+    else if (/^Rain has stopped/.test(text)) SN.comment('drying');
+    else if (/Chequered flag!/.test(text)) SN.comment('win', true);
+    else if (/CONTACT!/.test(text)) SN.comment('contact');
+    else if (/can't avoid|is OUT — .*(Accident|Crash|Collision)/.test(text)) SN.comment('crash');
+    else if (/has a puncture|^PUNCTURE/.test(text)) SN.comment('puncture');
+    else if (/^PENALTY/.test(text)) SN.comment('penalty');
+    else if (/^Fastest lap:/.test(text)) SN.comment('fastest');
+    else if (kind === 'ot' && / for P1!/.test(text)) SN.comment('lead');
+    else if ((m = text.match(/passes \w+ for P(\d)/)) || (/^Great move!/.test(text))) SN.comment(m && +m[1] === 1 ? 'lead' : 'ot');
+    else if (/SLOW STOP/.test(text)) SN.comment('slowstop');
+    else if (kind === 'pit' && /pits from P(\d+)/.test(text) && +text.match(/pits from P(\d+)/)[1] <= 5) SN.comment('pit');
+  };
   if (PW.Race) {
     const baseSay = PW.Race.prototype.say;
-    PW.Race.prototype.say = function (text, kind, car) { const r = baseSay.apply(this, arguments); try { SN.onSay(this, String(text), kind, car); } catch (e) {} return r; };
+    PW.Race.prototype.say = function (text, kind, car) { const r = baseSay.apply(this, arguments); try { SN.onSay(this, String(text), kind, car); if (live(this)) SN.onComment(this, String(text), kind, car); } catch (e) {} return r; };
   }
 
 
@@ -255,6 +310,12 @@
     const f = (PW.View3D && race.cars.find((c) => c.id === PW.View3D.focusId)) || P;
     const stopping = f && f.state === 'pit' && f.pit && f.pit.phase === 'stop';
     if (stopping && SN.gunFor !== f.pit) { SN.gunFor = f.pit; SN.play('wheelgun', inside ? 0.6 : 0.9); setTimeout(() => SN.play('wheelgun', 0.5, { rate: 1.06 }), 700); }
+    // commentary: deliver waiting lines, call the last lap, and fill quiet spells
+    SN.cmTick();
+    if (race.leaderLap != null && race.laps > 1 && race.leaderLap + 1 === race.laps && SN.cmLastFor !== race && !race.cfg.timeTrial) { SN.cmLastFor = race; SN.comment('lastlap'); }
+    const nowT = A.ctx.currentTime;
+    if (SN.lastTalk == null || SN.cmRace !== race) { SN.lastTalk = nowT; SN.cmRace = race; }
+    if (race.flag === 'green' && !race.chequered && !race.cfg.timeTrial && nowT - SN.lastTalk > 28 && Math.random() < 0.01) SN.comment('fill');
     // last lap call
     if (P.state === 'run' && !race.cfg.timeTrial && race.laps > 1 && P.lap + 1 === race.laps && SN.lastFor !== race) { SN.lastFor = race; SN.say('last'); }
   };

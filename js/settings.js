@@ -5,7 +5,7 @@
     assist: 'medium', autoReplay: true, oracleAuto: true, quali: 'lap', penalties: true, damage: 'full', era: '2026', practice: false, formation: false, mirror: true, tiltSens: 22,
     control: 'auto', steer: 100, accel: 50, brake: 50,
     quality: 'high', carModel: 'real', menuBg: '3d', driveCam: 'chase', fov: 56, motionBlur: true, lensRain: true, racingLine: true, sparks: true, cinematic: true, sunRays: true, sharpen: true,
-    master: 80, engine: 80, fx: 80, music: 60, voice: 90, engineerVoice: true, muted: false,
+    master: 80, engine: 80, fx: 80, music: 60, voice: 90, comm: 85, engineerVoice: true, commentary: true, muted: false,
     units: 'kmh', hudScale: 100, minimap: true, tower: true, radioBubbles: true,
   };
   const S = (PW.Settings = { data: { ...DEFAULTS } });
@@ -27,7 +27,7 @@
   // push settings into the systems that use them
   S.apply = function (only) {
     const d = S.data, all = !only;
-    if (all || /^(master|engine|fx|music|voice|muted)$/.test(only)) { PW.Audio.vol = { master: d.master / 100, engine: d.engine / 100, fx: d.fx / 100, music: d.music / 100, voice: d.voice / 100 }; if (PW.Snd) PW.Snd.vols(); PW.Audio.setMuted(d.muted); const sb = document.getElementById('soundBtn'); if (sb) sb.textContent = d.muted ? '🔇' : '🔊'; }
+    if (all || /^(master|engine|fx|music|voice|comm|muted)$/.test(only)) { PW.Audio.vol = { master: d.master / 100, engine: d.engine / 100, fx: d.fx / 100, music: d.music / 100, voice: d.voice / 100, comm: d.comm / 100 }; if (PW.Snd) PW.Snd.vols(); PW.Audio.setMuted(d.muted); const sb = document.getElementById('soundBtn'); if (sb) sb.textContent = d.muted ? '🔇' : '🔊'; }
     if (all || /^(steer|accel|brake)$/.test(only)) PW.Drive.tune = { steer: d.steer / 100, accel: d.accel / 50, brake: d.brake / 50 };
     if ((all || only === 'quality') && PW.View3D.renderer && PW.View3D.quality !== d.quality) { PW.View3D.setQuality(d.quality); PW.UI.syncQuality && PW.UI.syncQuality(); }
     if (all || only === 'quality') { try { localStorage.setItem('pitwall.quality', d.quality); } catch (e) { /* ignore */ } }
@@ -85,6 +85,8 @@
       sl('master', 'Master volume', 0, 100, '', '%'), sl('engine', 'Engine volume', 0, 100, '', '%'), sl('fx', 'Effects volume', 0, 100, 'Crowd, rain, crashes, wheel guns and beeps.', '%'),
       sl('music', 'Music volume', 0, 100, 'Menu theme and podium music.', '%'), sl('voice', 'Race engineer voice', 0, 100, 'Spoken team radio calls.', '%'),
       tog('engineerVoice', 'Race engineer speaks', 'Box calls, flags, last lap and results read out over the radio.'),
+      sl('comm', 'Commentator volume', 0, 100, 'The TV commentator: loudest on the TV and helicopter cameras.', '%'),
+      tog('commentary', 'TV commentator', 'Calls the start, overtakes, crashes, safety cars, pit stops and the finish.'),
       tog('muted', 'Mute all sound'),
     ],
     display: [
