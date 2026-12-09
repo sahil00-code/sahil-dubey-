@@ -6,6 +6,7 @@
   const SN = (PW.Snd = { buf: {}, ready: false, bus: false, loops: {}, queue: [], said: {}, speaking: false });
   const NAMES = ['crowd_loop', 'rain_loop', 'cheer', 'crash', 'bump', 'gravel', 'wheelgun', 'radio', 'menu_music', 'podium_music',
     'menu_music_2', 'menu_music_3', 'menu_music_4',
+    'eng_low', 'eng_mid', 'flyby', 'flyby2', 'overtake', 'downshift', 'launch', 'limiter', 'screech',
     'vo_box', 'vo_sc', 'vo_red', 'vo_yellow', 'vo_green', 'vo_last', 'vo_fastest', 'vo_win', 'vo_podium', 'vo_finish', 'vo_rain', 'vo_penalty', 'vo_blue', 'vo_damage',
     'vo_box2', 'vo_sc2', 'vo_win2', 'vo_podium2', 'vo_finish2', 'vo_points', 'vo_overtake', 'vo_overtake2', 'vo_lost', 'vo_pitdone', 'vo_tyres', 'vo_fuel', 'vo_puncture',
     'vo_out', 'vo_lights', 'vo_formation', 'vo_vsc', 'vo_scin', 'vo_limits', 'vo_pole', 'vo_quali', 'vo_dry', 'vo_mandatory', 'vo_wall', 'vo_fastest2', 'vo_last2'];
@@ -148,12 +149,14 @@
     else if (/^Rain has stopped/.test(text)) SN.say('dry');
     else if (/^Formation lap/.test(text) && race.cfg.drive) SN.say('formation');
     else if (/^Lights out at/.test(text) && race.cfg.drive) SN.say('lights');
+    if (/^Lights out at/.test(text)) SN.play('launch', 0.7);
+    if (kind === 'ot' && car) SN.play('overtake', 0.5 * near(race, car));
     else if (mine && (m = text.match(/^Finished P(\d+)/))) { const p = +m[1]; SN.say(p === 1 ? 'win' : p <= 3 ? 'podium' : p <= 10 ? 'points' : 'finish'); }
     else if (mine && (m = text.match(/^Qualified P(\d+)/))) SN.say(+m[1] === 1 ? 'pole' : 'quali');
     else if (mine && /^PUNCTURE/.test(text)) SN.say('puncture');
     else if (mine && /^We're out/.test(text)) SN.say('out');
-    else if (mine && /^Great move!/.test(text)) SN.say('overtake');
-    else if (/got past us/.test(text) && kind === 'player') SN.say('lost');
+    else if (mine && /^Great move!/.test(text)) { SN.say('overtake'); SN.play('overtake', 0.55); }
+    else if (/got past us/.test(text) && kind === 'player') { SN.say('lost'); SN.play('overtake', 0.5, { rate: 0.95 }); }
     else if (mine && /^Pit stop done/.test(text)) SN.say('pitdone');
     else if (mine && /^Tyres are really going off/.test(text)) SN.say('tyres');
     else if (mine && /^Fuel is critical/.test(text)) SN.say('fuel');
@@ -170,6 +173,48 @@
     PW.Race.prototype.say = function (text, kind, car) { const r = baseSay.apply(this, arguments); try { SN.onSay(this, String(text), kind, car); } catch (e) {} return r; };
   }
 
+
+  // ---------------------------------------------------------------- recorded engine
+  // Two steady recorded loops (fundamentals measured at 197 Hz and 244 Hz) are pitch-shifted to
+  // follow the revs, always either in unison with the synth note or exactly an octave below it,
+  // so the layers never clash. Three layers cover the range: low loop in unison up to ~6000 rpm,
+  // the low loop an octave down to ~9000, then the higher loop an octave down to the limiter.
+  const BASE = { eng_low: 197, eng_mid: 244 };
+  const LAYERS = [['eng_low', 1], ['eng_low', 2], ['eng_mid', 2]];
+  const smooth = (a, b, x) => { const t = PW.clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  SN.engine = function (rpm, vol, dop) {
+    if (!SN.bus || !SN.buf.eng_low || !SN.buf.eng_mid) return false;
+    const c = A.ctx, t = c.currentTime;
+    if (!SN.eng) {
+      const bus = c.createGain(), lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 4000; lp.Q.value = 0.7;
+      bus.gain.value = 0; bus.connect(lp); lp.connect(A.comp || A.master);
+      SN.eng = { bus, lp, layers: LAYERS.map(([n, oct]) => { const s = c.createBufferSource(), g = c.createGain(), b = SN.buf[n]; s.buffer = b; s.loop = true; s.loopStart = 0.05; s.loopEnd = b.duration - 0.05; g.gain.value = 0; s.connect(g); g.connect(bus); s.start(t, Math.random() * 2); return { s, g, n, oct }; }) };
+    }
+    const E = SN.eng, f = (rpm / 60) * 3 * (dop || 1), thr = A.thr != null ? A.thr : 1;
+    const w3 = smooth(8500, 9500, rpm), w1 = 1 - smooth(5500, 6500, rpm), w2 = Math.max(0, 1 - w1 - w3), w = [w1, w2, w3];
+    E.layers.forEach((L, i) => {
+      L.s.playbackRate.setTargetAtTime(PW.clamp(f / L.oct / BASE[L.n], 0.5, 2.2), t, 0.035);
+      L.g.gain.setTargetAtTime(Math.sqrt(w[i]), t, 0.05);
+    });
+    // gearshift: the same ignition-cut dip the synth gets
+    if ((E.prev || 0) - rpm > 1400 && vol > 0.05) { E.bus.gain.cancelScheduledValues(t); E.bus.gain.setValueAtTime(vol * 0.03 * A.vol.engine, t); }
+    E.prev = rpm;
+    E.bus.gain.setTargetAtTime(vol * 0.34 * A.vol.engine * (0.5 + 0.5 * thr), t, 0.06);
+    E.lp.frequency.setTargetAtTime(900 + 5200 * thr + rpm * 0.15, t, 0.06);
+    return true;
+  };
+  const baseUpdate = A.update;
+  A.update = function (rpm, vol, doppler, wind) {
+    baseUpdate.apply(this, arguments);
+    if (!A.ctx || A.muted) return;
+    SN.vol = vol;
+    // with the recordings playing, the synth stays underneath for exact pitch and bite
+    if (SN.engine(rpm, vol, doppler) && A.eng) A.eng.gain.setTargetAtTime(vol * (0.13 + 0.12 * A.thr) * A.vol.engine * 0.45, A.ctx.currentTime, 0.06);
+  };
+  // a recorded tyre screech layered on the synth squeal
+  const baseExtra = A.extra;
+  A.extra = function (thr, slide, kerb, vol) { baseExtra.apply(this, arguments); if (SN.bus && SN.buf.screech) SN.level('screech', SN.fx, PW.clamp(slide * slide * 0.7 * vol, 0, 0.6), 0.06); };
+
   // the synth cheer becomes a real crowd when it's loaded
   const baseCheer = A.cheer;
   A.cheer = function (dur = 3, gain = 0.35) { if (SN.buf.cheer && SN.bus) SN.play('cheer', PW.clamp(gain * 2.4, 0.2, 1)); else baseCheer.call(this, dur, gain); };
@@ -183,6 +228,7 @@
     const rain = on && race.wx ? race.wx.rain : 0;
     SN.level('crowd_loop', SN.amb, on ? (inside ? 0.25 : 0.55) * SN.duck : 0, 0.6);
     SN.level('rain_loop', SN.amb, on ? PW.clamp(rain * 1.4, 0, 1) * (inside ? 0.6 : 1) : 0, 0.8);
+    if (!on) { SN.level('limiter', SN.fx, 0, 0.1); SN.level('screech', SN.fx, 0, 0.1); }
     if (!on || !race.player) return;
     const P = race.player, H = PW.Drive && PW.Drive.hud;
     // your own hits: a crunch for a touch, a full crash for a big one
@@ -193,6 +239,18 @@
       const v = P.speed || 0, lat = Math.abs(P.dlat || 0);
       if (lat > 10.4 && v > 14 && (!SN.gravT || A.ctx.currentTime - SN.gravT > 1.6)) { SN.gravT = A.ctx.currentTime; SN.play('gravel', PW.clamp(v / 50, 0.3, 0.9), { rate: 0.9 + Math.random() * 0.2 }); }
     }
+    // pass-bys: the car on screen sweeping past a trackside camera
+    if (SN.res && (SN.cam === 'tv' || SN.cam === 'grid' || SN.cam === 'pitcam')) {
+      const d = SN.res.camDist, sp = SN.res.focus ? SN.res.focus.speed || 0 : 0;
+      if (SN.lastD != null && d > SN.lastD && SN.lastD < 32 && sp > 35 && !SN.passed) { SN.passed = true; SN.play(Math.random() < 0.5 ? 'flyby' : 'flyby2', PW.clamp(sp / 80, 0.4, 1) * (SN.lastD < 15 ? 1 : 0.7)); }
+      if (d > 60) SN.passed = false;
+      SN.lastD = d;
+    } else SN.lastD = null;
+    // big braking from speed: downshifts with pops
+    if (P.manual && PW.Drive && PW.Drive.input && PW.Drive.input.brk > 0.7 && (P.speed || 0) > 50 && (!SN.dsT || A.ctx.currentTime - SN.dsT > 3)) { SN.dsT = A.ctx.currentTime; SN.play('downshift', inside ? 0.75 : 0.55); }
+    // pit lane speed limiter
+    const fl = (PW.View3D && race.cars.find((c) => c.id === PW.View3D.focusId)) || P;
+    SN.level('limiter', SN.fx, fl && fl.state === 'pit' && fl.pit && fl.pit.phase !== 'stop' && (fl.speed || 0) > 2 ? 0.45 * (SN.vol != null ? SN.vol : 0.8) : 0, 0.15);
     // wheel guns when the car on screen stops in its box
     const f = (PW.View3D && race.cars.find((c) => c.id === PW.View3D.focusId)) || P;
     const stopping = f && f.state === 'pit' && f.pit && f.pit.phase === 'stop';
@@ -200,7 +258,7 @@
     // last lap call
     if (P.state === 'run' && !race.cfg.timeTrial && race.laps > 1 && P.lap + 1 === race.laps && SN.lastFor !== race) { SN.lastFor = race; SN.say('last'); }
   };
-  if (PW.View3D && PW.View3D.render) { const baseRender = PW.View3D.render; PW.View3D.render = function () { const r = baseRender.apply(this, arguments); if (r && r.cam) SN.cam = r.cam; return r; }; }
+  if (PW.View3D && PW.View3D.render) { const baseRender = PW.View3D.render; PW.View3D.render = function () { const r = baseRender.apply(this, arguments); if (r && r.cam) { SN.cam = r.cam; SN.res = r; } return r; }; }
   const baseFrame = UI.frame;
   UI.frame = function (dt, ts) { baseFrame.call(this, dt, ts); try { SN.frame(); } catch (e) {} };
 

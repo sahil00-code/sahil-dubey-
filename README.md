@@ -103,6 +103,8 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
   - **Cockpit:** your head is pushed around by g-forces.
   - **Engine sound:** a V6 note at the real firing frequency with saturation, turbo and electric-motor whine, a duller note off throttle, exhaust crackles on lift-off and an ignition cut on every gearshift.
   - **Other sounds:** tyre squeal at the grip limit and kerb rumble.
+  - **Recorded engine:** two steady recorded engine loops are pitch-shifted with the revs (in unison with the synth, or an octave below) and blended across the rev range, with the synth underneath; plus downshift pops under heavy braking, a recorded tyre screech, and the pit-lane limiter buzz.
+  - **Racing sounds:** fly-bys when cars sweep past the TV and pit-lane cameras, an overtake whoosh when you pass or get passed (and for passes near the car on screen), and the whole field roaring away at lights out.
   - **Recorded audio (made with ElevenLabs):** a two-minute menu playlist (four clips that crossfade into each other) and podium music, crowd and rain ambience, crashes, gravel spray, pit-stop wheel guns, and a race engineer who speaks over team radio: 40 calls covering pit stops, safety car and VSC, flags, rain, overtakes, tyres, fuel, track limits, damage, punctures, qualifying, last lap, fastest lap and your result, with alternate takes so it doesn't repeat itself. Music, voice and effects each have a volume slider, and the voice can be switched off. Files are in `sounds/`, with `sounds/pack.js` as a fallback for hosts that don't serve .mp3.
 - **Tracks:**
   - **Tarmac:** finer and darker, with stone chips and patches of wear instead of bright speckle.
