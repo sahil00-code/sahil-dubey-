@@ -12,6 +12,13 @@
     'vo_box2', 'vo_sc2', 'vo_win2', 'vo_podium2', 'vo_finish2', 'vo_points', 'vo_overtake', 'vo_overtake2', 'vo_lost', 'vo_pitdone', 'vo_tyres', 'vo_fuel', 'vo_puncture',
     'vo_out', 'vo_lights', 'vo_formation', 'vo_vsc', 'vo_scin', 'vo_limits', 'vo_pole', 'vo_quali', 'vo_dry', 'vo_mandatory', 'vo_wall', 'vo_fastest2', 'vo_last2'];
 
+  // the player's driver answering the engineer
+  const DR = { box: ['box', 'box2'], sc: ['sc'], red: ['red'], yellow: ['yellow'], vsc: ['vsc'], rain: ['rain'], blue: ['blue'], penalty: ['penalty', 'penalty2'], fastest: ['fastest'],
+    overtake: ['overtake', 'overtake2'], lost: ['lost', 'lost2'], pitdone: ['pitdone'], tyres: ['tyres', 'tyres2'], fuel: ['fuel'], limits: ['limits'], wall: ['wall'], damage: ['damage'],
+    puncture: ['puncture'], out: ['out'], win: ['win', 'win2'], podium: ['podium'], points: ['points'], finish: ['finish'], pole: ['pole'], quali: ['quali'], last: ['last'], mandatory: ['mandatory'], formation: ['formation'] };
+  const DR_ALWAYS = { win: 1, podium: 1, pole: 1, out: 1, puncture: 1, penalty: 1, overtake: 1, damage: 1 };
+  NAMES.push(...[...new Set([].concat(...Object.values(DR)))].map((k) => 'dr_' + k));
+
   const CODES = [].concat(...(PW.TEAMS || []).map((t) => t.drivers.map((d) => d[1])));
   const TAILS = ['lead', 'through', 'out', 'wins', 'pits', 'fastest', 'puncture', 'penalty', 'crash'];
   NAMES.push(...CODES.map((c) => 'cn_' + c), ...CODES.map((c) => 'cw_' + c), ...CODES.map((c) => 'cl_' + c), ...TAILS.map((k) => 'ct_' + k));
@@ -128,14 +135,23 @@
     if (SN.queue.length < 2) SN.queue.push(key);
     SN.next();
   };
+  const reply = (key) => { // the driver's answer, if there is one and they feel like talking
+    if (PW.Settings && PW.Settings.get('driverRadio') === false) return null;
+    const v = (DR[key] || []).filter((k) => SN.buf['dr_' + k]);
+    if (!v.length || (!DR_ALWAYS[key] && Math.random() > 0.6)) return null;
+    return 'dr_' + v[Math.floor(Math.random() * v.length)];
+  };
   SN.next = function () {
     if (SN.speaking || !SN.queue.length) return;
-    const key = pick(SN.queue.shift()), b = key && SN.buf['vo_' + key];
-    if (!key) return SN.next();
+    const item = SN.queue.shift(), drv = item.startsWith('dr_');
+    const v = drv ? null : pick(item), name = drv ? item : v && 'vo_' + v, b = name && SN.buf[name];
+    if (!b) return SN.next();
+    const ans = drv ? null : reply(item);
+    if (ans) SN.queue.unshift(ans); // answers come straight after, before anything else queued
     SN.speaking = true; SN.duck = 0.45;
-    SN.play('radio', 0.35, { to: SN.radioIn });
-    const s = SN.play('vo_' + key, 1.5, { to: SN.radioIn, delay: 0.12 });
-    const done = () => { SN.play('radio', 0.25, { to: SN.radioIn }); SN.speaking = false; SN.duck = 1; setTimeout(() => SN.next(), 350); };
+    SN.play('radio', drv ? 0.45 : 0.35, { to: SN.radioIn, rate: drv ? 1.12 : 1 });
+    const s = SN.play(name, drv ? 1.35 : 1.5, { to: SN.radioIn, delay: 0.12 });
+    const done = () => { SN.play('radio', 0.25, { to: SN.radioIn }); SN.speaking = false; SN.duck = 1; setTimeout(() => SN.next(), ans ? 450 : 350); };
     if (s) s.onended = done; else setTimeout(done, ((b && b.duration) || 2) * 1000 + 150);
   };
 

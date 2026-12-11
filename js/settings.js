@@ -5,7 +5,7 @@
     assist: 'medium', autoReplay: true, oracleAuto: true, quali: 'lap', penalties: true, damage: 'full', era: '2026', practice: false, formation: false, mirror: true, tiltSens: 22,
     control: 'auto', steer: 100, accel: 50, brake: 50,
     quality: 'high', carModel: 'real', menuBg: '3d', driveCam: 'chase', fov: 56, motionBlur: true, lensRain: true, racingLine: true, sparks: true, cinematic: true, sunRays: true, sharpen: true,
-    master: 80, engine: 80, fx: 80, music: 60, voice: 90, comm: 85, engineerVoice: true, commentary: true, muted: false,
+    master: 80, engine: 80, fx: 80, music: 60, voice: 90, comm: 85, engineerVoice: true, driverRadio: true, commentary: true, muted: false,
     units: 'kmh', hudScale: 100, minimap: true, tower: true, radioBubbles: true,
   };
   const S = (PW.Settings = { data: { ...DEFAULTS } });
@@ -85,6 +85,7 @@
       sl('master', 'Master volume', 0, 100, '', '%'), sl('engine', 'Engine volume', 0, 100, '', '%'), sl('fx', 'Effects volume', 0, 100, 'Crowd, rain, crashes, wheel guns and beeps.', '%'),
       sl('music', 'Music volume', 0, 100, 'Menu theme and podium music.', '%'), sl('voice', 'Race engineer voice', 0, 100, 'Spoken team radio calls.', '%'),
       tog('engineerVoice', 'Race engineer speaks', 'Box calls, flags, last lap and results read out over the radio.'),
+      tog('driverRadio', 'Driver replies', 'Your driver answers the engineer over the radio.'),
       sl('comm', 'Commentator volume', 0, 100, 'The TV commentator: loudest on the TV and helicopter cameras.', '%'),
       tog('commentary', 'TV commentator', 'Calls the start, overtakes, crashes, safety cars, pit stops and the finish.'),
       tog('muted', 'Mute all sound'),
