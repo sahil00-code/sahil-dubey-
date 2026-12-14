@@ -121,6 +121,9 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 - **Cinematic colour grade:** teal shadows, warm highlights, crushed blacks and a gentle S-curve, with extra warmth at golden hour and dusk. Applied to races, replays and the garage, and can be switched off in Options → Video.
 - **Smoky garage:** a darker hall with drifting haze, aluminium truss towers with neon tubes and stronger bloom, to match the key art.
 - **Car materials:** glossier clearcoated paint, lacquered 2×2 twill carbon weave and a faint sheen on the slicks.
+- **Performance:**
+  - **Lighter rendering:** distant trees and forests skip the shadow pass and use lighter crowns. The pit building's sections are instanced, each grandstand's columns and side walls are merged, and the car decals share one atlas. Together that cut triangles per frame by about 40% and draw calls by about 30%.
+  - **Dynamic resolution:** when frames run slow for more than a second or so, the game renders fewer pixels (down to 60%) to keep the motion smooth, and steps back up once there's headroom.
 - **Grandstands and buildings:**
   - **Grandstands:** a raked bowl of seats with aisles. Fans of the same team sit together, the rest wear everyday colours, and the back rows sit in the roof's shade. Concrete side walls step up with the rake, and the front has an advertising wall with a glass balustrade. The cantilevered roof hangs from tall back columns on tie rods, with a sponsor fascia along its front edge.
   - **Pit building:** a canopy over the garages, a glass balustrade on the terrace, fins on the glazed hospitality floor and plant on the roof.

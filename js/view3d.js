@@ -71,6 +71,7 @@
     const Q = QUALITY[q] || QUALITY.high, r = V.renderer;
     V.quality = QUALITY[q] ? q : 'high'; V.Q = Q;
     try { localStorage.setItem('pitwall.quality', V.quality); } catch (e) { /* storage blocked */ }
+    V.resScale = 1; V.slowT = V.fastT = 0;
     r.setPixelRatio(Math.min(Q.pr, window.devicePixelRatio || 1));
     if (V.post) { V.post.dispose(); V.post = null; }
     if (Q.post) {
@@ -442,6 +443,8 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
     const bLen = pLen * 0.72, nSeg = Math.max(4, Math.ceil(bLen / 9)), segL = bLen / nSeg, s0b = pIn + pLen * 0.14;
     const segGeo = [new T.BoxGeometry(segL * 1.12, 9, 16), new T.BoxGeometry(segL * 1.12, 4.5, 15), new T.BoxGeometry(segL * 1.16, 0.5, 18)];
     const built = new Set();
+    // the building's sections are instanced: three draw calls however long the pit straight is
+    const pitSeg = [[segGeo[0], [pitFacade, pitFacade, facade, facade, pitFacade, pitFacade]], [segGeo[1], glass], [segGeo[2], facade]].map(([g, m], j) => { const im = new T.InstancedMesh(g, m, nSeg); im.count = 0; im.castShadow = j < 2; im.receiveShadow = j === 0; return im; });
     const pitIM = (geo, mat) => { const im = new T.InstancedMesh(geo, mat, nSeg * 3); im.count = 0; return im; };
     const pitX = {
       canopy: pitIM(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.4, metalness: 0.3 })),
@@ -455,9 +458,7 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       const pb = P(s0b + (i + 0.5) * segL, ps * 40);
       if (!clearOf(pb.x, pb.z, 31)) continue;
       built.add(i);
-      [[segGeo[0], [pitFacade, pitFacade, facade, facade, pitFacade, pitFacade], 4.5], [segGeo[1], glass, 11.2], [segGeo[2], facade, 13.7]].forEach(([g, m, y], j) => {
-        const b = new T.Mesh(g, m); b.position.set(pb.x, y, pb.z); b.rotation.y = -pb.h; b.castShadow = j < 2; b.receiveShadow = j === 0; scene.add(b);
-      });
+      [4.5, 11.2, 13.7].forEach((y, j) => { m4.compose(v3.set(pb.x, y, pb.z), yawQ(pb.h), s3.set(1, 1, 1)); pitSeg[j].setMatrixAt(pitSeg[j].count++, m4); });
       // canopy over the garage fronts, a glass balustrade on the terrace, fins on the glazed floor, roof plant
       const sc = s0b + (i + 0.5) * segL, put = (im, lat, y, sx, sy, sz, dx = 0) => { const q = P(sc + dx, ps * lat); m4.compose(v3.set(q.x, y, q.z), yawQ(q.h), s3.set(sx, sy, sz)); im.setMatrixAt(im.count++, m4); };
       put(pitX.canopy, 30.4, 7.6, segL * 1.12, 0.35, 3.4);
@@ -466,6 +467,7 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       for (const dx of [-segL / 3, 0, segL / 3]) put(pitX.fin, 32.4, 11.2, 0.25, 4.5, 0.6, dx);
       if (i % 2 === 0) put(pitX.plant, 44 + (i % 3) * 2, 14.6, 3 + (i % 4), 1.4, 2.6, (i % 5 - 2) * 1.2);
     }
+    pitSeg.forEach((im) => { im.instanceMatrix.needsUpdate = true; scene.add(im); });
     pitX.all.forEach((im) => { im.instanceMatrix.needsUpdate = true; im.castShadow = true; scene.add(im); });
     for (let gi = 0; gi < nG; gi++) {
       const s = pIn + tr.boxOffset(gi), q = P(s, ps * 31.9);
@@ -540,7 +542,7 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       });
     }
     posts.count = pn; scene.add(posts);
-    const tw = new T.InstancedMesh(new T.CylinderGeometry(0.33, 0.33, 0.26, 12), new T.MeshStandardMaterial({ roughness: 0.85 }), 6000);
+    const tw = new T.InstancedMesh(new T.CylinderGeometry(0.33, 0.33, 0.26, 10), new T.MeshStandardMaterial({ roughness: 0.85 }), 6000);
     let tn = 0;
     for (const cn of tr.corners) {
       if (!cn.slow) continue;
@@ -551,7 +553,7 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
         }
       }
     }
-    tw.count = tn; tw.castShadow = true; scene.add(tw);
+    tw.count = tn; scene.add(tw); // knee-high: not worth a second pass for shadows
 
     // ---- grandstands ----
     const crowdT = Gx.tex(512, 256, (g, w, h) => {
@@ -601,6 +603,12 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
     const fasciaM = new T.MeshStandardMaterial({ map: fasciaT, roughness: 0.5, emissive: 0xffffff, emissiveMap: fasciaT, emissiveIntensity: lit ? 0.5 : 0.05 });
     const railM = new T.MeshStandardMaterial({ color: 0x9aa4b0, metalness: 0.8, roughness: 0.3 });
     const glassRail = new T.MeshStandardMaterial({ color: 0x9fc3d6, transparent: true, opacity: 0.25, roughness: 0.05, metalness: 0.3, side: T.DoubleSide, depthWrite: false });
+    const mergeG = (parts) => { // [geometry, matrix] pairs → one geometry (keeps uvs when every part has them)
+      const gs = parts.map(([g, mx]) => { const n = g.index ? g.toNonIndexed() : g.clone(); n.applyMatrix4(mx); return n; }), withUv = gs.every((g) => g.attributes.uv);
+      const cnt = gs.reduce((a, g) => a + g.attributes.position.count, 0), out = new T.BufferGeometry(), P3 = new Float32Array(cnt * 3), N3 = new Float32Array(cnt * 3), U2 = withUv ? new Float32Array(cnt * 2) : null;
+      let o = 0; for (const g of gs) { P3.set(g.attributes.position.array, o * 3); N3.set(g.attributes.normal.array, o * 3); if (U2) U2.set(g.attributes.uv.array, o * 2); o += g.attributes.position.count; }
+      out.setAttribute('position', new T.BufferAttribute(P3, 3)); out.setAttribute('normal', new T.BufferAttribute(N3, 3)); if (U2) out.setAttribute('uv', new T.BufferAttribute(U2, 2)); return out;
+    };
     const RAKE_D = 16, RAKE_Y0 = 1.8, RAKE_Y1 = 10.6;
     const rakeGeo = (len) => { // the seating surface as one sloped quad, uv in metres-ish (≈50 m of seats per texture)
       const g = new T.BufferGeometry(), x = len / 2;
@@ -631,7 +639,8 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       add(new T.BoxGeometry(len, 1.0, 0.02), glassRail, 0, RAKE_Y0 + 0.5, -0.05, false);
       add(new T.BoxGeometry(len, 0.06, 0.06), railM, 0, RAKE_Y0 + 1.02, -0.05, false);
       // side walls stepping up with the rake, and the back wall
-      [-1, 1].forEach((sd) => add(sideGeo, panelM, sd * (len / 2 + 0.175) + 0.175, 0, 0));
+      const sides = mergeG([-1, 1].map((sd) => [sideGeo, new T.Matrix4().makeTranslation(sd * (len / 2 + 0.175) + 0.175, 0, 0)]));
+      add(sides, panelM, 0, 0, 0);
       const back = add(new T.BoxGeometry(len + 0.7, RAKE_Y1 + 1.1, 0.4), panelM, 0, (RAKE_Y1 + 1.1) / 2, RAKE_D + 0.3);
       back.geometry.attributes.uv.array.forEach((v, k, a) => { a[k] = v * (k % 2 ? 2 : len / 8); });
       // cantilevered roof: columns behind the stand, tie rods to the front edge, a sponsor fascia
@@ -639,14 +648,14 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       const roof = add(new T.BoxGeometry(len + 3, 0.35, roofD), roofM, 0, roofY, RAKE_D - roofD / 2 + 1.2);
       roof.rotation.x = 0.06; // rises towards the track
       add(new T.BoxGeometry(len + 3, 1.3, 0.25), fasciaM, 0, roofY + (roofD / 2) * 0.06 - 0.2, RAKE_D - roofD + 1.2, false);
-      const nCol = Math.max(2, Math.round(len / 18)), colH = roofY + 4;
+      const nCol = Math.max(2, Math.round(len / 18)), colH = roofY + 4, steelParts = [];
       for (let k = 0; k < nCol; k++) {
         const x = (k / (nCol - 1) - 0.5) * (len - 4);
-        add(new T.BoxGeometry(0.7, colH, 0.7), steel, x, colH / 2, RAKE_D + 1.2);
+        steelParts.push([new T.BoxGeometry(0.7, colH, 0.7), new T.Matrix4().makeTranslation(x, colH / 2, RAKE_D + 1.2)]);
         const a = new T.Vector3(x, colH - 0.3, RAKE_D + 1.2), b = new T.Vector3(x, roofY + (roofD / 2) * 0.06 + 0.1, RAKE_D - roofD + 1.6), d = b.clone().sub(a);
-        const tie = add(new T.CylinderGeometry(0.07, 0.07, d.length(), 6), steel, 0, 0, 0, false);
-        tie.position.copy(a).addScaledVector(d, 0.5); tie.quaternion.setFromUnitVectors(upY, d.normalize());
+        steelParts.push([new T.CylinderGeometry(0.07, 0.07, d.length(), 6), new T.Matrix4().compose(a.clone().addScaledVector(d, 0.5), new T.Quaternion().setFromUnitVectors(upY, d.clone().normalize()), new T.Vector3(1, 1, 1))]);
       }
+      add(mergeG(steelParts), steel, 0, 0, 0); // every column and tie rod in one draw call
     });
 
     // ---- bridge over the main straight ----
@@ -706,11 +715,11 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       else { const nn = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); nn[i * 3] = v.x; nn[i * 3 + 1] = v.y; nn[i * 3 + 2] = v.z; } g.setAttribute('normal', new T.BufferAttribute(nn, 3)); } // smooth, like a sphere
       return g;
     };
-    const leafG = pine ? lumpy(new T.ConeGeometry(3.6, 12, 12, 3), 0.08) : lumpy(new T.IcosahedronGeometry(4.2, 3), 0.16);
+    const leafG = pine ? lumpy(new T.ConeGeometry(3.6, 12, 12, 3), 0.08) : lumpy(new T.IcosahedronGeometry(4.2, 2), 0.16); // trees stand ≥ 90 m off the track: 180 faces is plenty
     const leafM = new T.MeshStandardMaterial({ roughness: 0.9, flatShading: false, envMapIntensity: 0.5 });
-    const tl = new T.InstancedMesh(leafG, leafM, treeN), tk = new T.InstancedMesh(new T.CylinderGeometry(0.35, 0.55, 4, 6), new T.MeshStandardMaterial({ color: 0x4a3426, roughness: 1 }), treeN);
+    const tl = new T.InstancedMesh(leafG, leafM, treeN), tk = new T.InstancedMesh(new T.CylinderGeometry(0.35, 0.55, 4, 5, 1, true), new T.MeshStandardMaterial({ color: 0x4a3426, roughness: 1 }), treeN);
     const tl2 = pine ? new T.InstancedMesh(new T.ConeGeometry(2.8, 8, 8), leafM, treeN) : null;
-    tl.castShadow = true;
+    tl.castShadow = false; // far from the track, so their shadows never reach it: skip the shadow pass
     let n = 0, tries = 0;
     while (n < treeN && tries < 40000) {
       tries++;
@@ -728,7 +737,7 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       n++;
     }
     tl.count = tk.count = n;
-    if (tl2) { tl2.count = n; tl2.castShadow = true; scene.add(tl2); }
+    if (tl2) { tl2.count = n; scene.add(tl2); }
     scene.add(tl); scene.add(tk);
 
     const hillM = new T.MeshStandardMaterial({ color: night ? 0x0c1322 : TH.hills, roughness: 1, flatShading: true, envMapIntensity: 0.35 });
@@ -972,10 +981,10 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       // forests: dense, irregular woods of mixed sizes instead of single trees dotted about
       if (!desert) {
         const lowQ = V.quality === 'low', FN = lowQ ? 1100 : 2600; // forest canopies are lighter meshes than the hero trees
-        const fG = pine ? leafG : lumpy(new T.IcosahedronGeometry(4.2, 2), 0.16);
+        const fG = pine ? leafG : lumpy(new T.IcosahedronGeometry(4.2, 1), 0.16); // distant forest: 80 faces a crown
         const fl = new T.InstancedMesh(fG, leafM, FN), ft = new T.InstancedMesh(tk.geometry, tk.material, FN);
         const fl2 = pine ? new T.InstancedMesh(tl2.geometry, leafM, FN) : null;
-        fl.castShadow = true; let fn = 0;
+        let fn = 0;
         for (let c = 0; c < 60 && fn < FN; c++) {
           let cx0 = 0, cz0 = 0, ok = false;
           for (let t = 0; t < 60 && !ok; t++) { cx0 = (rnd() - 0.5) * (gw - 700); cz0 = (rnd() - 0.5) * (gh - 700); ok = free(cx0, cz0) && !(TH.sea && cz0 > seaZ - 80); }
@@ -996,11 +1005,11 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
             m4.compose(v3.set(x, 2 * hs, z), qn.identity(), s3.set(k0, hs, k0)); ft.setMatrixAt(fn, m4); fn++;
           }
         }
-        fl.count = ft.count = fn; scene.add(fl, ft); if (fl2) { fl2.count = fn; fl2.castShadow = true; scene.add(fl2); }
+        fl.count = ft.count = fn; scene.add(fl, ft); if (fl2) { fl2.count = fn; scene.add(fl2); }
         // poplars and cypresses: tall, narrow trees in rows along field edges and in the woods
         if (!pine) {
           const PN = lowQ ? 200 : 500, pg = lumpy(new T.IcosahedronGeometry(1, 1), 0.12).scale(2.1, 9, 2.1);
-          const pop = new T.InstancedMesh(pg, leafM, PN); pop.castShadow = true; let pn = 0;
+          const pop = new T.InstancedMesh(pg, leafM, PN); let pn = 0;
           for (let r0 = 0; r0 < 40 && pn < PN; r0++) {
             let x0 = (rnd() - 0.5) * (gw - 800), z0 = (rnd() - 0.5) * (gh - 800); const h0 = rnd() * Math.PI, n0 = 8 + ((rnd() * 14) | 0);
             for (let k = 0; k < n0 && pn < PN; k++) {
@@ -1028,7 +1037,7 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
             bush.setColorAt(bn, foliage(col.set(bc[(rnd() * bc.length) | 0]).offsetHSL(0, -0.1, -0.06 + rnd() * 0.06))); bn++;
           }
         }
-        bush.count = bn; bush.castShadow = true; scene.add(bush);
+        bush.count = bn; scene.add(bush);
       }
       // palms: at desert venues and along tropical and Mediterranean shores
       if ((desert && !pine) || (coastal && /miami|singapore|abudhabi|jeddah|monaco|baku|porto/.test(race.def.id || ''))) {
@@ -1316,6 +1325,17 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       return true;
     });
     if (!race || !V.scene) return null;
+    // dynamic resolution: when frames run slow for a while, render fewer pixels (down to 60%) so the
+    // motion stays smooth; step back up once there is headroom again. Pauses and hitches are ignored.
+    if (!paused && dtReal > 0 && dtReal < 0.25) {
+      V.ftAvg = (V.ftAvg || 1 / 60) * 0.95 + dtReal * 0.05;
+      if (V.ftAvg > 1 / 45) { V.slowT += dtReal; V.fastT = 0; } else if (V.ftAvg < 1 / 57) { V.fastT += dtReal; V.slowT = 0; } else V.slowT = V.fastT = 0;
+      const want = V.slowT > 1.5 ? Math.max(0.6, V.resScale - 0.1) : V.fastT > 5 ? Math.min(1, V.resScale + 0.1) : V.resScale;
+      if (want !== V.resScale) {
+        V.resScale = want; V.slowT = V.fastT = 0; V.ftAvg = 1 / 52;
+        V.renderer.setPixelRatio(Math.min(V.Q.pr, window.devicePixelRatio || 1) * want); V.resize();
+      }
+    }
     const tr = race.track, L = tr.L, w = race.wx.w, rain = race.wx.rain;
     const green = race.flag === 'green', drsOn = green;
     const hdr = V.post ? 1 : 0, camP = V.camera.position, detailD = V.Q.detail, pDt = paused ? 0 : dtReal;
