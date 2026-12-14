@@ -18,6 +18,21 @@
     puncture: ['puncture'], out: ['out'], win: ['win', 'win2'], podium: ['podium'], points: ['points'], finish: ['finish'], pole: ['pole'], quali: ['quali'], last: ['last'], mandatory: ['mandatory'], formation: ['formation'] };
   const DR_ALWAYS = { win: 1, podium: 1, pole: 1, out: 1, puncture: 1, penalty: 1, overtake: 1, damage: 1 };
   NAMES.push(...[...new Set([].concat(...Object.values(DR)))].map((k) => 'dr_' + k));
+  // Every seat on the grid has its own driver voice (in career mode you inherit the voice of the
+  // seat you take). Voices listed in RECORDED have their own clips (dr_<voice>_<key>, the 22 CORE
+  // replies); the rest use the base driver recording with their own pitch and radio sound.
+  // There are 13 voices for 20 seats, so seats 13-19 share a voice with a driver from another
+  // team, pitched apart.
+  const RECORDED = [];
+  const CORE = ['box', 'sc', 'rain', 'penalty', 'fastest', 'overtake', 'lost', 'pitdone', 'tyres', 'fuel', 'limits', 'wall', 'damage', 'puncture', 'out', 'win', 'podium', 'points', 'finish', 'pole', 'quali', 'last'];
+  const SEAT_VOICE = ['will', 'roger', 'george', 'callum', 'brian', 'chris', 'eric', 'harry', 'adam', 'bill', 'antoni', 'arnold', 'river', 'will', 'roger', 'george', 'callum', 'brian', 'chris', 'eric'];
+  const SEAT_RATE = [1.0, 0.9, 1.08, 0.94, 1.12, 0.97, 0.88, 1.05, 1.1, 0.92, 1.03, 0.86, 0.95, 1.13, 0.89, 1.06, 0.99, 1.11, 0.91, 1.04];
+  NAMES.push(...[].concat(...RECORDED.map((v) => CORE.map((k) => 'dr_' + v + '_' + k))));
+  SN.driverVoice = function (seat) { // what a seat sounds like: which clips, how fast, what radio
+    const i = ((seat | 0) % 20 + 20) % 20, v = SEAT_VOICE[i], own = v !== 'will' && RECORDED.includes(v);
+    const rate = own ? (i >= 13 ? (i % 2 ? 0.95 : 1.05) : 1) : SEAT_RATE[i];
+    return { voice: own ? v : 'will', rate, hp: 300 + ((i * 7) % 20) * 12, lp: 2800 + ((i * 11) % 20) * 50, grit: 1.4 + ((i * 3) % 10) * 0.1 };
+  };
 
   const CODES = [].concat(...(PW.TEAMS || []).map((t) => t.drivers.map((d) => d[1])));
   const TAILS = ['lead', 'through', 'out', 'wins', 'pits', 'fastest', 'puncture', 'penalty', 'crash'];
@@ -61,6 +76,7 @@
     const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 3400;
     const sh = c.createWaveShaper(), cv = new Float32Array(512); for (let i = 0; i < 512; i++) { const x = (i / 511) * 2 - 1; cv[i] = Math.tanh(x * 1.8); } sh.curve = cv;
     SN.radioIn = c.createGain(); SN.radioIn.gain.value = 1.6; SN.radioIn.connect(hp); hp.connect(sh); sh.connect(lp); lp.connect(SN.vo);
+    SN.rHP = hp; SN.rLP = lp; SN.rSH = sh; SN.rCurves = {};
     SN.cmBus = c.createGain(); SN.cmBus.connect(A.master); // the TV commentator: clean, not through the radio
     SN.duck = 1;
     SN.bus = true; SN.vols(); SN.load();
@@ -135,24 +151,35 @@
     if (SN.queue.length < 2) SN.queue.push(key);
     SN.next();
   };
-  const reply = (key) => { // the driver's answer, if there is one and they feel like talking
+  const reply = (key) => { // the player's driver answers, if they have a line for it and feel like talking
     if (PW.Settings && PW.Settings.get('driverRadio') === false) return null;
-    const v = (DR[key] || []).filter((k) => SN.buf['dr_' + k]);
+    const P = UI.race && UI.race.player, dv = SN.driverVoice(P ? P.id : 0);
+    const v = dv.voice === 'will' ? (DR[key] || []).filter((k) => SN.buf['dr_' + k]).map((k) => 'dr_' + k)
+      : CORE.includes(key) && SN.buf['dr_' + dv.voice + '_' + key] ? ['dr_' + dv.voice + '_' + key] : [];
     if (!v.length || (!DR_ALWAYS[key] && Math.random() > 0.6)) return null;
-    return 'dr_' + v[Math.floor(Math.random() * v.length)];
+    return { dr: v[Math.floor(Math.random() * v.length)], ...dv };
+  };
+  SN.radioTone = function (d) { // each driver's radio sounds a little different; the engineer's is the reference
+    if (!SN.rHP) return;
+    const hp = d ? d.hp : 380, lp = d ? d.lp : 3400, g = d ? d.grit : 1.8, t = A.ctx.currentTime;
+    SN.rHP.frequency.setValueAtTime(hp, t); SN.rLP.frequency.setValueAtTime(lp, t);
+    const key = g.toFixed(1);
+    if (!SN.rCurves[key]) { const cv = new Float32Array(512); for (let i = 0; i < 512; i++) { const x = (i / 511) * 2 - 1; cv[i] = Math.tanh(x * g); } SN.rCurves[key] = cv; }
+    SN.rSH.curve = SN.rCurves[key];
   };
   SN.next = function () {
     if (SN.speaking || !SN.queue.length) return;
-    const item = SN.queue.shift(), drv = item.startsWith('dr_');
-    const v = drv ? null : pick(item), name = drv ? item : v && 'vo_' + v, b = name && SN.buf[name];
+    const item = SN.queue.shift(), drv = typeof item === 'object' ? item : null;
+    const v = drv ? null : pick(item), name = drv ? drv.dr : v && 'vo_' + v, b = name && SN.buf[name];
     if (!b) return SN.next();
     const ans = drv ? null : reply(item);
     if (ans) SN.queue.unshift(ans); // answers come straight after, before anything else queued
     SN.speaking = true; SN.duck = 0.45;
     SN.play('radio', drv ? 0.45 : 0.35, { to: SN.radioIn, rate: drv ? 1.12 : 1 });
-    const s = SN.play(name, drv ? 1.35 : 1.5, { to: SN.radioIn, delay: 0.12 });
+    SN.radioTone(drv);
+    const s = SN.play(name, drv ? 1.35 : 1.5, { to: SN.radioIn, delay: 0.12, rate: drv ? drv.rate : 1 });
     const done = () => { SN.play('radio', 0.25, { to: SN.radioIn }); SN.speaking = false; SN.duck = 1; setTimeout(() => SN.next(), ans ? 450 : 350); };
-    if (s) s.onended = done; else setTimeout(done, ((b && b.duration) || 2) * 1000 + 150);
+    if (s) s.onended = done; else setTimeout(done, ((b && b.duration) || 2) / (drv ? drv.rate : 1) * 1000 + 150);
   };
 
   // what race control and the pit wall say decides what you hear
