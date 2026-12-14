@@ -242,7 +242,11 @@
     const paveM = new T.MeshStandardMaterial({ map: asph.map, normalMap: asph.normal, roughnessMap: asph.rough, color: 0x83868b, roughness: 1, envMapIntensity: 0.35, side: T.DoubleSide });
     ribbon(0, Lm, 6, 8.6, 10.4, 0.03, 0.03, paveM, 14); ribbon(0, Lm, 6, -10.4, -8.6, 0.03, 0.03, paveM, 14);
     const gravelM = new T.MeshStandardMaterial({ map: Gx.gravel(), roughness: 1, side: T.DoubleSide, envMapIntensity: 0.4 });
-    const stripeT = Gx.tex(64, 64, (g) => { const c = ['#2f5fa6', '#8f9bab', '#b8202e', '#8f9bab']; for (let i = 0; i < 4; i++) { g.fillStyle = c[i]; g.fillRect(i * 16, 0, 16, 64); } });
+    const stripeT = Gx.tex(256, 256, (g, w, h) => { // painted run-off, weathered, dusty and streaked with rubber from cars running wide
+      const c = ['#2a5594', '#7f8894', '#a51f2b', '#7f8894']; for (let i = 0; i < 4; i++) { g.fillStyle = c[i]; g.fillRect(i * 64, 0, 64, h); }
+      for (let i = 0; i < 5000; i++) { g.fillStyle = Gx.rnd() < 0.6 ? `rgba(40,36,32,${Gx.rnd() * 0.25})` : `rgba(220,214,200,${Gx.rnd() * 0.12})`; g.fillRect(Gx.rnd() * w, Gx.rnd() * h, 1 + Gx.rnd() * 3, 1 + Gx.rnd() * 3); }
+      for (let i = 0; i < 6; i++) { const x = Gx.rnd() * w; g.strokeStyle = `rgba(10,10,10,${0.12 + Gx.rnd() * 0.2})`; g.lineWidth = 3 + Gx.rnd() * 4; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + 30, h * 0.3, x - 30, h * 0.7, x + (Gx.rnd() - 0.5) * 60, h); g.stroke(); }
+    });
     const paintM = new T.MeshStandardMaterial({ map: stripeT, roughness: 0.7, side: T.DoubleSide });
     const turfM = new T.MeshStandardMaterial({ color: new T.Color(0x2b6e3e).convertSRGBToLinear(), normalMap: gr.normal, roughness: 0.9, envMapIntensity: 0.4, side: T.DoubleSide }); // astroturf, a deeper green than the grass
     // mown verges: bands across the track direction, like a freshly cut circuit
@@ -252,7 +256,17 @@
       for (let i = 0; i < 2600; i++) { g.fillStyle = Gx.rnd() < 0.5 ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.07)'; g.fillRect(Gx.rnd() * w, Gx.rnd() * h, 1, 2); }
     });
     const mowM = new T.MeshStandardMaterial({ map: mowT, normalMap: gr.normal, normalScale: new T.Vector2(0.5, 0.5), roughness: 0.95, envMapIntensity: 0.5, side: T.DoubleSide, color: night ? 0x8a9a88 : 0xffffff });
-    mowM.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), diffuseColor.rgb, 0.66) * 0.84;'); };
+    // verges: mottled, with sun-dried patches, instead of one flat strip of colour
+    mowM.onBeforeCompile = (sh) => {
+      sh.uniforms.vgMacro = { value: macro };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform sampler2D vgMacro;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+  vec2 vp = vec2(vUv.x * 16.0, vUv.y * 6.8);
+  float vm = texture2D(vgMacro, vp / vec2(70.0, 30.0)).r, vd = smoothstep(0.6, 0.75, texture2D(vgMacro, vp / vec2(23.0, 11.0) + 0.43).r);
+  diffuseColor.rgb *= 0.8 + 0.32 * vm;
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.4))) * vec3(1.35, 1.2, 0.7), vd * 0.55);
+  diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), diffuseColor.rgb, 0.66) * 0.84;`);
+    };
     ribbon(0, Lm, 4, 10.4, 17.2, 0.02, 0.02, mowM, 16); ribbon(0, Lm, 4, -17.2, -10.4, 0.02, 0.02, mowM, 16); // inside the barriers only, so they never reach a neighbouring stretch of track
     tr.corners.forEach((cn, i) => {
       const out = -Math.sign(cn.dir || 1), slow = cn.minV < 0.55 * tr.vmax, y = 0.036 + (i % 5) * 0.002;
@@ -263,6 +277,27 @@
 
     // ---- racing surface ----
     V.trackMat = new T.MeshStandardMaterial({ map: asph.map, normalMap: asph.normal, roughnessMap: asph.rough, normalScale: new T.Vector2(0.7, 0.7), roughness: 1, side: T.DoubleSide });
+    // Real tarmac is never one flat grey. The shader works in metres along and across the road (the
+    // ribbon's uv): broad lighter and darker stretches, the odd strip of fresh black repair, tar-sealed
+    // cracks, and dusty, slightly paler edges where the cars don't run.
+    V.trackMat.onBeforeCompile = (sh) => {
+      sh.uniforms.trkMacro = { value: macro };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_pars_fragment>', `#include <map_pars_fragment>
+uniform sampler2D trkMacro;
+float trkH(float n) { return fract(sin(n * 12.9898) * 43758.5453); }
+float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, x) * (1.0 - smoothstep(b - 0.06, b + 0.06, x)); }`)
+        .replace('#include <map_fragment>', `#include <map_fragment>
+  vec2 tp = vec2(vUv.x * 14.0, vUv.y * 14.4 - 7.2);
+  float tMac = texture2D(trkMacro, tp / vec2(240.0, 120.0)).r, tMac2 = texture2D(trkMacro, tp / vec2(37.0, 19.0) + 0.37).r;
+  float cell = floor(tp.x / 43.0), cx = tp.x - cell * 43.0, h1 = trkH(cell), h2 = trkH(cell + 7.1), h3 = trkH(cell + 3.3);
+  float tPatch = h1 > 0.55 ? trkBox(cx, 3.0 + h2 * 10.0, 14.0 + h2 * 10.0 + h3 * 16.0) * trkBox(tp.y, -7.3 + h3 * 7.0, -7.3 + h3 * 7.0 + 2.6 + h2 * 5.0) : 0.0;
+  float tCrack = 1.0 - smoothstep(0.0, 0.006, abs(texture2D(trkMacro, tp / vec2(11.0, 8.0) + 0.61).r - 0.55));
+  tCrack *= step(0.66, texture2D(trkMacro, tp / vec2(90.0, 37.0) + 0.21).r) * (1.0 - tPatch);
+  float tEdge = smoothstep(4.6, 7.0, abs(tp.y));
+  diffuseColor.rgb *= (0.8 + 0.34 * tMac + 0.14 * (tMac2 - 0.5)) * mix(1.0, 0.56, tPatch) * mix(1.0, 0.62, tCrack);
+  diffuseColor.rgb *= mix(vec3(1.02, 1.0, 0.96), vec3(1.2, 1.15, 1.05), tEdge * 0.75);`)
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor *= mix(1.0, 0.8, max(tPatch, tCrack));');
+    };
     ribbon(0, Lm, 3, -7.2, 7.2, 0.05, 0.05, V.trackMat, 14);
     // banked bends: an embankment from the outside barrier back down to the ground
     if (tr.banked) {
@@ -277,7 +312,12 @@
     }
     const rubM = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.2, depthWrite: false, side: T.DoubleSide });
     ribbon(0, Lm, 4, (s) => lineLat(tr, s) - 1.3, (s) => lineLat(tr, s) + 1.3, 0.056, 0.056, rubM, 20, { receive: false, order: 1 });
-    const skidM = new T.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.32, depthWrite: false, side: T.DoubleSide });
+    // skid marks: rubber laid in streaks with feathered edges, not solid black strips
+    const skidA = Gx.tex(256, 32, (g, w, h) => {
+      g.fillStyle = '#000'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 900; i++) { const y = 4 + Gx.rnd() * (h - 8), e = 1 - Math.abs(y / h - 0.5) * 2, v = (60 + Gx.rnd() * 195) * e | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(Gx.rnd() * w, y, 6 + Gx.rnd() * 60, 1 + Gx.rnd()); }
+    }, { srgb: false });
+    const skidM = new T.MeshBasicMaterial({ color: 0x000000, alphaMap: skidA, transparent: true, opacity: 0.55, depthWrite: false, side: T.DoubleSide });
     for (let i = 0; i < tr.K; i += 12) {
       if (tr.v[(i + 10) % tr.K] < tr.v[i] - 1.5) {
         for (let k = 0; k < 3; k++) {
@@ -288,8 +328,15 @@
     }
     const lineM = new T.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.6, side: T.DoubleSide });
     ribbon(0, Lm, 6, 6.95, 7.2, 0.058, 0.058, lineM); ribbon(0, Lm, 6, -7.2, -6.95, 0.058, 0.058, lineM);
-    const kerbT = Gx.tex(64, 16, (g) => { g.fillStyle = '#d8141a'; g.fillRect(0, 0, 32, 16); g.fillStyle = '#f4f4f4'; g.fillRect(32, 0, 32, 16); });
-    const kerbM = new T.MeshStandardMaterial({ map: kerbT, roughness: 0.55, side: T.DoubleSide });
+    // kerbs: painted blocks, scuffed and smeared with rubber where the cars ride them, with the ribs moulded in
+    const kerbT = Gx.tex(256, 64, (g, w, h) => {
+      g.fillStyle = '#c8141a'; g.fillRect(0, 0, w / 2, h); g.fillStyle = '#ecebe6'; g.fillRect(w / 2, 0, w / 2, h);
+      for (let i = 0; i < 1400; i++) { const a = Gx.rnd() * 0.22; g.fillStyle = `rgba(30,26,22,${a})`; g.fillRect(Gx.rnd() * w, Gx.rnd() * h, 1 + Gx.rnd() * 3, 1 + Gx.rnd() * 2); }
+      for (let i = 0; i < 26; i++) { const y = Gx.rnd() * h; g.strokeStyle = `rgba(12,12,12,${0.15 + Gx.rnd() * 0.3})`; g.lineWidth = 2 + Gx.rnd() * 5; g.beginPath(); g.moveTo(Gx.rnd() * w, y); g.lineTo(Gx.rnd() * w, y + (Gx.rnd() - 0.5) * 14); g.stroke(); }
+      const e = g.createLinearGradient(0, 0, 0, h); e.addColorStop(0, 'rgba(40,36,30,0.35)'); e.addColorStop(0.15, 'rgba(0,0,0,0)'); e.addColorStop(0.85, 'rgba(0,0,0,0)'); e.addColorStop(1, 'rgba(40,36,30,0.35)'); g.fillStyle = e; g.fillRect(0, 0, w, h);
+    });
+    const kerbN = Gx.tex(64, 8, (g, w, h) => { for (let x = 0; x < w; x++) { const d = Math.sin((x / w) * Math.PI * 8); g.fillStyle = `rgb(${128 + d * 90 | 0},128,255)`; g.fillRect(x, 0, 1, h); } }, { srgb: false });
+    const kerbM = new T.MeshStandardMaterial({ map: kerbT, normalMap: kerbN, normalScale: new T.Vector2(0.6, 0.6), roughness: 0.6, envMapIntensity: 0.6, side: T.DoubleSide });
     let i0 = -1;
     for (let i = 0; i <= tr.K; i++) {
       const on = i < tr.K && Math.abs(tr.kap[i]) > 1 / 150;
@@ -394,19 +441,34 @@
     };
     const bLen = pLen * 0.72, nSeg = Math.max(4, Math.ceil(bLen / 9)), segL = bLen / nSeg, s0b = pIn + pLen * 0.14;
     const segGeo = [new T.BoxGeometry(segL * 1.12, 9, 16), new T.BoxGeometry(segL * 1.12, 4.5, 15), new T.BoxGeometry(segL * 1.16, 0.5, 18)];
+    const built = new Set();
     for (let i = 0; i < nSeg; i++) {
       const pb = P(s0b + (i + 0.5) * segL, ps * 40);
       if (!clearOf(pb.x, pb.z, 31)) continue;
+      built.add(i);
       [[segGeo[0], [pitFacade, pitFacade, facade, facade, pitFacade, pitFacade], 4.5], [segGeo[1], glass, 11.2], [segGeo[2], facade, 13.7]].forEach(([g, m, y], j) => {
         const b = new T.Mesh(g, m); b.position.set(pb.x, y, pb.z); b.rotation.y = -pb.h; b.castShadow = j < 2; b.receiveShadow = j === 0; scene.add(b);
       });
     }
     for (let gi = 0; gi < nG; gi++) {
       const s = pIn + tr.boxOffset(gi), q = P(s, ps * 31.9);
-      const door = new T.Mesh(new T.PlaneGeometry(gW - 1.2, 5.2), new T.MeshStandardMaterial({ color: 0x111316, emissive: lit ? 0xfff2dd : 0x000000, emissiveIntensity: lit ? 0.6 : 0, roughness: 0.6, side: T.DoubleSide }));
-      door.position.set(q.x, 2.7, q.z); door.rotation.y = -q.h + Math.PI / 2; scene.add(door);
-      const band = new T.Mesh(new T.PlaneGeometry(gW - 0.4, 1.1), new T.MeshStandardMaterial({ color: PW.TEAMS[gi].color, emissive: PW.TEAMS[gi].color, emissiveIntensity: lit ? 0.7 : 0.15, roughness: 0.5, side: T.DoubleSide }));
-      band.position.set(q.x, 6.4, q.z); band.rotation.y = door.rotation.y; scene.add(band);
+      const tm = PW.TEAMS[gi], seg = Math.floor((s - s0b) / segL);
+      const onBuilding = seg >= 0 && seg < nSeg && built.has(seg); // only where that stretch of pit building was built
+      // open garage: back wall in team colours, strip lights, tyre racks and a car-shaped silhouette
+      const inT = Gx.tex(256, 128, (g, w, h) => {
+        g.fillStyle = '#16191e'; g.fillRect(0, 0, w, h);
+        g.fillStyle = tm.color; g.globalAlpha = 0.55; g.fillRect(0, 34, w, 40); g.globalAlpha = 1;
+        g.fillStyle = '#0d0f12'; g.fillRect(0, 74, w, h - 74);
+        g.fillStyle = '#fff8ea'; for (let x = 18; x < w; x += 56) g.fillRect(x, 8, 34, 4);
+        g.fillStyle = '#050607'; for (const x of [10, w - 44]) for (let y = 78; y < 122; y += 11) g.fillRect(x, y, 34, 9);
+        g.fillStyle = '#2a2e34'; g.beginPath(); g.moveTo(w * 0.28, 118); g.lineTo(w * 0.32, 104); g.lineTo(w * 0.62, 100); g.lineTo(w * 0.74, 110); g.lineTo(w * 0.74, 118); g.fill();
+        g.fillStyle = '#ffffff'; g.globalAlpha = 0.85; g.font = '900 italic 22px Titillium Web, Arial'; g.textAlign = 'center'; g.fillText(tm.name.toUpperCase(), w / 2, 62); g.globalAlpha = 1;
+      }, { repeat: false });
+      const door = new T.Mesh(new T.PlaneGeometry(gW - 1.2, 5.2), new T.MeshStandardMaterial({ map: inT, emissive: 0xffffff, emissiveMap: inT, emissiveIntensity: lit ? 0.55 : 0.18, roughness: 0.9, envMapIntensity: 0.05, side: T.DoubleSide }));
+      door.position.set(q.x, 2.7, q.z); door.rotation.y = -q.h + Math.PI / 2; if (onBuilding) scene.add(door);
+      const signT = Gx.tex(256, 32, (g, w, h) => { g.fillStyle = tm.color; g.fillRect(0, 0, w, h); g.fillStyle = (tm.accent && tm.accent !== tm.color) ? tm.accent : '#111'; g.fillRect(0, h - 5, w, 5); g.font = '900 italic 22px Titillium Web, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = new T.Color(tm.color).getHSL({}).l > 0.6 ? '#111' : '#fff'; g.fillText(tm.name.toUpperCase(), w / 2, h / 2 - 2); }, { repeat: false });
+      const band = new T.Mesh(new T.PlaneGeometry(gW - 0.4, 1.1), new T.MeshStandardMaterial({ map: signT, emissive: 0xffffff, emissiveMap: signT, emissiveIntensity: lit ? 0.6 : 0.08, roughness: 0.5, envMapIntensity: 0.4, side: T.DoubleSide }));
+      band.position.set(q.x, 6.4, q.z); band.rotation.y = door.rotation.y; if (onBuilding) scene.add(band);
       const bx = P(s, ps * 24);
       const box = new T.Mesh(new T.PlaneGeometry(gW * 0.6, 4), new T.MeshStandardMaterial({ color: PW.TEAMS[gi].color, roughness: 0.6, transparent: true, opacity: 0.35 }));
       box.position.set(bx.x, 0.06, bx.z); box.rotation.set(-Math.PI / 2, 0, -bx.h); scene.add(box);
@@ -668,7 +730,16 @@
       const spots = (n, gen, need, tries = 400) => { const out = []; for (let t = 0; t < tries && out.length < n; t++) { const c = gen(); if (c && clearOf(c.x, c.z, need)) out.push(c); } return out; };
       const yawM = (x, y, z, h, sx, sy, sz) => m4.compose(v3.set(x, y, z), yawQ(h), s3.set(sx, sy, sz));
       // paddock: rows of team motorhomes behind the pit building, in team colours
-      const homes = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ roughness: 0.45, metalness: 0.15 }), 60);
+      // two-storey hospitality units: tinted glazing, a glass door, chrome trim and roof line (tinted per team)
+      const homeT = Gx.tex(256, 128, (g, w, h) => {
+        g.fillStyle = '#f4f4f4'; g.fillRect(0, 0, w, h);
+        g.fillStyle = '#1a222c'; g.fillRect(6, 14, w - 12, 40); g.fillRect(6, 70, w - 12, 34);
+        g.fillStyle = 'rgba(150,190,220,0.35)'; g.fillRect(6, 14, w - 12, 6); g.fillRect(6, 70, w - 12, 5);
+        g.fillStyle = '#c9ced5'; for (let x = 6; x < w; x += 31) { g.fillRect(x, 14, 3, 40); g.fillRect(x, 70, 3, 34); }
+        g.fillStyle = '#0e1318'; g.fillRect(w * 0.44, 70, w * 0.12, 58); // door
+        g.fillStyle = '#9aa1aa'; g.fillRect(0, 60, w, 4); g.fillRect(0, 0, w, 6); g.fillRect(0, h - 6, w, 6);
+      });
+      const homes = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ map: homeT, roughness: 0.4, metalness: 0.15 }), 60);
       const awn = new T.InstancedMesh(new T.BoxGeometry(1, 0.15, 1), new T.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.6 }), 60);
       let hn = 0;
       for (let i = 0; i < 30 && hn < 60; i++) for (const row of [66, 86]) {
@@ -1258,7 +1329,7 @@
     V.trackMat.roughness = 1 - w * 0.82;
     V.trackMat.metalness = w * 0.35;
     V.trackMat.color.setScalar(1 - w * 0.55);
-    V.trackMat.envMapIntensity = 1 + w * 1.6;
+    V.trackMat.envMapIntensity = 0.75 + w * 1.85; // dry tarmac barely mirrors the (blue) sky
     V.trackMat.normalScale.setScalar(0.7 * (1 - w * 0.8));
     V.updateGlints(race, w, rp);
     if (V.water) { V.water.offset.x += pDt * 0.004; V.water.offset.y += pDt * 0.002; }
