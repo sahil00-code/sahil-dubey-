@@ -142,20 +142,48 @@
 
     // ---- ground ----
     const gw = b.maxx - b.minx + 3400, gh = b.maxy - b.miny + 3400;
-    const gr = Gx.grass(TH.grass[0], TH.grass[1]);
+    const gr = Gx.grass(TH.grass[0], TH.grass[1], false); // no mowing stripes across the whole countryside
     gr.map.repeat.set(gw / 50, gh / 50); gr.normal.repeat.set(gw / 50, gh / 50);
-    const ground = new T.Mesh(new T.PlaneGeometry(gw, gh), new T.MeshStandardMaterial({ map: gr.map, normalMap: gr.normal, normalScale: new T.Vector2(0.6, 0.6), roughness: 0.95, envMapIntensity: 0.5, color: night ? 0x8a9a88 : 0xffffff }));
+    const ground = new T.Mesh(new T.PlaneGeometry(gw, gh, Math.ceil(gw / 60), Math.ceil(gh / 60)), // tiled: one giant quad clipped at the near plane can let the ground poke through the road
+      new T.MeshStandardMaterial({ map: gr.map, normalMap: gr.normal, normalScale: new T.Vector2(0.6, 0.6), roughness: 0.95, envMapIntensity: 0.5, color: night ? 0x8a9a88 : 0xffffff }));
     ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+    // far ground out to the hills and beyond, so the sky never shows through below the horizon
+    const farG = new T.Mesh(new T.RingGeometry(Math.min(gw, gh) * 0.42, 30000, 96, 8), new T.MeshStandardMaterial({ color: new T.Color(TH.grass[1]).convertSRGBToLinear().multiplyScalar(night ? 0.25 : 0.8), roughness: 1, envMapIntensity: 0.3 }));
+    farG.rotation.x = -Math.PI / 2; farG.position.y = -0.4; scene.add(farG); // a ring that never passes under the camera
     // break up the tiling with a big, soft patchwork of lighter and darker turf
     const macro = Gx.tex(256, 256, (g, w, h) => {
       const n = Gx.noise(256, 4, 4, 71), img = g.createImageData(w, h);
       for (let i = 0; i < n.length; i++) { const v = 150 + (n[i] - 0.5) * 150; img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = Math.max(0, Math.min(255, v)); img.data[i * 4 + 3] = 255; }
       g.putImageData(img, 0, 0);
     }, { srgb: false });
+    // farmland: a patchwork of crop fields with hedgerows, kept well clear of the circuit grounds
+    const g0c = new T.Color(TH.grass[0]), arid = g0c.r > g0c.g * 0.98;
+    const fieldT = Gx.tex(1024, 1024, (g, w, h) => {
+      if (arid) return;
+      const px = (x) => (x / gw + 0.5) * w, pz = (z) => (z / gh + 0.5) * h;
+      const crops = TH.snow ? ['#6f8f45', '#5f7f3c', '#7f9a50', '#8a9a5a', '#56763a'] : ['#c8b46a', '#d6c27a', '#7a5e44', '#6f8f45', '#4f7a35', '#a89a5a', '#8c7a52', '#6a8a3e', '#d8c43a'];
+      const ang = rnd() * Math.PI, ca = Math.cos(ang), sa = Math.sin(ang), span = Math.hypot(gw, gh) / 2;
+      g.save(); g.translate(w / 2, h / 2); g.rotate(ang); g.scale(w / gw, h / gh);
+      for (let u = -span; u < span;) { const fw = 90 + rnd() * 220;
+        for (let v = -span; v < span;) { const fh = 70 + rnd() * 260;
+          g.fillStyle = crops[(rnd() * crops.length) | 0]; g.globalAlpha = 0.75 + rnd() * 0.25; g.fillRect(u, v, fw - 3, fh - 3);
+          if (rnd() < 0.5) { g.globalAlpha = 0.12; g.fillStyle = '#000'; for (let r = 0; r < fw; r += 9) g.fillRect(u + r, v, 2, fh - 3); } // tramlines / furrows
+          v += fh; }
+        u += fw; }
+      g.restore(); g.globalAlpha = 1; void ca; void sa;
+      // the circuit's own grounds stay grass: cut the fields away around the track, with a soft edge
+      g.globalCompositeOperation = 'destination-out'; g.lineCap = g.lineJoin = 'round';
+      for (const [wd, a] of [[560, 0.25], [470, 0.5], [400, 1]]) {
+        g.globalAlpha = a; g.lineWidth = wd * w / gw; g.beginPath();
+        for (let k = 0; k < tr.K; k += 6) { const x = px(tr.x[k] - cx), z = pz(tr.y[k] - cy); k ? g.lineTo(x, z) : g.moveTo(x, z); }
+        g.closePath(); g.stroke();
+      }
+      g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+    }, { srgb: false, repeat: false });
     ground.material.onBeforeCompile = (sh) => {
-      sh.uniforms.macroMap = { value: macro }; sh.uniforms.macroK = { value: new T.Vector2(gw / 600, gh / 600) };
-      sh.fragmentShader = sh.fragmentShader.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform sampler2D macroMap; uniform vec2 macroK;')
-        .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= 0.55 + 0.75 * texture2D(macroMap, vUv / vec2(' + (gw / 50).toFixed(3) + ',' + (gh / 50).toFixed(3) + ') * macroK).r;');
+      sh.uniforms.macroMap = { value: macro }; sh.uniforms.fieldMap = { value: fieldT }; sh.uniforms.macroK = { value: new T.Vector2(gw / 600, gh / 600) };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform sampler2D macroMap; uniform sampler2D fieldMap; uniform vec2 macroK;')
+        .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= 0.55 + 0.75 * texture2D(macroMap, vUv / vec2(' + (gw / 50).toFixed(3) + ',' + (gh / 50).toFixed(3) + ') * macroK).r;\n  vec4 fld = texture2D(fieldMap, vUv / vec2(' + (gw / 50).toFixed(3) + ',' + (gh / 50).toFixed(3) + '));\n  diffuseColor.rgb = mix(diffuseColor.rgb, pow(fld.rgb, vec3(2.2)) * (0.7 + 0.6 * texelColor.g / max(0.04, texelColor.g + texelColor.r * 0.2)), fld.a);\n  diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), diffuseColor.rgb, 0.66) * 0.84;');
     };
     V.groundMat = ground.material;
 
@@ -224,6 +252,7 @@
       for (let i = 0; i < 2600; i++) { g.fillStyle = Gx.rnd() < 0.5 ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.07)'; g.fillRect(Gx.rnd() * w, Gx.rnd() * h, 1, 2); }
     });
     const mowM = new T.MeshStandardMaterial({ map: mowT, normalMap: gr.normal, normalScale: new T.Vector2(0.5, 0.5), roughness: 0.95, envMapIntensity: 0.5, side: T.DoubleSide, color: night ? 0x8a9a88 : 0xffffff });
+    mowM.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), diffuseColor.rgb, 0.66) * 0.84;'); };
     ribbon(0, Lm, 4, 10.4, 17.2, 0.02, 0.02, mowM, 16); ribbon(0, Lm, 4, -17.2, -10.4, 0.02, 0.02, mowM, 16); // inside the barriers only, so they never reach a neighbouring stretch of track
     tr.corners.forEach((cn, i) => {
       const out = -Math.sign(cn.dir || 1), slow = cn.minV < 0.55 * tr.vmax, y = 0.036 + (i % 5) * 0.002;
@@ -517,9 +546,13 @@
       for (let a = -3; a <= 3; a++) for (let c = -3; c <= 3; c++) occ.add((gx + a) + ',' + (gz + c));
     }
     const free = (x, z) => !occ.has(Math.floor(x / cell) + ',' + Math.floor(z / cell));
+    const near = new Set(); // cells within ~20 m of the racing line, never to be built on
+    for (let i = 0; i < tr.K; i += 2) { const q = P(i * tr.ds, 0); for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) near.add((Math.floor(q.x / 12) + a) + ',' + (Math.floor(q.z / 12) + c)); }
+    const clearOfFast = (x, z) => !near.has(Math.floor(x / 12) + ',' + Math.floor(z / 12));
     const seaZ = b.maxy - cy + 260;
 
     const treeN = 1400, pine = TH.trees === 'pine';
+    const foliage = (c) => c.lerp(c.clone().convertSRGBToLinear(), 0.7); // hex colours are linear here: pull them most of the way to their real tone
     const lumpy = (g, amt) => { // push each vertex in or out by smooth noise: a natural, irregular canopy
       const p = g.attributes.position, v = new T.Vector3();
       for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const k = 1 + amt * (Math.sin(v.x * 1.7) * Math.cos(v.y * 1.3) + Math.sin(v.z * 2.1 + v.y) * 0.6); v.multiplyScalar(k); p.setXYZ(i, v.x, v.y, v.z); }
@@ -540,11 +573,11 @@
       const k = 0.7 + rnd() * 1.0, hs = k * (0.85 + rnd() * 0.4), c = TH.leaf[(rnd() * TH.leaf.length) | 0];
       if (pine) {
         m4.compose(v3.set(x, 6 * hs + 3, z), qn.identity(), s3.set(k, hs, k)); tl.setMatrixAt(n, m4);
-        m4.compose(v3.set(x, 12 * hs + 3, z), qn.identity(), s3.set(k, hs, k)); tl2.setMatrixAt(n, m4); tl2.setColorAt(n, col.set(c).offsetHSL(0, 0, 0.03));
+        m4.compose(v3.set(x, 12 * hs + 3, z), qn.identity(), s3.set(k, hs, k)); tl2.setMatrixAt(n, m4); tl2.setColorAt(n, foliage(col.set(c).offsetHSL(0, 0, 0.03)));
       } else {
         m4.compose(v3.set(x, 5.5 * hs + 2, z), qn.setFromEuler(new T.Euler(rnd(), rnd() * 6, 0)), s3.set(k * 1.1, hs * 0.95, k)); tl.setMatrixAt(n, m4);
       }
-      tl.setColorAt(n, col.set(c).offsetHSL((rnd() - 0.5) * 0.03, 0, (rnd() - 0.5) * 0.08));
+      tl.setColorAt(n, foliage(col.set(c).offsetHSL((rnd() - 0.5) * 0.03, 0, (rnd() - 0.5) * 0.08)));
       m4.compose(v3.set(x, 2 * hs, z), qn.identity(), s3.set(k, hs, k)); tk.setMatrixAt(n, m4);
       n++;
     }
@@ -552,7 +585,7 @@
     if (tl2) { tl2.count = n; tl2.castShadow = true; scene.add(tl2); }
     scene.add(tl); scene.add(tk);
 
-    const hillM = new T.MeshStandardMaterial({ color: night ? 0x0c1322 : TH.hills, roughness: 1, flatShading: true });
+    const hillM = new T.MeshStandardMaterial({ color: night ? 0x0c1322 : TH.hills, roughness: 1, flatShading: true, envMapIntensity: 0.35 });
     const snowM = new T.MeshStandardMaterial({ color: night ? 0x5a6478 : 0xf4f7fb, roughness: 0.7, flatShading: true });
     // a ring of rolling hills: one smooth ridgeline round the venue, darker at the foot, hazier and
     // lighter towards the crest, snow on the high tops in mountain venues, dipping to nothing towards the sea
@@ -565,7 +598,7 @@
         if (TH.sea) h *= PW.clamp((0.25 - Math.sin(a)) / 0.5, 0, 1);
         return Math.max(0, h);
       };
-      const pos = [], colA = [], idx = [], base = new T.Color(night ? 0x0c1322 : TH.hills), top = base.clone().lerp(new T.Color(night ? 0x1a2236 : 0xc9d6e2), 0.45), snowC = new T.Color(night ? 0x5a6478 : 0xf4f7fb), cc = new T.Color();
+      const pos = [], colA = [], idx = [], base = new T.Color(night ? 0x0c1322 : TH.hills).convertSRGBToLinear(), top = base.clone().lerp(new T.Color(night ? 0x1a2236 : 0x7f93a8).convertSRGBToLinear(), 0.3), snowC = new T.Color(night ? 0x5a6478 : 0xf4f7fb).convertSRGBToLinear(), cc = new T.Color();
       for (let i = 0; i <= AS; i++) {
         const a = (i / AS) * Math.PI * 2, r = ridge(a);
         for (let j = 0; j <= RS; j++) {
@@ -573,7 +606,7 @@
           const y = peak * r * prof - 12 + Math.sin(a * 23 + f * 9) * 18 * prof;
           pos.push(Math.cos(a) * rr, y, Math.sin(a) * rr);
           const hn = PW.clamp(y / (peak * 0.9), 0, 1);
-          cc.copy(base).lerp(top, hn * 0.8); if (TH.snow && hn > 0.62) cc.lerp(snowC, PW.clamp((hn - 0.62) / 0.12, 0, 1));
+          cc.copy(base).lerp(top, hn * 0.8).multiplyScalar(night ? 1 : 0.6); if (TH.snow && hn > 0.62) cc.lerp(snowC, PW.clamp((hn - 0.62) / 0.12, 0, 1));
           colA.push(cc.r, cc.g, cc.b);
           if (i < AS && j < RS) { const q = i * (RS + 1) + j, w = q + RS + 1; idx.push(q, q + 1, w, q + 1, w + 1, w); }
         }
@@ -582,6 +615,7 @@
       hg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); hg.setAttribute('color', new T.Float32BufferAttribute(colA, 3));
       hg.setIndex(idx); hg.computeVertexNormals();
       hillM.vertexColors = true; hillM.flatShading = false; hillM.color.set(0xffffff); hillM.side = T.DoubleSide;
+      hillM.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n  fogDepth *= 0.38;\n#endif'); }; // distant, but still visible through the haze
       scene.add(new T.Mesh(hg, hillM));
     }
 
@@ -714,12 +748,153 @@
       }
     }
 
+    // ---- landscape: forests, undergrowth, palms, a treeline on the horizon, wind farms, camera towers ----
+    {
+      const g0 = new T.Color(TH.grass[0]), desert = g0.r > g0.g * 0.98, coastal = TH.sea && !pine;
+      const merge = (parts) => { // [geometry, matrix] pairs -> one non-indexed geometry (one draw call)
+        const pos = [], nor = [];
+        for (const [g0, m] of parts) { const g = (g0.index ? g0.toNonIndexed() : g0.clone()).applyMatrix4(m); pos.push(...g.attributes.position.array); nor.push(...g.attributes.normal.array); }
+        const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); return g;
+      };
+      const at = (x, y, z, ry = 0, rz = 0) => new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(0, ry, rz)), new T.Vector3(1, 1, 1));
+      const hazeFog = (m, k) => { m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n  fogDepth *= ' + k.toFixed(2) + ';\n#endif'); }; };
+      // forests: dense, irregular woods of mixed sizes instead of single trees dotted about
+      if (!desert) {
+        const lowQ = V.quality === 'low', FN = lowQ ? 1100 : 2600; // forest canopies are lighter meshes than the hero trees
+        const fG = pine ? leafG : lumpy(new T.IcosahedronGeometry(4.2, 2), 0.16);
+        const fl = new T.InstancedMesh(fG, leafM, FN), ft = new T.InstancedMesh(tk.geometry, tk.material, FN);
+        const fl2 = pine ? new T.InstancedMesh(tl2.geometry, leafM, FN) : null;
+        fl.castShadow = true; let fn = 0;
+        for (let c = 0; c < 60 && fn < FN; c++) {
+          let cx0 = 0, cz0 = 0, ok = false;
+          for (let t = 0; t < 60 && !ok; t++) { cx0 = (rnd() - 0.5) * (gw - 700); cz0 = (rnd() - 0.5) * (gh - 700); ok = free(cx0, cz0) && !(TH.sea && cz0 > seaZ - 80); }
+          if (!ok) continue;
+          const R = 40 + rnd() * 110, cnt = 25 + ((rnd() * 45) | 0), ang = rnd() * 6, elong = 1 + rnd() * 1.6;
+          for (let k = 0; k < cnt && fn < FN; k++) {
+            const r = R * Math.sqrt(rnd()), a = rnd() * Math.PI * 2, lx = Math.cos(a) * r * elong, lz = Math.sin(a) * r;
+            const x = cx0 + lx * Math.cos(ang) - lz * Math.sin(ang), z = cz0 + lx * Math.sin(ang) + lz * Math.cos(ang);
+            if (!free(x, z) || (TH.sea && z > seaZ - 40)) continue;
+            const edge = r / R, k0 = (0.75 + rnd() * 0.9) * (1.15 - edge * 0.35), hs = k0 * (0.9 + rnd() * 0.5), cc = TH.leaf[(rnd() * TH.leaf.length) | 0];
+            if (pine) {
+              m4.compose(v3.set(x, 6 * hs + 3, z), qn.identity(), s3.set(k0, hs, k0)); fl.setMatrixAt(fn, m4);
+              m4.compose(v3.set(x, 12 * hs + 3, z), qn.identity(), s3.set(k0, hs, k0)); fl2.setMatrixAt(fn, m4); fl2.setColorAt(fn, foliage(col.set(cc).offsetHSL(0, -0.05, 0.02)));
+            } else {
+              m4.compose(v3.set(x, 5.5 * hs + 2, z), qn.setFromEuler(new T.Euler(rnd(), rnd() * 6, 0)), s3.set(k0 * 1.15, hs, k0 * 1.05)); fl.setMatrixAt(fn, m4);
+            }
+            fl.setColorAt(fn, foliage(col.set(cc).offsetHSL((rnd() - 0.5) * 0.04, -0.08, (rnd() - 0.5) * 0.1 - edge * 0.03)));
+            m4.compose(v3.set(x, 2 * hs, z), qn.identity(), s3.set(k0, hs, k0)); ft.setMatrixAt(fn, m4); fn++;
+          }
+        }
+        fl.count = ft.count = fn; scene.add(fl, ft); if (fl2) { fl2.count = fn; fl2.castShadow = true; scene.add(fl2); }
+        // poplars and cypresses: tall, narrow trees in rows along field edges and in the woods
+        if (!pine) {
+          const PN = lowQ ? 200 : 500, pg = lumpy(new T.IcosahedronGeometry(1, 1), 0.12).scale(2.1, 9, 2.1);
+          const pop = new T.InstancedMesh(pg, leafM, PN); pop.castShadow = true; let pn = 0;
+          for (let r0 = 0; r0 < 40 && pn < PN; r0++) {
+            let x0 = (rnd() - 0.5) * (gw - 800), z0 = (rnd() - 0.5) * (gh - 800); const h0 = rnd() * Math.PI, n0 = 8 + ((rnd() * 14) | 0);
+            for (let k = 0; k < n0 && pn < PN; k++) {
+              const x = x0 + Math.cos(h0) * k * 9, z = z0 + Math.sin(h0) * k * 9; if (!free(x, z) || (TH.sea && z > seaZ - 40)) continue;
+              const hs = 0.85 + rnd() * 0.4; m4.compose(v3.set(x, 9 * hs + 1, z), qn.identity(), s3.set(hs, hs, hs)); pop.setMatrixAt(pn, m4);
+              pop.setColorAt(pn, foliage(col.set(TH.leaf[0]).offsetHSL(0, -0.06, -0.04 + rnd() * 0.05))); pn++;
+            }
+          }
+          pop.count = pn; scene.add(pop);
+        }
+      }
+      // undergrowth: low bushes and scrub just beyond the fences, so the trackside isn't a bare lawn
+      {
+        const BN = V.quality === 'low' ? 400 : 900, bg = lumpy(new T.IcosahedronGeometry(1, 1), 0.2).scale(1.6, 0.9, 1.6);
+        const bm = new T.MeshStandardMaterial({ roughness: 0.95, envMapIntensity: 0.4 });
+        const bush = new T.InstancedMesh(bg, bm, BN); let bn = 0;
+        const bc = desert ? [0x7a7a4a, 0x8a8455, 0x6a6a42] : TH.leaf;
+        for (let t = 0; t < 6000 && bn < BN; t++) {
+          const sq = rnd() * Lm, side = rnd() < 0.5 ? -1 : 1, q = P(sq, side * (27 + rnd() * 60));
+          if (!clearOfFast(q.x, q.z) || (side === ps && sq > pIn - 60 && sq < pIn + pLen + 60)) continue;
+          const n0 = 2 + ((rnd() * 5) | 0);
+          for (let k = 0; k < n0 && bn < BN; k++) {
+            const x = q.x + (rnd() - 0.5) * 9, z = q.z + (rnd() - 0.5) * 9, sc = 0.7 + rnd() * 1.4;
+            m4.compose(v3.set(x, sc * 0.45, z), qn.setFromEuler(new T.Euler(0, rnd() * 6, 0)), s3.set(sc, sc * (0.7 + rnd() * 0.6), sc)); bush.setMatrixAt(bn, m4);
+            bush.setColorAt(bn, foliage(col.set(bc[(rnd() * bc.length) | 0]).offsetHSL(0, -0.1, -0.06 + rnd() * 0.06))); bn++;
+          }
+        }
+        bush.count = bn; bush.castShadow = true; scene.add(bush);
+      }
+      // palms: at desert venues and along tropical and Mediterranean shores
+      if ((desert && !pine) || (coastal && /miami|singapore|abudhabi|jeddah|monaco|baku|porto/.test(race.def.id || ''))) {
+        const QN = 420, trunkG = new T.CylinderGeometry(0.22, 0.38, 1, 6, 4); { const p = trunkG.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) + 0.5; p.setX(i, p.getX(i) + Math.sin(y * 1.6) * 0.5); } trunkG.computeVertexNormals(); }
+        const frondG = new T.BufferGeometry(), fp = [];
+        for (let f = 0; f < 9; f++) { const a = (f / 9) * Math.PI * 2 + (f % 2) * 0.2, ca = Math.cos(a), sa = Math.sin(a), L2 = 4.2;
+          for (let j = 0; j < 4; j++) { const t0 = j / 4, t1 = (j + 1) / 4, y0 = Math.sin(t0 * 2.4) * 1.1 - t0 * t0 * 1.8, y1 = Math.sin(t1 * 2.4) * 1.1 - t1 * t1 * 1.8, w0 = 0.6 * Math.sin(Math.PI * (0.15 + t0 * 0.85)), w1 = 0.6 * Math.sin(Math.PI * (0.15 + t1 * 0.85));
+            const P0 = [ca * t0 * L2 - sa * w0, y0, sa * t0 * L2 + ca * w0], P1 = [ca * t0 * L2 + sa * w0, y0, sa * t0 * L2 - ca * w0], P2 = [ca * t1 * L2 - sa * w1, y1, sa * t1 * L2 + ca * w1], P3 = [ca * t1 * L2 + sa * w1, y1, sa * t1 * L2 - ca * w1];
+            fp.push(...P0, ...P1, ...P2, ...P1, ...P3, ...P2); } }
+        frondG.setAttribute('position', new T.Float32BufferAttribute(fp, 3)); frondG.computeVertexNormals();
+        const trunks = new T.InstancedMesh(trunkG, new T.MeshStandardMaterial({ color: 0x7a6650, roughness: 1 }), QN);
+        const fronds = new T.InstancedMesh(frondG, new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, side: T.DoubleSide }), QN);
+        trunks.castShadow = fronds.castShadow = true; let qn2 = 0;
+        for (let t = 0; t < 5000 && qn2 < QN; t++) {
+          const q = (t & 1) ? P(rnd() * Lm, (rnd() < 0.5 ? -1 : 1) * (30 + rnd() * 120)) : { x: (rnd() - 0.5) * (gw - 900), z: (rnd() - 0.5) * (gh - 900) };
+          if (!clearOfFast(q.x, q.z) || !clearOf(q.x, q.z, 26)) continue; if (TH.sea && q.z > seaZ - 15) continue;
+          const H = 7 + rnd() * 8, yaw = rnd() * 6;
+          m4.compose(v3.set(q.x, H / 2, q.z), qn.setFromEuler(new T.Euler(0, yaw, 0)), s3.set(1, H, 1)); trunks.setMatrixAt(qn2, m4);
+          m4.compose(v3.set(q.x + Math.sin(0.5 * 1.6) * 0.5 * Math.cos(yaw), H, q.z - Math.sin(0.8) * 0.5 * Math.sin(yaw)), qn.setFromEuler(new T.Euler(0, rnd() * 6, 0)), s3.setScalar(0.9 + rnd() * 0.4)); fronds.setMatrixAt(qn2, m4);
+          fronds.setColorAt(qn2, foliage(col.setHSL(0.24 + rnd() * 0.05, 0.42, 0.22 + rnd() * 0.08))); qn2++;
+        }
+        trunks.count = fronds.count = qn2; scene.add(trunks, fronds);
+      }
+      // a treeline (or low scrub in the desert) along the horizon in front of the hills, hazed by distance
+      {
+        const R1 = Math.max(gw, gh) * 0.5, AS = 720, pos = [], cA = [], idx = [], c0 = new T.Color(desert ? 0x9a8a62 : TH.leaf[0]).offsetHSL(0, -0.12, -0.04).convertSRGBToLinear(), cc = new T.Color();
+        for (let i = 0; i <= AS; i++) {
+          const a = (i / AS) * Math.PI * 2; let h = desert ? 4 + 3 * Math.sin(a * 13) : 13 + 6 * Math.sin(a * 37 + 1) + 4 * Math.sin(a * 151) + 3 * Math.sin(a * 413);
+          if (TH.sea) h *= PW.clamp((0.1 - Math.sin(a)) / 0.3, 0, 1);
+          if (!desert && Math.sin(a * 9 + 2) > 0.75) h *= 0.25; // gaps: fields reaching the horizon
+          const x = Math.cos(a) * R1, z = Math.sin(a) * R1;
+          pos.push(x, -2, z, x, Math.max(0, h), z);
+          cc.copy(c0).multiplyScalar(0.7); cA.push(cc.r, cc.g, cc.b); cc.copy(c0); cA.push(cc.r, cc.g, cc.b);
+          if (i < AS) { const q = i * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
+        }
+        const tg = new T.BufferGeometry(); tg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); tg.setAttribute('color', new T.Float32BufferAttribute(cA, 3)); tg.setIndex(idx); tg.computeVertexNormals();
+        const tm = new T.MeshStandardMaterial({ vertexColors: true, roughness: 1, side: T.DoubleSide, color: night ? 0x334033 : 0xffffff }); hazeFog(tm, 0.62);
+        scene.add(new T.Mesh(tg, tm));
+      }
+      // wind farm on the far side in open countryside
+      V.rotors = [];
+      if (!TH.city && !desert && !TH.snow) {
+        const wm = new T.MeshStandardMaterial({ color: 0xe9ecef, roughness: 0.5 }); hazeFog(wm, 0.62);
+        const a0 = rnd() * Math.PI * 2, R2 = Math.max(gw, gh) * 0.5 + 120;
+        for (let k = 0; k < 9; k++) {
+          const a = a0 + k * 0.045 + rnd() * 0.02, rr = R2 + rnd() * 250; if (TH.sea && Math.sin(a) > 0) continue;
+          const g = new T.Group(); g.position.set(Math.cos(a) * rr, 0, Math.sin(a) * rr); g.rotation.y = -a + Math.PI / 2; scene.add(g);
+          g.add(new T.Mesh(merge([[new T.CylinderGeometry(1.4, 2.6, 90, 10), at(0, 45, 0)], [new T.BoxGeometry(3, 3, 8), at(0, 91, 1)]]), wm));
+          const bladeG = new T.BoxGeometry(2.2, 46, 0.6).translate(0, 23, 0);
+          const rot = new T.Mesh(merge([0, 1, 2].map((b2) => [bladeG, at(0, 0, 0, 0, (b2 / 3) * Math.PI * 2)])), wm); rot.position.set(0, 91, 5.2); g.add(rot);
+          rot.rotation.z = rnd() * 6; V.rotors.push({ m: rot, w: 0.9 + rnd() * 0.3 });
+        }
+      }
+      // TV camera towers: scaffold platforms with a camera operator and a sunshade at the fast corners
+      {
+        const sc = new T.MeshStandardMaterial({ color: 0x9aa1a8, metalness: 0.6, roughness: 0.45 }), dk = new T.MeshStandardMaterial({ color: 0x15171a, roughness: 0.6 }), um = new T.MeshStandardMaterial({ color: 0x1f4fa0, roughness: 0.7, side: T.DoubleSide });
+        tr.corners.filter((c) => !c.slow).slice(0, 6).concat(tr.corners.filter((c) => c.slow).slice(0, 2)).forEach((cn) => {
+          const q = P(cn.s - 30, cn.out * -30); if (!clearOf(q.x, q.z, 22)) return;
+          const g = new T.Group(); g.position.set(q.x, 0, q.z); g.rotation.y = -q.h; scene.add(g);
+          const sp = [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]].map(([x, z]) => [new T.CylinderGeometry(0.08, 0.08, 9, 5), at(x, 4.5, z)]);
+          for (let y = 1.5; y < 9; y += 2.5) for (const [x, z, r] of [[0, -1.4, 0], [0, 1.4, 0], [-1.4, 0, Math.PI / 2], [1.4, 0, Math.PI / 2]]) sp.push([new T.BoxGeometry(3, 0.08, 0.08), at(x, y, z, r)]);
+          sp.push([new T.BoxGeometry(3.4, 0.2, 3.4), at(0, 9, 0)]);
+          g.add(new T.Mesh(merge(sp), sc)); // the whole scaffold in one draw call
+          const cam = new T.Mesh(new T.BoxGeometry(0.5, 0.5, 1.1), dk); cam.position.set(0, 10.3, 0); cam.rotation.y = cn.out > 0 ? -1.2 : 1.2; g.add(cam);
+          const op = new T.Mesh(new T.CylinderGeometry(0.25, 0.3, 1.6, 8), new T.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.8 })); op.position.set(0.6, 9.9, 0.4); g.add(op);
+          const shade = new T.Mesh(new T.ConeGeometry(1.8, 0.5, 8, 1, true), um); shade.position.y = 11.8; g.add(shade);
+          g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+        });
+      }
+    }
+
     V.clouds = new T.Group();
     const cT = Gx.cloud();
     for (let i = 0; i < 26; i++) {
       const s = new T.Sprite(new T.SpriteMaterial({ map: cT, color: L.cloud, transparent: true, depthWrite: false, fog: false, opacity: 0.85 }));
       const a = rnd() * Math.PI * 2, rr = 2200 + rnd() * 2600;
-      s.position.set(Math.cos(a) * rr, 500 + rnd() * 700, Math.sin(a) * rr); s.scale.set(1400 + rnd() * 1200, 500 + rnd() * 300, 1);
+      s.position.set(Math.cos(a) * rr, 900 + rnd() * 900 + rr * 0.08, Math.sin(a) * rr); s.scale.set(1400 + rnd() * 1200, 380 + rnd() * 240, 1); // well above the horizon, never sitting on the hills
       V.clouds.add(s);
     }
     V.clouds.visible = V.Q.clouds;
@@ -1086,6 +1261,7 @@
     V.trackMat.normalScale.setScalar(0.7 * (1 - w * 0.8));
     V.updateGlints(race, w, rp);
     if (V.water) { V.water.offset.x += pDt * 0.004; V.water.offset.y += pDt * 0.002; }
+    if (V.rotors) for (const r of V.rotors) r.m.rotation.z += pDt * r.w;
     if (V.clouds && V.clouds.visible) for (const c of V.clouds.children) c.material.color.set(V.tod.cloud).lerp(grey, rain * 0.8);
     PW.Atmos.update(V, race, dtReal, paused);
 

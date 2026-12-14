@@ -78,14 +78,14 @@
     return { map, normal: fromHeight(S, h, 1.6), rough };
   };
 
-  G.grass = function (c1, c2) {
+  G.grass = function (c1, c2, stripes = true) {
     const S = 512, n = G.noise(S, 6, 5, 23), h = new Float32Array(S * S);
     for (let i = 0; i < h.length; i++) h[i] = n[i] + R() * 0.35;
     const a = new T.Color(c1), b = new T.Color(c2);
     const map = G.tex(S, S, (g) => {
       const img = g.createImageData(S, S), d = img.data;
       for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
-        const i = y * S + x, stripe = Math.floor(y / (S / 8)) % 2 ? 1 : 0.86;
+        const i = y * S + x, stripe = !stripes || Math.floor(y / (S / 8)) % 2 ? 1 : 0.86;
         const t = n[i] * 0.8 + R() * 0.2, c = a.clone().lerp(b, t);
         d[i * 4] = c.r * 255 * stripe; d[i * 4 + 1] = c.g * 255 * stripe; d[i * 4 + 2] = c.b * 255 * stripe; d[i * 4 + 3] = 255;
       }
@@ -174,7 +174,7 @@
       this.r = renderer;
       const gl2 = renderer.capabilities.isWebGL2;
       const type = gl2 || renderer.extensions.get('OES_texture_half_float') ? T.HalfFloatType : T.UnsignedByteType;
-      const opt = { type, format: T.RGBAFormat, depthBuffer: true };
+      const opt = { type, format: T.RGBAFormat, depthBuffer: true, stencilBuffer: true }; // stencil forces a 24-bit depth buffer: 16-bit lets the ground show through the road
       this.scene = gl2 && msaa ? new T.WebGLMultisampleRenderTarget(4, 4, opt) : new T.WebGLRenderTarget(4, 4, opt);
       if (this.scene.isWebGLMultisampleRenderTarget) this.scene.samples = msaa;
       const o2 = { type, format: T.RGBAFormat, depthBuffer: false };
@@ -360,7 +360,8 @@
         // width perpendicular to both the streak and the view direction
         const dx = ax - bx, dy = ay - by, dz = az - bz, ex = ax - C.x, ey = ay - C.y, ez = az - C.z;
         let sx = dy * ez - dz * ey, sy = dz * ex - dx * ez, sz = dx * ey - dy * ex;
-        const sl = Math.hypot(sx, sy, sz) || 1, w = Math.max(0.012 + 0.02 * t, Math.hypot(ex, ey, ez) * 0.0019) / sl; // never thinner than ~2 px sx *= w; sy *= w; sz *= w;
+        const sl = Math.hypot(sx, sy, sz) || 1, w = Math.max(0.012 + 0.02 * t, Math.hypot(ex, ey, ez) * 0.0019) / sl; // never thinner than ~2 px
+        sx *= w; sy *= w; sz *= w;
         const p = this.pos;
         p[o] = ax + sx; p[o + 1] = ay + sy; p[o + 2] = az + sz; p[o + 3] = ax - sx; p[o + 4] = ay - sy; p[o + 5] = az - sz;
         p[o + 6] = bx + sx * 0.4; p[o + 7] = by + sy * 0.4; p[o + 8] = bz + sz * 0.4; p[o + 9] = bx - sx * 0.4; p[o + 10] = by - sy * 0.4; p[o + 11] = bz - sz * 0.4;
