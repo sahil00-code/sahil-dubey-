@@ -45,7 +45,7 @@
   };
 
   // ================================================================ free practice
-  const wantsPractice = (cfg) => cfg.mode === 'drive' && PW.Settings.get('practice') && !cfg.timeTrial && cfg.event !== 'tt' && !cfg.practiceDone && !cfg.qualiDone && !cfg.mp && !cfg.attract && !cfg.practiceSession;
+  const wantsPractice = (cfg) => cfg.mode === 'drive' && !cfg.challenge && PW.Settings.get('practice') && !cfg.timeTrial && cfg.event !== 'tt' && !cfg.practiceDone && !cfg.qualiDone && !cfg.mp && !cfg.attract && !cfg.practiceSession;
   const baseStart = UI.start;
   UI.start = function (cfg) {
     if (cfg.practiceOf) cfg = cfg.practiceOf; // "Restart" during practice restarts practice
@@ -62,7 +62,7 @@
       return;
     }
     baseStart.call(this, cfg);
-    if (cfg.formation !== false && PW.Settings.get('formation') && cfg.mode === 'drive' && !cfg.timeTrial && !cfg.mp && this.race && this.startSeq) this.beginFormation();
+    if (cfg.formation !== false && !cfg.challenge && PW.Settings.get('formation') && cfg.mode === 'drive' && !cfg.timeTrial && !cfg.mp && this.race && this.startSeq) this.beginFormation();
   };
   UI.practiceLap = function (lap) {
     const P = this.practice; if (!P) return;

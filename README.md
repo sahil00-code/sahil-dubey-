@@ -202,6 +202,23 @@ Seventeen circuits: three originals (Porto Azul, Kaltberg Ring, Sakura Hills) an
 
 The real layouts are hand-drawn approximations of the shape, corner sequence and length (flat apart from Suzuka, where the track rises 7.5 m over a bridge with pillars and the cars, cameras and ghost follow the height). Each one is checked so no part of the track runs within 90 m of another, and its grip is calibrated so lap times land near real F1 pace (about 1:20 at Monza, 1:44 at Spa, 1:27 at Silverstone, 1:11 at Monaco and 1:10 at Interlagos). Pit loss and tyre wear follow each circuit, and the scenery matches: harbour, sea and city at Monaco; Ardennes pine forest at Spa; parkland at Monza; a city around Interlagos. Championships offer three calendars: **Classic** (3 originals), **European swing** (6 rounds), **World tour** (all 14 real circuits in calendar order) or a **Full season** (all 17). Singapore always runs at night and Abu Dhabi at twilight in a championship.
 
+## Challenges
+
+🎯 **Challenges** on the main menu: eight short, hand-made race scenarios, each with bronze, silver and gold finishing targets. Your best medal for each is saved in the browser.
+
+| Challenge | Set-up | 🥉 / 🥈 / 🥇 |
+|---|---|---|
+| From the back | Porto Azul, fastest car, starts P20, 5 laps | P8 / P5 / P3 |
+| Hold the lead | Monaco, leading on 62%-worn mediums, everyone behind on fresh softs, 4 laps | P3 / P2 / win |
+| Rain is coming | Spa, P7 on slicks, heavy rain from lap 2, 6 laps | P8 / P5 / P2 |
+| Points for the minnows | Silverstone, slowest car, P14, 6 laps | P12 / P10 / P8 |
+| Under the lights | Singapore at night, P10, 5 laps | P8 / P6 / P4 |
+| Slipstream battle | Monza, P5, 4 laps | P4 / P2 / win |
+| Drying line | Interlagos, soaked start on full wets, rain stops early, P12, 7 laps | P10 / P7 / P4 |
+| Call the race | Bahrain in Strategist mode, P9, 14 laps, two-compound rule on | P8 / P6 / P4 |
+
+Challenges skip practice, qualifying and the formation lap. The weather is scripted, so the rain always comes when the briefing says. The short races waive the two-compound rule except *Call the race*. The results screen shows the medal you earned and what the next one needs, with **Retry** and **Challenges** buttons. The pause menu's Restart keeps the same set-up.
+
 ## Time trial
 
 Pick **⏱ Time trial** on the setup screen for solo hot laps. The rest of the field stays in the garage, the track is dry, and you start on a flying out-lap; timing starts when you cross the line, with low fuel and fresh tyres every lap. A translucent **ghost car** drives your personal best lap. Its position, line, heading and speed are recorded 20 times a second and saved per circuit in your browser, so it's waiting for you next time. Before you have a lap, or if you pick **Target lap**, the ghost drives the predicted pole lap for your car. A live **delta** shows how far ahead or behind the ghost you are at the same point of the lap. **Sector times** are coloured like F1: purple for your record, green for a session best, yellow for slower. Going wide past the kerbs or pressing `R` to recover **deletes the lap**. **Medals:** 🥇 for the predicted pole time, 🥈 within 1% and 🥉 within 2.5%. Assists cost time, so gold needs a clean lap with them off.

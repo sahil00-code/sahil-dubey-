@@ -42,7 +42,7 @@
 
   PW.usedDry = (car) => { const o = []; for (const c of car.used) if (C[c].slick) o.push(c); return o; };
   PW.needsSecondCompound = (car, R) => {
-    if (R.wetUsed) return false;
+    if (R.wetUsed || R.noStopRule) return false;
     let n = 0;
     for (const c of car.used) if (C[c].slick) n++;
     return n < 2;

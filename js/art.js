@@ -45,7 +45,7 @@
   UI.init = function () {
     $('menuScreen').insertAdjacentHTML('afterbegin', '<div class="ms-art kb hidden" id="msArt"></div>');
     $('loading').insertAdjacentHTML('afterbegin', '<div class="ld-art kb" id="ldArt"></div>');
-    document.documentElement.style.setProperty('--panel-art', `url("${A.garage[0]}")`);
+    document.documentElement.style.setProperty('--panel-art', `url("${new URL(A.garage[0], document.baseURI).href}")`);
     baseInit.call(this);
     this.applyMenuArt();
   };

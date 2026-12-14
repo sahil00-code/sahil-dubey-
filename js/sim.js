@@ -28,6 +28,11 @@
       this.leaderLap = 0; this.leadDist = 0; this.fastest = null;
       this.autoEngineer = !!cfg.autoEngineer;
       this.wx = PW.makeWeather(cfg.weather, cfg.laps, this.rnd);
+      const ch = cfg.challenge;
+      if (ch) { // challenge: scripted weather, and short races can waive the two-compound rule
+        if (ch.rain) { this.wx.events = ch.rain.map((e) => ({ start: e.start, end: e.start + e.dur, inten: e.inten, bias: 0, ibias: 0 })); this.wx.fake = null; this.wx.w = ch.wet || 0; }
+        if (ch.noStopRule) this.R.noStopRule = true;
+      }
       this.fc = PW.forecast(this.wx, 0);
       if (this.wx.w > 0.1) this.R.wetUsed = true;
       this.makeCars(cfg);
@@ -82,6 +87,8 @@
       const q = this.cars.map((c) => ({ c, t: this.R.refLap + c.perf + c.skill + PW.gauss(r) * 0.22 + (c.absent ? 1000 : 0) }));
       if (cfg.playerQ != null) { const pe = q.find((e) => e.c.isPlayer); if (pe) { pe.t = cfg.playerQ; pe.c.qDriven = true; } } // your own qualifying lap
       q.sort((a, b) => a.t - b.t);
+      const ch = cfg.challenge;
+      if (ch && ch.grid) { const pi = q.findIndex((e) => e.c.isPlayer); if (pi >= 0) { const [pe] = q.splice(pi, 1); q.splice(Math.min(q.length, ch.grid - 1), 0, pe); } }
       q.forEach((e, i) => { e.c.grid = i + 1; e.c.qTime = e.t; });
       this.poleTime = q[0].t;
 
@@ -105,6 +112,8 @@
           passTarget: -1, passUntil: 0, boostUntil: -1e9, nextTry: 0,
           aheadGap: Infinity, aheadGapT: Infinity, zoneHit: null, chunkHit: false,
         });
+        if (ch && !c.isPlayer && ch.fieldTyre && C[tyre].slick) { tyre = ch.fieldTyre; c.compound = tyre; c.used = new Set([tyre]); c.stints = [{ c: tyre, from: 0, to: null }]; }
+        if (ch && c.isPlayer && ch.wear) { c.wear = ch.wear; c.tyreAge = Math.round(ch.wear / 4); }
         if (!C[tyre].slick) this.R.wetUsed = true;
         if (cfg.career && c.team.id === cfg.team && cfg.career.upg) { c.wearMul = cfg.career.upg.wearMul; c.stopMul = cfg.career.upg.stopMul; }
         const se = cfg.season;

@@ -164,7 +164,7 @@
   };
 
   // ================================================================ race start: setup, qualifying, lights
-  const wantsQuali = (cfg) => cfg.mode === 'drive' && !cfg.timeTrial && cfg.event !== 'tt' && !cfg.qualiDone && PW.Settings.get('quali') === 'lap' && !cfg.attract;
+  const wantsQuali = (cfg) => cfg.mode === 'drive' && !cfg.challenge && !cfg.timeTrial && cfg.event !== 'tt' && !cfg.qualiDone && PW.Settings.get('quali') === 'lap' && !cfg.attract;
   const baseStart = UI.start;
   UI.start = function (cfg) {
     if (cfg.qualiOf) cfg = cfg.qualiOf; // "Restart" during qualifying restarts the session

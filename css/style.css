@@ -1267,3 +1267,26 @@ body.era-2024 .hud-wing .ovt, body.era-2024 .hud-wing .ers, body.era-2024 .touch
 /* Driver mode: a slimmer timing tower that covers less of the track */
 body.game.drive .tower { width: 214px; max-height: min(330px, calc(100vh - 380px)); opacity: 0.92; }
 body.game.drive #tower { font-size: 11px; } body.game.drive #tower td { padding: 1px 4px; }
+
+/* ---- Challenges ---- */
+.ch-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; max-width: 1200px; margin: 0 auto; }
+.ch-card { position: relative; display: flex; flex-direction: column; gap: 8px; text-align: left; padding: 14px 16px 14px 22px; border: 1px solid #3a2a2e; background: rgba(255, 255, 255, 0.04); color: #e8ecf3; border-radius: 4px; overflow: hidden; cursor: pointer; transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s; font: inherit; }
+.ch-card > i { position: absolute; left: 0; top: 0; bottom: 0; width: 6px; background: var(--c, var(--accent)); }
+.ch-card:hover, .ch-card:focus-visible { border-color: var(--accent2); transform: translateY(-2px); box-shadow: 0 0 0 1px var(--accent2), 0 10px 24px rgba(225, 6, 0, 0.25); }
+.ch-top { display: flex; align-items: center; gap: 10px; }
+.ch-top > div { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.ch-top b { font-size: 17px; font-style: italic; font-weight: 900; text-transform: uppercase; }
+.ch-top small { font-size: 12px; color: #9aa4b5; }
+.ch-ic { font-size: 26px; }
+.ch-medal { font-style: normal; font-size: 26px; color: #6b7382; }
+.ch-card p { margin: 0; font-size: 13px; line-height: 1.4; color: #c3cbd8; }
+.ch-tags, .ch-goals { display: flex; flex-wrap: wrap; gap: 6px; }
+.ch-tags span { font-size: 10.5px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; padding: 2px 7px; border-radius: 3px; background: rgba(255, 255, 255, 0.08); color: #c3cbd8; }
+.ch-goals span { font-size: 12.5px; font-weight: 800; padding: 3px 8px; border-radius: 3px; border: 1px solid #333a46; color: #9aa4b5; }
+.ch-goals span.got { border-color: #ffd23f; color: #ffd23f; background: rgba(255, 210, 63, 0.08); }
+.ch-res { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 8px 12px; border-radius: 4px; background: rgba(255, 255, 255, 0.05); border: 1px solid #3a2a2e; }
+.ch-res > span { font-size: 30px; }
+.ch-res b { display: block; font-style: italic; text-transform: uppercase; }
+.ch-res small { color: #c3cbd8; font-size: 12.5px; }
+.ch-res.win { border-color: #ffd23f; }
+@media (max-width: 520px) { .ch-grid { grid-template-columns: 1fr; } }
