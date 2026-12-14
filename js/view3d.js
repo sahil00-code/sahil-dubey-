@@ -1152,6 +1152,7 @@
         wh.w.rotation.z = -m.spin; if (wh.front) wh.pivot.rotation.y = -m.steer;
         if (m.fw) wh.pivot.rotation.x = c.dmg && !R && Math.sign(wh.pivot.position.z) === (c.dmg.suspSide || 1) ? c.dmg.susp * 0.22 * (c.dmg.suspSide || 1) : 0;
       }
+      if (m.sw) m.sw.rotation.x = m.steer * 4; // the driver's steering wheel
       m.setCompound(pv ? pv.compound : c.compound);
       const ss = PW.mod(s, L), inZone = tr.zones.some((z) => ss > z.s0 && ss < z.s1);
       // 2026 active aero: every car's wings go flat in the straight-mode zones
@@ -1172,7 +1173,7 @@
       m.lightM.color.setRGB(blink ? (hdr ? 20 : 1) : 0.15, blink ? (hdr ? 0.4 : 0.05) : 0, 0);
       const dCam = camP.distanceTo(m.root.position);
       const near = dCam < detailD;
-      if (m.near !== near) { m.near = near; m.detail.visible = near; for (const wh of m.wheels) wh.fine.visible = near; }
+      if (m.near !== near) { m.near = near; m.detail.visible = near; if (m.drv) m.drv.visible = near; for (const wh of m.wheels) wh.fine.visible = near; }
       const inside = V.activeCam === 'cockpit' && c.id === V.focusId;
       m.helm.visible = !inside; if (m.visor) m.visor.visible = !inside;
 

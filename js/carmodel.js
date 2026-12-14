@@ -56,9 +56,9 @@
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vCfPos; varying vec3 vCfNrm;
 float cfTwill(vec2 p) { vec2 c = floor(p), f = fract(p); bool warp = mod(c.x + c.y, 4.0) < 2.0; float t = warp ? f.y : f.x; return 0.3 + 0.7 * sin(3.14159 * t); }
-float cfWeave() { vec3 n = abs(normalize(vCfNrm)); n /= (n.x + n.y + n.z); vec3 p = vCfPos * 60.0; return cfTwill(p.yz) * n.x + cfTwill(p.xz) * n.y + cfTwill(p.xy) * n.z; }`)
-        .replace('#include <map_fragment>', '#include <map_fragment>\n  float cfW = cfWeave(), cfA = clamp(1.0 - length(vViewPosition) / 16.0, 0.0, 1.0);\n  diffuseColor.rgb *= mix(1.0, 0.55 + 1.1 * cfW, cfA);')
-        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor *= mix(1.0, 0.7 + 0.6 * (1.0 - cfW), cfA);');
+float cfWeave() { vec3 n = abs(normalize(vCfNrm)); n /= (n.x + n.y + n.z); vec3 p = vCfPos * 110.0; return cfTwill(p.yz) * n.x + cfTwill(p.xz) * n.y + cfTwill(p.xy) * n.z; }`)
+        .replace('#include <map_fragment>', '#include <map_fragment>\n  float cfW = cfWeave(), cfA = clamp(1.0 - length(vViewPosition) / 10.0, 0.0, 1.0);\n  diffuseColor.rgb *= mix(1.0, 0.8 + 0.4 * cfW, cfA);')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor *= mix(1.0, 0.85 + 0.3 * (1.0 - cfW), cfA);');
     };
     return m;
   };
@@ -70,7 +70,7 @@ float cfWeave() { vec3 n = abs(normalize(vCfNrm)); n /= (n.x + n.y + n.z); vec3 
     metal: new T.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.85, roughness: 0.25 }),
     glass: new T.MeshPhysicalMaterial({ color: 0x2a4f66, metalness: 0.1, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.7 }),
     lamp: new T.MeshBasicMaterial({ color: 0xffffff }),
-    tyre: new T.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.93, envMapIntensity: 0.15 }), // black rubber hardly reflects the sky
+    tyre: new T.MeshStandardMaterial({ color: 0x131315, map: tyreTex(), roughness: 0.93, envMapIntensity: 0.15 }), // black rubber hardly reflects the sky
     rim: new T.MeshStandardMaterial({ color: 0x08090b, metalness: 0.1, roughness: 0.55, envMapIntensity: 0.2 }), // carbon wheel covers
     side: Object.fromEntries(Object.entries(PW.COMPOUNDS).map(([k, c]) => [k, new T.MeshStandardMaterial({ color: c.color, roughness: 0.6 })])),
   });
@@ -92,6 +92,122 @@ float cfWeave() { vec3 n = abs(normalize(vCfNrm)); n /= (n.x + n.y + n.z); vec3 
   // origin of a wing group, so damage rotates it about its own mounting point
   const FW_AT = new T.Vector3(3.0, 0.12, 0), RW_AT = new T.Vector3(-2.35, 0.82, 0);
 
+  // ---------- extra detail on top of the scanned model ----------
+  // merge simple geometries (each already placed) into one, so a part costs a single draw call
+  const merge = (list) => {
+    const parts = list.map(([g, mtx]) => { const n = g.index ? g.toNonIndexed() : g.clone(); if (mtx) n.applyMatrix4(mtx); return n; });
+    const count = parts.reduce((s, g) => s + g.attributes.position.count, 0), pos = new Float32Array(count * 3), nor = new Float32Array(count * 3);
+    let o = 0; for (const g of parts) { pos.set(g.attributes.position.array, o * 3); nor.set(g.attributes.normal.array, o * 3); o += g.attributes.position.count; g.dispose(); }
+    const out = new T.BufferGeometry(); out.setAttribute('position', new T.BufferAttribute(pos, 3)); out.setAttribute('normal', new T.BufferAttribute(nor, 3)); return out;
+  };
+  const at = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new T.Matrix4().compose(new T.Vector3(x, y, z), new T.Quaternion().setFromEuler(new T.Euler(rx, ry, rz)), new T.Vector3(sx, sy, sz));
+  const limb = (a, b, r) => { // a cylinder from point a to point b
+    const A = new T.Vector3(...a), B = new T.Vector3(...b), d = B.clone().sub(A), len = d.length();
+    const m = new T.Matrix4().compose(A.clone().add(B).multiplyScalar(0.5), new T.Quaternion().setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize()), new T.Vector3(1, 1, 1));
+    return [new T.CylinderGeometry(r, r * 0.92, len, 10), m];
+  };
+
+  // the driver in the cockpit (body coordinates): shoulders and arms in the team's race suit,
+  // HANS collar, gloves, and a steering wheel with a lit display that turns with the steering
+  let DRV = null;
+  const driverGeo = () => DRV || (DRV = {
+    suit: merge([
+      [new T.SphereGeometry(1, 16, 10), at(0.16, 0.6, 0, 0, 0, 0, 0.13, 0.085, 0.215)], // shoulders
+      [new T.CylinderGeometry(0.15, 0.16, 0.42, 14), at(0.34, 0.44, 0, 0, 0, Math.PI / 2 - 0.6)], // torso, lying back
+      ...[1, -1].flatMap((s) => [limb([0.17, 0.6, s * 0.19], [0.38, 0.58, s * 0.22], 0.042), limb([0.38, 0.58, s * 0.22], [0.53, 0.66, s * 0.135], 0.036)]),
+    ]),
+    black: merge([
+      [new T.TorusGeometry(0.12, 0.028, 6, 18, Math.PI * 1.25), at(0.08, 0.66, 0, Math.PI / 2, 0, Math.PI * 0.375)], // HANS collar
+      [new T.BoxGeometry(0.1, 0.05, 0.2), at(0.06, 0.645, 0)],
+      ...[1, -1].map((s) => [new T.SphereGeometry(0.04, 10, 8), at(0.55, 0.665, s * 0.13, 0, 0, 0, 1.1, 1, 0.9)]), // gloves
+    ]),
+    wheel: merge([ // steering wheel around its own centre (the column runs along x)
+      [new T.BoxGeometry(0.03, 0.1, 0.2), null],
+      ...[1, -1].map((s) => [new T.CylinderGeometry(0.022, 0.024, 0.12, 8), at(0, -0.005, s * 0.125)]),
+    ]),
+    screen: new T.PlaneGeometry(0.075, 0.042).rotateY(-Math.PI / 2),
+    nut: merge([[new T.CylinderGeometry(0.045, 0.05, 0.05, 6).rotateX(Math.PI / 2), null], [new T.CylinderGeometry(0.018, 0.018, 0.08, 8).rotateX(Math.PI / 2), null]]),
+    nutRing: new T.CylinderGeometry(0.062, 0.062, 0.012, 20).rotateX(Math.PI / 2),
+  });
+  const suitMats = new Map();
+  const suitMat = (team) => { const k = team.id === 'liv' ? null : team.id; if (k && suitMats.has(k)) return suitMats.get(k); const m = new T.MeshStandardMaterial({ color: new T.Color(team.color).convertSRGBToLinear(), roughness: 0.85, envMapIntensity: 0.3 }); if (k) suitMats.set(k, m); return m; };
+  let XM = null;
+  const xmats = () => XM || (XM = {
+    black: new T.MeshStandardMaterial({ color: 0x0a0a0b, roughness: 0.7, envMapIntensity: 0.2 }),
+    screen: new T.MeshBasicMaterial({ map: Gx.tex(128, 64, (g, w, h) => { g.fillStyle = '#05070a'; g.fillRect(0, 0, w, h); g.fillStyle = '#2fd161'; g.fillRect(6, 6, w * 0.35, 8); g.fillStyle = '#ff3b3b'; g.fillRect(w * 0.6, 6, w * 0.34, 8); g.fillStyle = '#ffd23f'; g.font = '700 36px monospace'; g.textAlign = 'center'; g.fillText('7', w / 2, 52); }, { repeat: false }) }),
+    nut: new T.MeshStandardMaterial({ color: 0xb8bcc4, metalness: 0.9, roughness: 0.3 }),
+  });
+  const Gx = PW.Gfx;
+
+  // Decals: copy the model's own triangles inside a box and give them projected UVs, so a
+  // sponsor or number sits exactly on the curved wing surface. The texture has a transparent
+  // border and clamps, so triangles that poke past the box show nothing.
+  const decalCache = {};
+  const decalGeo = (key, group, sel, uvOf) => {
+    if (decalCache[key]) return decalCache[key];
+    const pos = [], uv = [], nor = [], a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), n = new T.Vector3(), e1 = new T.Vector3(), e2 = new T.Vector3();
+    M.groups[group][0].updateMatrixWorld(true);
+    M.groups[group][0].traverse((o) => {
+      if (!o.isMesh || (o.material.name !== 'carbon' && o.material.name !== 'metal')) return;
+      const P = o.geometry.attributes.position, I = o.geometry.index, cnt = I ? I.count : P.count;
+      for (let t = 0; t < cnt; t += 3) {
+        const ia = I ? I.getX(t) : t, ib = I ? I.getX(t + 1) : t + 1, ic = I ? I.getX(t + 2) : t + 2;
+        a.fromBufferAttribute(P, ia).applyMatrix4(o.matrixWorld); b.fromBufferAttribute(P, ib).applyMatrix4(o.matrixWorld); c.fromBufferAttribute(P, ic).applyMatrix4(o.matrixWorld);
+        n.crossVectors(e1.subVectors(b, a), e2.subVectors(c, a)).normalize();
+        const cx = (a.x + b.x + c.x) / 3, cy = (a.y + b.y + c.y) / 3, cz = (a.z + b.z + c.z) / 3;
+        if (!sel(cx, cy, cz, n)) continue;
+        for (const v of [a, b, c]) { pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z); uv.push(...uvOf(v)); }
+      }
+    });
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    return (decalCache[key] = g);
+  };
+  const lerp01 = (v, lo, hi) => (v - lo) / (hi - lo);
+  const DECALS = {
+    // rear wing, top surface, read from behind: team name across the span
+    rwTop: () => decalGeo('rwTop', 'rwing', (x, y, z, n) => n.y > 0.35 && x > -2.4 && x < -1.95 && y > 0.82 && Math.abs(z) < 0.47, (v) => [lerp01(v.z, -0.46, 0.46), lerp01(v.x, -2.38, -1.98)]),
+    // rear wing endplates, outer faces: the car number (each side reads front-to-back correctly)
+    epR: () => decalGeo('epR', 'rwing', (x, y, z, n) => n.z > 0.6 && z > 0.5 && x > -2.42 && x < -1.86 && y > 0.5 && y < 1.02, (v) => [lerp01(v.x, -2.42, -1.86), lerp01(v.y, 0.5, 1.02)]),
+    epL: () => decalGeo('epL', 'rwing', (x, y, z, n) => n.z < -0.6 && z < -0.5 && x > -2.42 && x < -1.86 && y > 0.5 && y < 1.02, (v) => [lerp01(v.x, -1.86, -2.42), lerp01(v.y, 0.5, 1.02)]),
+    // front wing, top of the main plane, read from behind: sponsor on each side
+    fwTop: () => decalGeo('fwTop', 'fwing', (x, y, z, n) => n.y > 0.45 && x > 2.5 && x < 2.98 && y < 0.24 && Math.abs(z) > 0.3 && Math.abs(z) < 0.88, (v) => { const s = Math.sign(v.z) || 1; return [lerp01(s * v.z, 0.32, 0.86) * 0.5 + (s > 0 ? 0.5 : 0), lerp01(v.x, 2.52, 2.96)]; }),
+  };
+  const decalTex = (w, h, draw) => { const t = Gx.tex(w, h, (g) => { g.clearRect(0, 0, w, h); draw(g); }, { repeat: false }); t.wrapS = t.wrapT = T.ClampToEdgeWrapping; t.anisotropy = 4; return t; };
+  const decalMat = (map) => new T.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.4, envMapIntensity: 0.4, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const word = (g, str, x, y, size, fill, maxW, stretch = 1) => {
+    g.save(); g.translate(x, y); g.font = `900 italic ${size}px Titillium Web, Arial Black, Arial`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const w = g.measureText(str).width, s = Math.min(1, maxW / w); g.scale(s * stretch, 1); g.fillStyle = fill; g.fillText(str, 0, 0); g.restore();
+  };
+  const teamDecals = new Map();
+  const wingDecals = (team, num) => {
+    const key = team.id === 'liv' ? null : team.id + '/' + num;
+    if (key && teamDecals.has(key)) return teamDecals.get(key);
+    const col = team.color, sponsor = team.livery ? team.livery.name : team.name.split(' ')[0].toUpperCase();
+    const light = (c) => { const k = new T.Color(c); return k.r * 0.3 + k.g * 0.59 + k.b * 0.11 > 0.55; };
+    const txt = light(col) ? '#0b0d12' : '#ffffff';
+    const out = {
+      rwTop: decalMat(decalTex(512, 128, (g) => { g.fillStyle = col; g.fillRect(14, 30, 484, 68); word(g, team.name.toUpperCase(), 256, 64, 54, txt, 440); })),
+      ep: decalMat(decalTex(256, 256, (g) => { g.fillStyle = col; g.fillRect(34, 120, 188, 100); word(g, String(num), 128, 170, 96, txt, 170); word(g, sponsor, 128, 70, 40, '#ffffff', 190, 0.8); })),
+      fwTop: decalMat(decalTex(512, 128, (g) => { for (const cx of [128, 384]) { g.fillStyle = col; g.fillRect(cx - 104, 40, 208, 50); word(g, sponsor, cx, 65, 40, txt, 190, 0.85); } })),
+    };
+    if (key) teamDecals.set(key, out);
+    return out;
+  };
+
+  // tyre surface: graining streaks and rubber pick-up round the tread, a darker shoulder
+  let TYRE_TEX = null;
+  const tyreTex = () => TYRE_TEX || (TYRE_TEX = (() => {
+    const t = Gx.tex(1024, 64, (g, w, h) => {
+      g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 2600; i++) { const y = h * (0.3 + Math.random() * 0.4), l = 4 + Math.random() * 40, v = 150 + Math.random() * 105 | 0; g.fillStyle = `rgba(${v},${v},${v},0.5)`; g.fillRect(Math.random() * w, y, l, 1); }
+      for (let i = 0; i < 160; i++) { g.fillStyle = 'rgba(40,40,40,0.55)'; g.beginPath(); g.arc(Math.random() * w, h * (0.32 + Math.random() * 0.36), 1 + Math.random() * 2.5, 0, 7); g.fill(); }
+      const sh = g.createLinearGradient(0, 0, 0, h); sh.addColorStop(0, 'rgba(0,0,0,0.35)'); sh.addColorStop(0.28, 'rgba(0,0,0,0)'); sh.addColorStop(0.72, 'rgba(0,0,0,0)'); sh.addColorStop(1, 'rgba(0,0,0,0.35)');
+      g.fillStyle = sh; g.fillRect(0, 0, w, h);
+    });
+    t.wrapS = T.RepeatWrapping; t.wrapT = T.ClampToEdgeWrapping; t.anisotropy = 4; return t;
+  })());
+
   const baseMake = C3.make;
   C3.make = function (car, idx) {
     const era = car.era || (PW.Era ? PW.Era.get() : '2026');
@@ -104,19 +220,28 @@ float cfWeave() { vec3 n = abs(normalize(vCfNrm)); n /= (n.x + n.y + n.z); vec3 
     paint.color.setScalar(0.72); paint.clearcoatRoughness = 0.035; paint.envMapIntensity = paint.clearcoat > 0 ? 0.85 : 0.35; if (paint.clearcoat > 0) paint.clearcoat = 1;
     const lightM = new T.MeshBasicMaterial({ color: 0x220000 });
     const role = (r) => (r === 'paint' ? paint : r === 'light' ? lightM : X[r] || X.carbon);
+    const wingRole = (r) => (r === 'metal' ? X.carbon : role(r)); // the wing elements are bare carbon, not steel
 
     const root = new T.Group(), body = new T.Group(), detail = new T.Group();
     root.add(body); body.add(detail);
     body.add(lodOf('body', role, true));
     // wings in their own groups, pivoting about where they mount
     const fw = new T.Group(); fw.position.copy(FW_AT); body.add(fw);
-    const fwl = lodOf('fwing', role, true); fwl.position.copy(FW_AT).negate(); fw.add(fwl);
+    const fwl = lodOf('fwing', wingRole, true); fwl.position.copy(FW_AT).negate(); fw.add(fwl);
     const rw = new T.Group(); rw.position.copy(RW_AT); body.add(rw);
-    const rwl = lodOf('rwing', role, true); rwl.position.copy(RW_AT).negate(); rw.add(rwl);
+    const rwl = lodOf('rwing', wingRole, true); rwl.position.copy(RW_AT).negate(); rw.add(rwl);
     const flap = new T.Group(); rw.add(flap); // the model's flap is part of the wing: kept for the aero/DRS animation hooks
     // driver's helmet in the cockpit
     const helm = new T.Mesh(P.geoms('2026').helmet, P.helmetMat(team, car.id % 2 === 0)); helm.position.set(0.12, 0.8, 0); helm.rotation.y = Math.PI; helm.castShadow = true; body.add(helm);
     const visor = new T.Mesh(P.geoms('2026').visor, S.visor); visor.position.copy(helm.position); detail.add(visor);
+    // the driver's body and steering wheel ride on the helmet, so they hide with it in the onboard view
+    const D = driverGeo(), XX = xmats(), drv = new T.Group(); drv.rotation.y = Math.PI; drv.position.set(0.12, -0.8, 0); helm.add(drv);
+    drv.add(new T.Mesh(D.suit, suitMat(team)), new T.Mesh(D.black, XX.black));
+    const tilt = new T.Group(); tilt.position.set(0.575, 0.675, 0); tilt.rotation.z = 0.3; drv.add(tilt); const sw = new T.Group(); tilt.add(sw);
+    const scr = new T.Mesh(D.screen, XX.screen); scr.position.set(-0.017, 0.012, 0); sw.add(new T.Mesh(D.wheel, XX.black), scr);
+    // sponsor and number decals on the wings, moving with them when they're damaged
+    const WD = wingDecals(team, num), deco = (lod, list) => { const l0 = lod && lod.levels[0] && lod.levels[0].object; if (l0) for (const [g, m] of list) { const d = new T.Mesh(g, m); d.renderOrder = 1; l0.add(d); } };
+    deco(rwl, [[DECALS.rwTop(), WD.rwTop], [DECALS.epR(), WD.ep], [DECALS.epL(), WD.ep]]); deco(fwl, [[DECALS.fwTop(), WD.fwTop]]);
 
     // perfectly round procedural wheels at the model's hubs (the scanned tyres were faceted)
     const G = P.geoms('2024'), wheels = [], discs = [];
@@ -133,10 +258,12 @@ float cfWeave() { vec3 n = abs(normalize(vCfNrm)); n /= (n.x + n.y + n.z); vec3 
       const face = new T.Mesh(G.rimFace, S.rimFace); face.position.z = Math.sign(z) * (rear ? 0.19 : 0.16); if (z < 0) face.rotation.y = Math.PI; fine.add(face);
       const dm = new T.MeshStandardMaterial({ color: 0x2a2a2a, emissive: 0xff4a10, emissiveIntensity: 0, metalness: 0.7, roughness: 0.4 });
       const disc = new T.Mesh(G.disc, dm); disc.position.z = Math.sign(z) * (rear ? 0.12 : 0.1); if (z < 0) disc.rotation.y = Math.PI; fine.add(disc); discs.push(dm);
+      const nut = new T.Mesh(D.nut, XX.nut), ring = new T.Mesh(D.nutRing, P.teamMaterials(team).accent); // centre-lock nut, ringed in the team colour
+      nut.position.z = Math.sign(z) * (rear ? 0.205 : 0.175); ring.position.z = nut.position.z - Math.sign(z) * 0.012; fine.add(nut, ring);
       wheels.push({ pivot, w, tyre, rings, fine, front: !rear });
     }
     return {
-      root, body, detail, flap, fflap: null, era: '2026', fw, rw, aero: 0, wheels, discs, lightM, tyreKey: 'M', helm, visor, real: true,
+      root, body, detail, flap, fflap: null, era: '2026', fw, rw, aero: 0, wheels, discs, lightM, tyreKey: 'M', helm, visor, sw, drv, real: true,
       setCompound(c) { if (this.tyreKey !== c && S.tyre[c]) { this.tyreKey = c; for (const wh of wheels) wh.rings.forEach((r) => (r.material = S.tyre[c])); } },
     };
   };
