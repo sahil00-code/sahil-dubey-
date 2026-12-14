@@ -205,10 +205,33 @@
       }
       g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
     }, { srgb: false, repeat: false });
+    // turf detail shared by the lawns and verges: clumps at two scales so the grass never reads as one flat
+    // sheet, a slightly cooler, deeper green, and (around the circuit) broad mowing stripes
+    const GRASS_DETAIL = `
+  vec2 gw2 = gWorld;
+  float gc = texture2D(macroMap, gw2 / 11.0).r * 0.6 + texture2D(macroMap, gw2 / 3.1 + 0.37).r * 0.4;
+  diffuseColor.rgb *= 0.74 + 0.5 * gc;
+  float gmw = gMow * (step(0.5, fract(dot(gw2, mowDir) / 22.0)) * 2.0 - 1.0);
+  diffuseColor.rgb *= 1.0 + 0.11 * gmw;
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, 1.04, 0.92), max(0.0, gmw) * 0.6);
+  diffuseColor.rgb *= vec3(0.82, 0.92, 0.86);`;
+    // the circuit's mown lawns: a soft mask round the track, where the grass carries broad mowing stripes
+    const nearT = Gx.tex(512, 512, (g, w, h) => {
+      const px = (x) => (x / gw + 0.5) * w, pz = (z) => (z / gh + 0.5) * h;
+      g.fillStyle = '#000'; g.fillRect(0, 0, w, h); g.strokeStyle = '#fff'; g.lineCap = g.lineJoin = 'round';
+      for (const [wd, a] of [[300, 0.3], [220, 0.45], [150, 1]]) {
+        g.globalAlpha = a; g.lineWidth = wd * w / gw; g.beginPath();
+        for (let k = 0; k < tr.K; k += 6) { const x = px(tr.x[k] - cx), z = pz(tr.y[k] - cy); k ? g.lineTo(x, z) : g.moveTo(x, z); }
+        g.closePath(); g.stroke();
+      }
+      g.globalAlpha = 1;
+    }, { srgb: false, repeat: false });
+    const mowAng = rnd() * Math.PI;
     ground.material.onBeforeCompile = (sh) => {
       sh.uniforms.macroMap = { value: macro }; sh.uniforms.fieldMap = { value: fieldT }; sh.uniforms.macroK = { value: new T.Vector2(gw / 600, gh / 600) };
-      sh.fragmentShader = sh.fragmentShader.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform sampler2D macroMap; uniform sampler2D fieldMap; uniform vec2 macroK;')
-        .replace('#include <map_fragment>', '#include <map_fragment>\n  diffuseColor.rgb *= 0.55 + 0.75 * texture2D(macroMap, vUv / vec2(' + (gw / 50).toFixed(3) + ',' + (gh / 50).toFixed(3) + ') * macroK).r;\n  vec4 fld = texture2D(fieldMap, vUv / vec2(' + (gw / 50).toFixed(3) + ',' + (gh / 50).toFixed(3) + '));\n  diffuseColor.rgb = mix(diffuseColor.rgb, pow(fld.rgb, vec3(2.2)) * (0.7 + 0.6 * texelColor.g / max(0.04, texelColor.g + texelColor.r * 0.2)), fld.a);\n  diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), diffuseColor.rgb, 0.66) * 0.84;');
+      sh.uniforms.nearMap = { value: nearT }; sh.uniforms.mowDir = { value: new T.Vector2(Math.cos(mowAng), Math.sin(mowAng)) };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform sampler2D macroMap; uniform sampler2D fieldMap; uniform vec2 macroK; uniform sampler2D nearMap; uniform vec2 mowDir;')
+        .replace('#include <map_fragment>', '#include <map_fragment>\n  vec2 gWorld = vUv * 50.0; vec2 gUv0 = vUv / vec2(' + (gw / 50).toFixed(3) + ',' + (gh / 50).toFixed(3) + '); float gMow = texture2D(nearMap, gUv0).r * (1.0 - texture2D(fieldMap, gUv0).a);\n  diffuseColor.rgb *= 0.55 + 0.75 * texture2D(macroMap, vUv / vec2(' + (gw / 50).toFixed(3) + ',' + (gh / 50).toFixed(3) + ') * macroK).r;\n  vec4 fld = texture2D(fieldMap, vUv / vec2(' + (gw / 50).toFixed(3) + ',' + (gh / 50).toFixed(3) + '));\n  diffuseColor.rgb = mix(diffuseColor.rgb, pow(fld.rgb, vec3(2.2)) * (0.7 + 0.6 * texelColor.g / max(0.04, texelColor.g + texelColor.r * 0.2)), fld.a);\n  diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), diffuseColor.rgb, 0.66) * 0.84;\n' + GRASS_DETAIL);
     };
     V.groundMat = ground.material;
 
@@ -277,20 +300,21 @@
     // mown verges: bands across the track direction, like a freshly cut circuit
     const mowT = Gx.tex(128, 64, (g, w, h) => {
       const a = new T.Color(TH.grass[0]), b = new T.Color(TH.grass[1]);
-      [[0, a.clone().multiplyScalar(1.06)], [w / 2, a.clone().lerp(b, 0.8)]].forEach(([x, c]) => { g.fillStyle = '#' + c.getHexString(); g.fillRect(x, 0, w / 2, h); });
+      [[0, a.clone().multiplyScalar(1.03)], [w / 2, a.clone().lerp(b, 0.55)]].forEach(([x, c]) => { g.fillStyle = '#' + c.getHexString(); g.fillRect(x, 0, w / 2, h); });
       for (let i = 0; i < 2600; i++) { g.fillStyle = Gx.rnd() < 0.5 ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.07)'; g.fillRect(Gx.rnd() * w, Gx.rnd() * h, 1, 2); }
     });
     const mowM = new T.MeshStandardMaterial({ map: mowT, normalMap: gr.normal, normalScale: new T.Vector2(0.5, 0.5), roughness: 0.95, envMapIntensity: 0.5, side: T.DoubleSide, color: night ? 0x8a9a88 : 0xffffff });
     // verges: mottled, with sun-dried patches, instead of one flat strip of colour
     mowM.onBeforeCompile = (sh) => {
-      sh.uniforms.vgMacro = { value: macro };
-      sh.fragmentShader = sh.fragmentShader.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform sampler2D vgMacro;')
+      sh.uniforms.macroMap = { value: macro };
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_pars_fragment>', '#include <map_pars_fragment>\nuniform sampler2D macroMap;')
         .replace('#include <map_fragment>', `#include <map_fragment>
   vec2 vp = vec2(vUv.x * 16.0, vUv.y * 6.8);
-  float vm = texture2D(vgMacro, vp / vec2(70.0, 30.0)).r, vd = smoothstep(0.6, 0.75, texture2D(vgMacro, vp / vec2(23.0, 11.0) + 0.43).r);
+  float vm = texture2D(macroMap, vp / vec2(70.0, 30.0)).r, vd = smoothstep(0.6, 0.75, texture2D(macroMap, vp / vec2(23.0, 11.0) + 0.43).r);
   diffuseColor.rgb *= 0.8 + 0.32 * vm;
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.4))) * vec3(1.35, 1.2, 0.7), vd * 0.55);
-  diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), diffuseColor.rgb, 0.66) * 0.84;`);
+  diffuseColor.rgb = mix(vec3(dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))), diffuseColor.rgb, 0.66) * 0.84;
+  vec2 gWorld = vp; float gMow = 0.0; vec2 mowDir = vec2(1.0, 0.0);` + GRASS_DETAIL);
     };
     ribbon(0, Lm, 4, 10.4, 17.2, 0.02, 0.02, mowM, 16); ribbon(0, Lm, 4, -17.2, -10.4, 0.02, 0.02, mowM, 16); // inside the barriers only, so they never reach a neighbouring stretch of track
     tr.corners.forEach((cn, i) => {
@@ -741,6 +765,38 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
     };
     const leafG = pine ? lumpy(new T.ConeGeometry(3.6, 12, 12, 3), 0.08) : lumpy(new T.IcosahedronGeometry(4.2, 2), 0.16); // trees stand ≥ 90 m off the track: 180 faces is plenty
     const leafM = new T.MeshStandardMaterial({ roughness: 0.9, flatShading: false, envMapIntensity: 0.5 });
+    // canopies: clumps of leaves instead of a smooth blob. Noise on the crown's own position darkens the
+    // gaps between clumps and bends the normals so each clump catches the sun; the underside sits in
+    // shade.
+    const leafShade = (freq) => (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeafP;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vLeafP = position;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vLeafP;
+float lfH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(lfH(i), lfH(i + vec3(1,0,0)), f.x), mix(lfH(i + vec3(0,1,0)), lfH(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(lfH(i + vec3(0,0,1)), lfH(i + vec3(1,0,1)), f.x), mix(lfH(i + vec3(0,1,1)), lfH(i + vec3(1,1,1)), f.x), f.y), f.z); }`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+  vec3 lp = vLeafP * ${freq.toFixed(2)};
+  #ifdef LEAF_FULL
+  float clump = lfN(lp) * 0.65 + lfN(lp * 2.7 + 7.1) * 0.35, fine = lfN(lp * 9.0);
+  #else
+  float clump = lfN(lp), fine = 0.5;
+  #endif
+  float lfShade = smoothstep(0.22, 0.75, clump);
+  float under = smoothstep(-0.9, 0.7, normalize(vLeafP).y);
+  diffuseColor.rgb *= (0.42 + 0.7 * lfShade) * (0.55 + 0.45 * under) * (0.88 + 0.24 * fine);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.9, 1.0, 0.82), 1.0 - lfShade);`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  #ifdef LEAF_FULL
+  vec3 lq = vLeafP * ${(freq * 1.35).toFixed(2)};
+  vec3 lbend = vec3(lfN(lq) - 0.5, lfN(lq + 3.3) - 0.5, lfN(lq + 6.6) - 0.5);
+  normal = normalize(normal + lbend * 1.1);
+  #endif`);
+      if (V.Q && !V.Q.cheap && V.quality !== 'low') sh.fragmentShader = '#define LEAF_FULL\n' + sh.fragmentShader;
+    };
+    leafM.onBeforeCompile = leafShade(0.95); leafM.customProgramCacheKey = () => 'leaf0.95' + V.quality;
     const tl = new T.InstancedMesh(leafG, leafM, treeN), tk = new T.InstancedMesh(new T.CylinderGeometry(0.35, 0.55, 4, 5, 1, true), new T.MeshStandardMaterial({ color: 0x4a3426, roughness: 1 }), treeN);
     const tl2 = pine ? new T.InstancedMesh(new T.ConeGeometry(2.8, 8, 8), leafM, treeN) : null;
     tl.castShadow = false; // far from the track, so their shadows never reach it: skip the shadow pass
@@ -1049,6 +1105,7 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       {
         const BN = V.quality === 'low' ? 400 : V.Q.cheap ? 650 : 900, bg = lumpy(new T.IcosahedronGeometry(1, 1), 0.2).scale(1.6, 0.9, 1.6);
         const bm = new T.MeshStandardMaterial({ roughness: 0.95, envMapIntensity: 0.4 });
+        bm.onBeforeCompile = leafShade(2.2); bm.customProgramCacheKey = () => 'leaf2.2' + V.quality; // same shader text, different scale: keep the programs apart
         const bush = new T.InstancedMesh(bg, bm, BN); let bn = 0;
         const bc = desert ? [0x7a7a4a, 0x8a8455, 0x6a6a42] : TH.leaf;
         for (let t = 0; t < 6000 && bn < BN; t++) {
@@ -1197,8 +1254,11 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
     for (let s = 0, i = 0; s < Lm; s += 200, i++) {
       const k = tr.kap[Math.floor(s / tr.ds) % tr.K];
       const side = Math.abs(k) > 1 / 400 ? -Math.sign(k) : (i % 2 ? 1 : -1);
-      const q = P(s, side * (19.5 + rnd() * 5)); // between the catch fence and the grandstands (which start ~32 m out)
-      V.spots.push({ s, x: q.x, y: 5.5 + rnd() * 8 + E(s), z: q.z });
+      // floodlight towers stand every 220 m on each side at 22 m out: sit midway between two of them so
+      // a tower never fills the frame right in front of the lens
+      const off = side < 0 ? 0 : 110, sc = PW.mod(Math.round((s - off - 110) / 220) * 220 + off + 110, Lm);
+      const q = P(sc, side * (19.5 + rnd() * 5)); // between the catch fence and the grandstands (which start ~32 m out)
+      V.spots.push({ s: sc, x: q.x, y: 5.5 + rnd() * 8 + E(sc), z: q.z });
     }
     V.spot = null;
     V.focusId = race.player ? race.player.id : 0;

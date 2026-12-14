@@ -126,6 +126,10 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
   - **Dynamic resolution:** when frames run slow for about a second, the game renders fewer pixels (down to 50%) to keep the motion smooth, and steps back up once there's headroom. If it still can't hold 40 fps at half resolution for six seconds, it drops one graphics level for good and says so on screen.
   - **Medium graphics:** a level between Low and High for laptops with built-in graphics. It keeps the colour grade and bloom but skips MSAA, sun shafts and the rear-view mirror (a second render of the scene), uses smaller hard-edged shadows and plants fewer trees. On a first visit the game picks Medium for Intel UHD/Iris and AMD Radeon Graphics chips, Low for phones and software renderers, and High otherwise.
   - **No wasted screen antialiasing:** with post-processing on, the scene is already antialiased off-screen, so the screen buffer no longer carries its own 4× MSAA.
+- **Foliage and turf:**
+  - **Leafy canopies:** trees, poplars and trackside bushes are shaded as clumps of leaves, with darker gaps between clumps, shaded undersides and clumps that each catch the sun, instead of smooth green blobs. Low and Medium use a lighter version of the effect.
+  - **Lawns:** the grass has clumps at two scales, a deeper, cooler green, and broad mowing stripes on the lawns round the circuit, which show from the helicopter and TV cameras.
+- **Clearer TV shots:** trackside TV cameras now sit midway between the floodlight towers, so a tower no longer fills the frame right in front of the lens.
 - **Grandstands and buildings:**
   - **Grandstands:** a raked bowl of seats with aisles. Fans of the same team sit together, the rest wear everyday colours, and the back rows sit in the roof's shade. Concrete side walls step up with the rake, and the front has an advertising wall with a glass balustrade. The cantilevered roof hangs from tall back columns on tie rods, with a sponsor fascia along its front edge.
   - **Pit building:** a canopy over the garages, a glass balustrade on the terrace, fins on the glazed hospitality floor and plant on the roof.
