@@ -114,6 +114,8 @@
         });
         if (ch && !c.isPlayer && ch.fieldTyre && C[tyre].slick) { tyre = ch.fieldTyre; c.compound = tyre; c.used = new Set([tyre]); c.stints = [{ c: tyre, from: 0, to: null }]; }
         if (ch && c.isPlayer && ch.wear) { c.wear = ch.wear; c.tyreAge = Math.round(ch.wear / 4); }
+        if (ch && c.isPlayer && ch.fuel) c.fuel = this.R.fuelPerLap * this.laps * ch.fuel; // short-fuelled: must save
+        if (ch && c.isPlayer && ch.dmg) c.dmg = { fwL: 0, fwR: 0, rw: 0, floor: 0, susp: 0, suspSide: 1, ...ch.dmg };
         if (!C[tyre].slick) this.R.wetUsed = true;
         if (cfg.career && c.team.id === cfg.team && cfg.career.upg) { c.wearMul = cfg.career.upg.wearMul; c.stopMul = cfg.career.upg.stopMul; }
         const se = cfg.season;
@@ -266,6 +268,11 @@
       c.dirty = c.dirtyT > 0.3 * lt; c.dirtyT = 0;
       c.wear += PW.wearRate(c, this.R, this.wx.w) * (0.95 + this.rnd() * 0.1);
       c.fuel -= this.R.fuelPerLap * PW.MODES[c.mode].fuel;
+      if (c.isPlayer && this.cfg.challenge && this.cfg.challenge.fuel && c.state === 'run') { // short-fuelled challenge
+        const left = c.fuel / this.R.fuelPerLap, need = this.chequered ? 0 : this.laps - n;
+        if (c.fuel < -0.05) { this.retire(c, 'Out of fuel'); return; }
+        if (need > 0) this.say(`Fuel: ${left.toFixed(1)} laps of fuel for ${need} to go. ${left >= need + 0.05 ? 'We are OK on fuel.' : left >= need * 0.88 ? 'Use Conserve (3) for ' + Math.ceil((need - left) / 0.12) + ' laps.' : 'Not enough even in Conserve. Save everything!'}`, 'player', c);
+      }
       c.tyreAge++;
       c.outLap = false;
       const k = n * this.M;

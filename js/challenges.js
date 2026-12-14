@@ -25,6 +25,26 @@
       brief: 'A soaked start, but the rain stops soon. Who dares to fit slicks first?' },
     { id: 'pitwall', icon: '🎧', title: 'Call the race', circuit: 'bahrain', team: 'kes', mode: 'strategy', laps: 14, grid: 9, tyre: 'M', stopRule: true, goal: [8, 6, 4],
       brief: 'Strategist mode: the AI drives, you make the calls. Tyre choice, pace and pit timing are all yours.' },
+    { id: 'wing', icon: '🩹', title: 'Broken wing', circuit: 'barcelona', team: 'hel', laps: 6, grid: 4, tyre: 'M', dmg: { fwL: 0.7, fwR: 0.25 }, goal: [12, 8, 5],
+      brief: 'Contact at the start cost you half the front wing. Box for a new nose, or nurse it and fight the understeer?' },
+    { id: 'sc', icon: '🚨', title: 'Safety car restart', circuit: 'jeddah', team: 'vor', tod: 'night', laps: 6, grid: 6, tyre: 'M', scLap: 2, goal: [5, 3, 1],
+      brief: 'A safety car comes out on lap 2 and bunches the field. Get the restart right and the leaders are yours.' },
+    { id: 'fuel', icon: '⛽', title: 'Fuel saver', circuit: 'baku', team: 'fer', mode: 'strategy', laps: 12, grid: 7, tyre: 'M', fuel: 0.95, goal: [8, 5, 3],
+      brief: 'Strategist mode. The car is 5% short of fuel. Use Conserve (3) for about half the race, or the car stops before the flag.' },
+    { id: 'classic', icon: '⏪', title: 'Back to 2024', circuit: 'suzuka', team: 'aur', era: '2024', laps: 5, grid: 8, tyre: 'S', goal: [5, 3, 1],
+      brief: 'The 2024 cars: DRS from lap 3, within a second at the detection point. Through the Esses and up to the front.' },
+    { id: 'raw', icon: '🎮', title: 'No assists', circuit: 'redbull', team: 'vor', assist: 'off', laps: 5, grid: 3, tyre: 'S', goal: [3, 2, 1],
+      brief: 'Braking and steering help switched off. Short lap, steep hills, heavy braking zones: it is all on you.' },
+    { id: 'hards', icon: '🧱', title: 'Tyre whisperer', circuit: 'hungaroring', team: 'sol', mode: 'strategy', laps: 18, grid: 8, tyre: 'H', fieldTyre: 'S', stopRule: true, goal: [7, 5, 3],
+      brief: 'Strategist mode. You start on hards, the field on softs. Run long, wait for them to stop, then pounce.' },
+    { id: 'banked', icon: '🌅', title: 'Golden hour banking', circuit: 'zandvoort', team: 'mer', tod: 'golden', laps: 5, grid: 12, tyre: 'S', goal: [10, 8, 6],
+      brief: 'Low sun over the dunes, and two banked corners that let you carry far more speed than it looks.' },
+    { id: 'strip', icon: '🎰', title: 'Strip sprint', circuit: 'vegas', team: 'tit', tod: 'night', laps: 4, grid: 16, tyre: 'S', goal: [14, 11, 8],
+      brief: 'Neon, cold tarmac and a two-kilometre straight. Gamble on late braking at the end of it.' },
+    { id: 'storm', icon: '⛈', title: 'Storm front', circuit: 'madring', team: 'nov', laps: 7, grid: 9, tyre: 'M', rain: [{ start: 2.2, dur: 2.6, inten: 0.95 }], goal: [7, 5, 3],
+      brief: 'A short, violent storm hits mid-race and then clears. Inters, or sit it out on slicks and hope?' },
+    { id: 'shootout', icon: '⚡', title: 'Two-lap shootout', circuit: 'melbourne', team: 'aur', laps: 2, grid: 4, tyre: 'S', goal: [3, 2, 1],
+      brief: 'Two laps around Albert Park. No time to wait: every corner is a chance to pass.' },
   ];
   const CH = (PW.Challenges = { LIST, data: {} });
   try { CH.data = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { CH.data = {}; }
@@ -36,7 +56,8 @@
       ...UI.sel, event: 'challenge', mode: ch.mode || 'drive', circuit: ch.circuit, team: ch.team, driver: 0, laps: ch.laps,
       weather: ch.rain ? 'mixed' : 'dry', tyre: ch.tyre, tod: ch.tod || 'day', season: undefined, career: undefined, autoEngineer: false,
       qualiDone: true, formation: false, livery: undefined, seed: undefined,
-      challenge: { id: ch.id, grid: ch.grid, wear: ch.wear || 0, fieldTyre: ch.fieldTyre || null, rain: ch.rain || [], wet: ch.wet || 0, noStopRule: !ch.stopRule },
+      ...(ch.era ? { era: ch.era } : {}), ...(ch.assist ? { assist: ch.assist } : {}),
+      challenge: { id: ch.id, grid: ch.grid, wear: ch.wear || 0, fieldTyre: ch.fieldTyre || null, rain: ch.rain || [], wet: ch.wet || 0, noStopRule: !ch.stopRule, fuel: ch.fuel || 0, dmg: ch.dmg || null, scLap: ch.scLap || 0 },
     };
   };
   const posTxt = (p) => (p === 1 ? 'win' : `P${p}`);
@@ -57,7 +78,8 @@
     $('chTotal').textContent = `${CH.total()} / ${LIST.length * 3} MEDAL POINTS`;
     $('chGrid').innerHTML = LIST.map((ch) => {
       const t = PW.TEAMS.find((x) => x.id === ch.team), c = PW.CIRCUITS.find((x) => x.id === ch.circuit), m = CH.data[ch.id] || 0;
-      const tags = [`${ch.laps} laps`, `Start P${ch.grid}`, ch.mode === 'strategy' ? 'Strategist' : 'Driver', ch.tod === 'night' ? 'Night' : '', ch.rain ? 'Rain' : '', ch.wear ? `Tyres ${ch.wear}% worn` : ''].filter(Boolean);
+      const tags = [`${ch.laps} laps`, `Start P${ch.grid}`, ch.mode === 'strategy' ? 'Strategist' : 'Driver', ch.tod === 'night' ? 'Night' : '', ch.tod === 'golden' ? 'Golden hour' : '', ch.rain ? 'Rain' : '', ch.wear ? `Tyres ${ch.wear}% worn` : '', ch.tyre === 'H' ? 'Hard tyres' : '',
+        ch.dmg ? 'Damaged wing' : '', ch.scLap ? 'Safety car' : '', ch.fuel ? 'Low fuel' : '', ch.era ? `${ch.era} cars` : '', ch.assist === 'off' ? 'Assists off' : ''].filter(Boolean);
       return `<button class="ch-card${m ? ' done' : ''}" data-c="${ch.id}" style="--c:${t.color}"><i></i>
         <div class="ch-top"><span class="ch-ic">${ch.icon}</span><div><b>${esc(ch.title)}</b><small>${c.flag || '◆'} ${esc(c.name)} · ${esc(t.name)}</small></div><em class="ch-medal" title="${m ? MNAME[m] : 'No medal yet'}">${m ? MEDAL[m] : '—'}</em></div>
         <p>${esc(ch.brief)}</p>
@@ -119,6 +141,14 @@
         foot.append(retry, b);
       }
     }
+  };
+
+  // scripted safety car: comes out once the leader starts the given lap
+  const baseFrame = UI.frame;
+  UI.frame = function (dt, ts) {
+    baseFrame.call(this, dt, ts);
+    const r = this.race, c = r && r.cfg.challenge;
+    if (c && c.scLap && !r.chalSC && !this.startSeq && r.flag === 'green' && r.leaderLap >= c.scLap - 1 && r.leadDist > (c.scLap - 1) * r.track.L + r.track.L * 0.35) { r.chalSC = true; r.deploySC(); }
   };
 
   // pause menu "Restart" keeps the challenge set-up

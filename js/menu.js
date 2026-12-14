@@ -11,7 +11,7 @@
     { id: 'online', label: 'Online', icon: '🌐', sub: 'Race your friends live' },
     { id: 'champ', label: 'Championship', icon: '🏆', sub: 'Seasons, points & upgrades' },
     { id: 'tt', label: 'Time trial', icon: '⏱', sub: 'Beat your ghost · medals' },
-    { id: 'chal', label: 'Challenges', icon: '🎯', sub: '8 race scenarios · bronze, silver, gold' },
+    { id: 'chal', label: 'Challenges', icon: '🎯', sub: '18 race scenarios · bronze, silver, gold' },
   ];
   const TIPS = [
     'Pit under a safety car and you lose about half as much time.',

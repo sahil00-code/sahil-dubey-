@@ -204,7 +204,7 @@ The real layouts are hand-drawn approximations of the shape, corner sequence and
 
 ## Challenges
 
-🎯 **Challenges** on the main menu: eight short, hand-made race scenarios, each with bronze, silver and gold finishing targets. Your best medal for each is saved in the browser.
+🎯 **Challenges** on the main menu: eighteen short, hand-made race scenarios, each with bronze, silver and gold finishing targets. Your best medal for each is saved in the browser.
 
 | Challenge | Set-up | 🥉 / 🥈 / 🥇 |
 |---|---|---|
@@ -216,8 +216,18 @@ The real layouts are hand-drawn approximations of the shape, corner sequence and
 | Slipstream battle | Monza, P5, 4 laps | P4 / P2 / win |
 | Drying line | Interlagos, soaked start on full wets, rain stops early, P12, 7 laps | P10 / P7 / P4 |
 | Call the race | Bahrain in Strategist mode, P9, 14 laps, two-compound rule on | P8 / P6 / P4 |
+| Broken wing | Barcelona, P4 with a damaged front wing, 6 laps | P12 / P8 / P5 |
+| Safety car restart | Jeddah at night, P6, safety car on lap 2, 6 laps | P5 / P3 / win |
+| Fuel saver | Baku in Strategist mode, P7, 5% short of fuel (run dry and you're out), 12 laps | P8 / P5 / P3 |
+| Back to 2024 | Suzuka in the 2024 cars with DRS, P8, 5 laps | P5 / P3 / win |
+| No assists | Red Bull Ring with assists forced off, P3, 5 laps | P3 / P2 / win |
+| Tyre whisperer | Hungaroring in Strategist mode, P8 on hards against a field on softs, 18 laps | P7 / P5 / P3 |
+| Golden hour banking | Zandvoort at golden hour, P12, 5 laps | P10 / P8 / P6 |
+| Strip sprint | Las Vegas at night, P16, 4 laps | P14 / P11 / P8 |
+| Storm front | Madring, P9, a short heavy storm mid-race, 7 laps | P7 / P5 / P3 |
+| Two-lap shootout | Albert Park, P4, 2 laps | P3 / P2 / win |
 
-Challenges skip practice, qualifying and the formation lap. The weather is scripted, so the rain always comes when the briefing says. The short races waive the two-compound rule except *Call the race*. The results screen shows the medal you earned and what the next one needs, with **Retry** and **Challenges** buttons. The pause menu's Restart keeps the same set-up.
+Challenges skip practice, qualifying and the formation lap. The weather and the Safety car restart's safety car are scripted, so they always come when the briefing says. In Fuel saver the engineer tells you each lap how many laps of fuel are left and how long to run Conserve. The short races waive the two-compound rule except *Call the race*. The results screen shows the medal you earned and what the next one needs, with **Retry** and **Challenges** buttons. The pause menu's Restart keeps the same set-up.
 
 ## Time trial
 
