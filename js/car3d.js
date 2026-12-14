@@ -198,7 +198,7 @@
     return Gx.tex(256, 256, (g) => {
       g.clearRect(0, 0, 256, 256);
       g.translate(128, 128);
-      g.fillStyle = '#141414'; g.beginPath(); g.arc(0, 0, 127, 0, 7); g.arc(0, 0, 82, 0, 7, true); g.fill();
+      g.fillStyle = '#0c0c0c'; g.beginPath(); g.arc(0, 0, 127, 0, 7); g.arc(0, 0, 82, 0, 7, true); g.fill();
       g.strokeStyle = colour; g.lineWidth = 7; g.beginPath(); g.arc(0, 0, 112, 0, 7); g.stroke();
       g.fillStyle = '#e9e9e9'; g.font = '700 13px Arial'; g.textAlign = 'center';
       for (let k = 0; k < 2; k++) {
@@ -231,7 +231,7 @@
       rubber: new T.MeshStandardMaterial({ color: 0x111112, roughness: 0.82, envMapIntensity: 0.45 }), // a faint sheen on the slicks
       tyre: {},
     };
-    for (const k in PW.COMPOUNDS) SHARED.tyre[k] = new T.MeshStandardMaterial({ map: sidewall(PW.COMPOUNDS[k].color), roughness: 0.75, transparent: true, alphaTest: 0.5, side: T.DoubleSide });
+    for (const k in PW.COMPOUNDS) SHARED.tyre[k] = new T.MeshStandardMaterial({ map: sidewall(PW.COMPOUNDS[k].color), roughness: 0.88, envMapIntensity: 0.25, transparent: true, alphaTest: 0.5, side: T.DoubleSide });
     return SHARED;
   }
 

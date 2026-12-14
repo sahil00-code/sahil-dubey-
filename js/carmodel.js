@@ -46,14 +46,31 @@
     return M.loading;
   };
 
+  // Carbon fibre: the model's carbon parts have no UVs, so the 2x2 twill weave is generated in the
+  // shader and projected from three sides (triplanar). It shows in both colour and gloss, and fades
+  // out with distance so it never shimmers.
+  const weave = (m) => {
+    m.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCfPos; varying vec3 vCfNrm;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vCfPos = position; vCfNrm = normal;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vCfPos; varying vec3 vCfNrm;
+float cfTwill(vec2 p) { vec2 c = floor(p), f = fract(p); bool warp = mod(c.x + c.y, 4.0) < 2.0; float t = warp ? f.y : f.x; return 0.3 + 0.7 * sin(3.14159 * t); }
+float cfWeave() { vec3 n = abs(normalize(vCfNrm)); n /= (n.x + n.y + n.z); vec3 p = vCfPos * 60.0; return cfTwill(p.yz) * n.x + cfTwill(p.xz) * n.y + cfTwill(p.xy) * n.z; }`)
+        .replace('#include <map_fragment>', '#include <map_fragment>\n  float cfW = cfWeave(), cfA = clamp(1.0 - length(vViewPosition) / 16.0, 0.0, 1.0);\n  diffuseColor.rgb *= mix(1.0, 0.55 + 1.1 * cfW, cfA);')
+        .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor *= mix(1.0, 0.7 + 0.6 * (1.0 - cfW), cfA);');
+    };
+    return m;
+  };
+
   // per-role materials (paint comes from the livery painter)
   let MAT = null;
   const mats = () => MAT || (MAT = {
-    carbon: new T.MeshPhysicalMaterial({ color: 0x07080a, metalness: 0, roughness: 0.5, clearcoat: 0.4, clearcoatRoughness: 0.15, envMapIntensity: 0.3 }),
+    carbon: weave(new T.MeshPhysicalMaterial({ color: 0x0c0d10, metalness: 0, roughness: 0.55, clearcoat: 0.3, clearcoatRoughness: 0.12, envMapIntensity: 0.22 })), // lacquered carbon fibre
     metal: new T.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.85, roughness: 0.25 }),
     glass: new T.MeshPhysicalMaterial({ color: 0x2a4f66, metalness: 0.1, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.7 }),
     lamp: new T.MeshBasicMaterial({ color: 0xffffff }),
-    tyre: new T.MeshStandardMaterial({ color: 0x111112, roughness: 0.85, envMapIntensity: 0.25 }), // rubber hardly reflects the sky
+    tyre: new T.MeshStandardMaterial({ color: 0x0b0b0c, roughness: 0.93, envMapIntensity: 0.15 }), // black rubber hardly reflects the sky
     rim: new T.MeshStandardMaterial({ color: 0x08090b, metalness: 0.1, roughness: 0.55, envMapIntensity: 0.2 }), // carbon wheel covers
     side: Object.fromEntries(Object.entries(PW.COMPOUNDS).map(([k, c]) => [k, new T.MeshStandardMaterial({ color: c.color, roughness: 0.6 })])),
   });
@@ -82,7 +99,9 @@
     const P = C3.parts, S = P.shared(), X = mats();
     const team = car.livery ? P.customTeam(car.team, car.livery) : car.team;
     const num = car.num != null ? car.num : PW.NUMBERS[idx % PW.NUMBERS.length];
-    const paint = P.liveryMat(team, num).clone(); paint.envMapIntensity = 0.45; paint.clearcoatRoughness = 0.16;
+    const paint = P.liveryMat(team, num).clone();
+    // real paint: a deep, glossy clear coat that mirrors the sky; whites kept below blow-out
+    paint.color.setScalar(0.72); paint.clearcoatRoughness = 0.035; paint.envMapIntensity = paint.clearcoat > 0 ? 0.85 : 0.35; if (paint.clearcoat > 0) paint.clearcoat = 1;
     const lightM = new T.MeshBasicMaterial({ color: 0x220000 });
     const role = (r) => (r === 'paint' ? paint : r === 'light' ? lightM : X[r] || X.carbon);
 
