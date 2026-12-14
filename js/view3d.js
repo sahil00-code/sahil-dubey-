@@ -442,6 +442,15 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
     const bLen = pLen * 0.72, nSeg = Math.max(4, Math.ceil(bLen / 9)), segL = bLen / nSeg, s0b = pIn + pLen * 0.14;
     const segGeo = [new T.BoxGeometry(segL * 1.12, 9, 16), new T.BoxGeometry(segL * 1.12, 4.5, 15), new T.BoxGeometry(segL * 1.16, 0.5, 18)];
     const built = new Set();
+    const pitIM = (geo, mat) => { const im = new T.InstancedMesh(geo, mat, nSeg * 3); im.count = 0; return im; };
+    const pitX = {
+      canopy: pitIM(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.4, metalness: 0.3 })),
+      strut: pitIM(new T.BoxGeometry(1, 1, 1), steel),
+      rail: pitIM(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ color: 0xa9cfe0, transparent: true, opacity: 0.3, roughness: 0.05, metalness: 0.3, depthWrite: false })),
+      fin: pitIM(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ color: 0xf2f4f6, roughness: 0.5 })),
+      plant: pitIM(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ color: 0x8e949b, roughness: 0.7, metalness: 0.4 })),
+    };
+    pitX.all = Object.values(pitX);
     for (let i = 0; i < nSeg; i++) {
       const pb = P(s0b + (i + 0.5) * segL, ps * 40);
       if (!clearOf(pb.x, pb.z, 31)) continue;
@@ -449,7 +458,15 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       [[segGeo[0], [pitFacade, pitFacade, facade, facade, pitFacade, pitFacade], 4.5], [segGeo[1], glass, 11.2], [segGeo[2], facade, 13.7]].forEach(([g, m, y], j) => {
         const b = new T.Mesh(g, m); b.position.set(pb.x, y, pb.z); b.rotation.y = -pb.h; b.castShadow = j < 2; b.receiveShadow = j === 0; scene.add(b);
       });
+      // canopy over the garage fronts, a glass balustrade on the terrace, fins on the glazed floor, roof plant
+      const sc = s0b + (i + 0.5) * segL, put = (im, lat, y, sx, sy, sz, dx = 0) => { const q = P(sc + dx, ps * lat); m4.compose(v3.set(q.x, y, q.z), yawQ(q.h), s3.set(sx, sy, sz)); im.setMatrixAt(im.count++, m4); };
+      put(pitX.canopy, 30.4, 7.6, segL * 1.12, 0.35, 3.4);
+      put(pitX.strut, 29.0, 7.0, segL * 1.12, 0.12, 0.12);
+      put(pitX.rail, 32.15, 9.55, segL * 1.12, 1.1, 0.06);
+      for (const dx of [-segL / 3, 0, segL / 3]) put(pitX.fin, 32.4, 11.2, 0.25, 4.5, 0.6, dx);
+      if (i % 2 === 0) put(pitX.plant, 44 + (i % 3) * 2, 14.6, 3 + (i % 4), 1.4, 2.6, (i % 5 - 2) * 1.2);
     }
+    pitX.all.forEach((im) => { im.instanceMatrix.needsUpdate = true; im.castShadow = true; scene.add(im); });
     for (let gi = 0; gi < nG; gi++) {
       const s = pIn + tr.boxOffset(gi), q = P(s, ps * 31.9);
       const tm = PW.TEAMS[gi], seg = Math.floor((s - s0b) / segL);
@@ -465,7 +482,7 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
         g.fillStyle = '#ffffff'; g.globalAlpha = 0.85; g.font = '900 italic 22px Titillium Web, Arial'; g.textAlign = 'center'; g.fillText(tm.name.toUpperCase(), w / 2, 62); g.globalAlpha = 1;
       }, { repeat: false });
       const door = new T.Mesh(new T.PlaneGeometry(gW - 1.2, 5.2), new T.MeshStandardMaterial({ map: inT, emissive: 0xffffff, emissiveMap: inT, emissiveIntensity: lit ? 0.55 : 0.18, roughness: 0.9, envMapIntensity: 0.05, side: T.DoubleSide }));
-      door.position.set(q.x, 2.7, q.z); door.rotation.y = -q.h + Math.PI / 2; if (onBuilding) scene.add(door);
+      door.position.set(q.x, 2.7, q.z); door.rotation.y = -q.h; if (onBuilding) scene.add(door); // flat on the facade, facing the pit lane
       const signT = Gx.tex(256, 32, (g, w, h) => { g.fillStyle = tm.color; g.fillRect(0, 0, w, h); g.fillStyle = (tm.accent && tm.accent !== tm.color) ? tm.accent : '#111'; g.fillRect(0, h - 5, w, 5); g.font = '900 italic 22px Titillium Web, Arial'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = new T.Color(tm.color).getHSL({}).l > 0.6 ? '#111' : '#fff'; g.fillText(tm.name.toUpperCase(), w / 2, h / 2 - 2); }, { repeat: false });
       const band = new T.Mesh(new T.PlaneGeometry(gW - 0.4, 1.1), new T.MeshStandardMaterial({ map: signT, emissive: 0xffffff, emissiveMap: signT, emissiveIntensity: lit ? 0.6 : 0.08, roughness: 0.5, envMapIntensity: 0.4, side: T.DoubleSide }));
       band.position.set(q.x, 6.4, q.z); band.rotation.y = door.rotation.y; if (onBuilding) scene.add(band);
@@ -545,7 +562,55 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       }
     });
     crowdT.repeat.set(4, 1);
-    const standM = new T.MeshStandardMaterial({ map: crowdT, roughness: 0.9 }), roofM = new T.MeshStandardMaterial({ color: 0xe8ebef, roughness: 0.4, metalness: 0.3 });
+    // Grandstands: a raked bowl of seats filled with fans, concrete side walls following the rake, a back
+    // wall, an advertising wall at the front with a railing, and a cantilevered roof hung from tall back
+    // columns by tie rods, with a sponsor fascia along its front edge.
+    const seatT = Gx.tex(1024, 512, (g, w, h) => {
+      const rows = 16, rh = h / rows, plain = ['#1d1f24', '#2b3140', '#f0f0ee', '#d8d8d4', '#3c4658', '#5b6472', '#242a36', '#7d8696', '#a33a32', '#334d73'], teamC = PW.TEAMS.map((t) => t.color);
+      const skin = ['#f1c9a5', '#e0ac85', '#b9805a', '#8a5a3c', '#5e3c28'], seats = ['#2a5594', '#2a5594', '#7f8894', '#a51f2b'];
+      const blockFan = Array.from({ length: w / 128 + 1 }, () => (rnd() < 0.5 ? teamC[(rnd() * teamC.length) | 0] : null)); // fans of a team sit together
+      for (let r = 0; r < rows; r++) {
+        const y0 = r * rh, block = seats[r % 4 === 3 ? 2 : (r / 4 | 0) % 2 ? 0 : 3];
+        g.fillStyle = '#5d6168'; g.fillRect(0, y0, w, rh); // concrete tread
+        g.fillStyle = block; g.fillRect(0, y0 + rh * 0.35, w, rh * 0.45); // seat backs
+        g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, y0 + rh * 0.8, w, rh * 0.2); // shadow of the row in front
+        for (let x = 2; x < w; x += 9) {
+          if (x % 128 < 14) continue; // aisle
+          if (rnd() > 0.86) continue; // an empty seat
+          const fan = blockFan[(x / 128) | 0], sc = fan && rnd() < 0.55 ? fan : plain[(rnd() * plain.length) | 0], up = rnd() < 0.05;
+          g.fillStyle = sc; g.fillRect(x, y0 + rh * 0.3, 7, rh * 0.5);
+          if (up) { g.fillRect(x - 1, y0 + rh * 0.02, 2, rh * 0.35); g.fillRect(x + 6, y0 + rh * 0.02, 2, rh * 0.35); }
+          g.fillStyle = skin[(rnd() * skin.length) | 0]; g.beginPath(); g.arc(x + 3.5, y0 + rh * 0.2, 3.2, 0, 7); g.fill();
+          if (rnd() < 0.25) { g.fillStyle = rnd() < 0.5 ? '#111' : sc; g.fillRect(x + 0.5, y0 + rh * 0.08, 6, 2.5); } // caps
+        }
+      }
+      for (let x = 0; x < w; x += 128) { g.fillStyle = '#8d9198'; g.fillRect(x, 0, 14, h); g.fillStyle = 'rgba(0,0,0,0.25)'; for (let y = 0; y < h; y += rh / 2) g.fillRect(x, y, 14, 2); g.fillStyle = '#c9ccd1'; g.fillRect(x, 0, 2, h); g.fillRect(x + 12, 0, 2, h); }
+    });
+    { const g = seatT.canvas.getContext('2d'), sh = g.createLinearGradient(0, 0, 0, 512); sh.addColorStop(0, 'rgba(0,0,0,0.5)'); sh.addColorStop(0.55, 'rgba(0,0,0,0.12)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sh; g.fillRect(0, 0, 1024, 512); seatT.needsUpdate = true; } // the back rows sit in the roof's shade
+    seatT.anisotropy = 8;
+    const seatM = new T.MeshStandardMaterial({ map: seatT, roughness: 0.9, envMapIntensity: 0.4, side: T.DoubleSide });
+    const panelT = Gx.tex(256, 256, (g, w, h) => { // precast concrete panels with joints and rain streaks
+      g.fillStyle = '#b9bcc0'; g.fillRect(0, 0, w, h);
+      for (let i = 0; i < 3000; i++) { const v = 150 + rnd() * 60 | 0; g.fillStyle = `rgba(${v},${v},${v - 4},0.25)`; g.fillRect(rnd() * w, rnd() * h, 2, 2); }
+      for (let i = 0; i < 40; i++) { const x = rnd() * w; g.fillStyle = 'rgba(70,72,74,0.12)'; g.fillRect(x, 0, 2 + rnd() * 4, 40 + rnd() * 160); }
+      g.fillStyle = '#8b8f94'; g.fillRect(0, 0, w, 3); g.fillRect(0, h / 2, w, 3); g.fillRect(0, 0, 3, h); g.fillRect(w / 2, 0, 3, h);
+    });
+    const panelM = new T.MeshStandardMaterial({ map: panelT, roughness: 0.9, envMapIntensity: 0.4, side: T.DoubleSide });
+    const roofM = new T.MeshStandardMaterial({ color: 0xe8ebef, roughness: 0.5, metalness: 0.2, side: T.DoubleSide });
+    const fasciaT = Gx.tex(1024, 64, (g, w, h) => { g.fillStyle = '#16181c'; g.fillRect(0, 0, w, h); g.font = '900 italic 40px Titillium Web, Arial'; g.textBaseline = 'middle'; g.textAlign = 'center'; [['PITWALL', '#e10600'], ['GRAND PRIX', '#ffffff'], ['VELOCE OIL', '#ffd23f'], ['NOVA TELECOM', '#3b6bff']].forEach(([t, c], i) => { g.fillStyle = c; g.fillText(t, w * (i + 0.5) / 4, h / 2 + 2); }); });
+    const fasciaM = new T.MeshStandardMaterial({ map: fasciaT, roughness: 0.5, emissive: 0xffffff, emissiveMap: fasciaT, emissiveIntensity: lit ? 0.5 : 0.05 });
+    const railM = new T.MeshStandardMaterial({ color: 0x9aa4b0, metalness: 0.8, roughness: 0.3 });
+    const glassRail = new T.MeshStandardMaterial({ color: 0x9fc3d6, transparent: true, opacity: 0.25, roughness: 0.05, metalness: 0.3, side: T.DoubleSide, depthWrite: false });
+    const RAKE_D = 16, RAKE_Y0 = 1.8, RAKE_Y1 = 10.6;
+    const rakeGeo = (len) => { // the seating surface as one sloped quad, uv in metres-ish (≈50 m of seats per texture)
+      const g = new T.BufferGeometry(), x = len / 2;
+      g.setAttribute('position', new T.Float32BufferAttribute([-x, RAKE_Y0, 0, x, RAKE_Y0, 0, -x, RAKE_Y1, RAKE_D, x, RAKE_Y1, RAKE_D], 3));
+      g.setAttribute('uv', new T.Float32BufferAttribute([0, 0, len / 50, 0, 0, 1, len / 50, 1], 2));
+      g.setIndex([0, 2, 1, 1, 2, 3]); g.computeVertexNormals(); return g;
+    };
+    const sideShape = new T.Shape([new T.Vector2(-0.4, 0), new T.Vector2(-0.4, RAKE_Y0 + 1.1), new T.Vector2(RAKE_D, RAKE_Y1 + 1.1), new T.Vector2(RAKE_D + 0.5, RAKE_Y1 + 1.1), new T.Vector2(RAKE_D + 0.5, 0)]);
+    const sideGeo = new T.ExtrudeGeometry(sideShape, { depth: 0.35, bevelEnabled: false }).rotateY(-Math.PI / 2); // shape x → +z (away), y up
+    { const uv = sideGeo.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) / 8, uv.getY(k) / 8); }
     const stands = [pIn + 60, pIn + 180, pIn + 300, pIn + 420].map((s) => [s, -ps * 33]);
     tr.zones.forEach((z) => stands.push([z.s0 + 120, ps * 33]));
     tr.corners.filter((c) => c.slow).slice(0, 3).forEach((c) => stands.push([c.s, c.out * 35]));
@@ -557,12 +622,31 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       const len = [110, 80, 60, 40].find(fits);
       if (!len) return;
       const g = new T.Group(); g.position.set(q.x, 0, q.z); g.rotation.y = -q.h; scene.add(g);
-      for (let row = 0; row < 7; row++) {
-        const st2 = new T.Mesh(new T.BoxGeometry(len, 1.3 + row * 1.3, 2.4), standM);
-        st2.position.set(0, (1.3 + row * 1.3) / 2, away * row * 2.4); st2.castShadow = true; st2.receiveShadow = true; g.add(st2);
+      const gi = new T.Group(); gi.scale.z = away; g.add(gi); // built with +z pointing away from the track
+      const add = (geo, mat, x, y, z, shadow = true) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true; gi.add(m); return m; };
+      add(rakeGeo(len), seatM, 0, 0, 0, false).castShadow = true;
+      // front wall with the ads, a handrail and glass in front of the first row
+      const fw = add(new T.BoxGeometry(len, RAKE_Y0, 0.4), new T.MeshStandardMaterial({ map: (() => { const t = adT.clone(); t.needsUpdate = true; t.repeat.set(len / 60, 1); return t; })(), roughness: 0.6 }), 0, RAKE_Y0 / 2, -0.2);
+      void fw;
+      add(new T.BoxGeometry(len, 1.0, 0.02), glassRail, 0, RAKE_Y0 + 0.5, -0.05, false);
+      add(new T.BoxGeometry(len, 0.06, 0.06), railM, 0, RAKE_Y0 + 1.02, -0.05, false);
+      // side walls stepping up with the rake, and the back wall
+      [-1, 1].forEach((sd) => add(sideGeo, panelM, sd * (len / 2 + 0.175) + 0.175, 0, 0));
+      const back = add(new T.BoxGeometry(len + 0.7, RAKE_Y1 + 1.1, 0.4), panelM, 0, (RAKE_Y1 + 1.1) / 2, RAKE_D + 0.3);
+      back.geometry.attributes.uv.array.forEach((v, k, a) => { a[k] = v * (k % 2 ? 2 : len / 8); });
+      // cantilevered roof: columns behind the stand, tie rods to the front edge, a sponsor fascia
+      const roofY = RAKE_Y1 + 5.2, roofD = RAKE_D + 4;
+      const roof = add(new T.BoxGeometry(len + 3, 0.35, roofD), roofM, 0, roofY, RAKE_D - roofD / 2 + 1.2);
+      roof.rotation.x = 0.06; // rises towards the track
+      add(new T.BoxGeometry(len + 3, 1.3, 0.25), fasciaM, 0, roofY + (roofD / 2) * 0.06 - 0.2, RAKE_D - roofD + 1.2, false);
+      const nCol = Math.max(2, Math.round(len / 18)), colH = roofY + 4;
+      for (let k = 0; k < nCol; k++) {
+        const x = (k / (nCol - 1) - 0.5) * (len - 4);
+        add(new T.BoxGeometry(0.7, colH, 0.7), steel, x, colH / 2, RAKE_D + 1.2);
+        const a = new T.Vector3(x, colH - 0.3, RAKE_D + 1.2), b = new T.Vector3(x, roofY + (roofD / 2) * 0.06 + 0.1, RAKE_D - roofD + 1.6), d = b.clone().sub(a);
+        const tie = add(new T.CylinderGeometry(0.07, 0.07, d.length(), 6), steel, 0, 0, 0, false);
+        tie.position.copy(a).addScaledVector(d, 0.5); tie.quaternion.setFromUnitVectors(upY, d.normalize());
       }
-      const rf = new T.Mesh(new T.BoxGeometry(len + 4, 0.4, 20), roofM); rf.position.set(0, 15, away * 7); rf.castShadow = true; g.add(rf);
-      for (let k = -2; k <= 2; k++) { const pl = new T.Mesh(new T.BoxGeometry(0.4, 15, 0.4), steel); pl.position.set((k * len) / 4.4, 7.5, away * 16); g.add(pl); }
     });
 
     // ---- bridge over the main straight ----
@@ -701,21 +785,77 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       sand.rotation.x = -Math.PI / 2; sand.position.set(0, 0.07, seaZ - 20); scene.add(sand);
     }
     if (TH.city) {
-      const winT = Gx.tex(64, 128, (g) => {
-        g.fillStyle = '#3c4654'; g.fillRect(0, 0, 64, 128);
-        for (let y = 4; y < 128; y += 10) for (let x = 4; x < 64; x += 10) { g.fillStyle = rnd() < (lit ? 0.55 : 0.2) ? '#ffe7a8' : '#1b2430'; g.fillRect(x, y, 6, 6); }
+      // City skyline: three kinds of facade (glass curtain wall, concrete offices, flats with balconies),
+      // mapped in world metres so every building has real-sized floors and windows. Some have a narrower
+      // setback storey on top and plant on the roof. At night a random share of windows is lit.
+      const facade = (draw) => {
+        const mk = (lit2) => Gx.tex(256, 256, (g, w, h) => draw(g, w, h, lit2), { srgb: true });
+        return [mk(false), mk(true)];
+      };
+      const winLit = (g, x, y, ww, hh, lit2) => { if (!lit2) { g.fillStyle = '#000'; g.fillRect(x, y, ww, hh); return; } const on = rnd() < 0.45; g.fillStyle = on ? (rnd() < 0.7 ? '#ffd9a0' : '#cfe4ff') : '#000'; g.fillRect(x, y, ww, hh); };
+      const styles = [
+        facade((g, w, h, L) => { // glass curtain wall: 4 floors x 4 bays per tile, spandrel bands, mullions, sky reflections
+          if (L) { g.fillStyle = '#000'; g.fillRect(0, 0, w, h); for (let f = 0; f < 4; f++) for (let b = 0; b < 8; b++) winLit(g, b * 32 + 2, f * 64 + 10, 28, 50, true); return; }
+          for (let f = 0; f < 4; f++) { const gr = g.createLinearGradient(0, f * 64, 0, f * 64 + 64); gr.addColorStop(0, '#7f97ad'); gr.addColorStop(0.6, '#3d5266'); gr.addColorStop(1, '#2c3a49'); g.fillStyle = gr; g.fillRect(0, f * 64, w, 64); g.fillStyle = '#5b6672'; g.fillRect(0, f * 64, w, 9); }
+          g.fillStyle = '#9aa4ae'; for (let x = 0; x < w; x += 32) g.fillRect(x, 0, 2, h);
+        }),
+        facade((g, w, h, L) => { // concrete offices: punched windows with sills
+          g.fillStyle = L ? '#000' : '#c9c6bf'; g.fillRect(0, 0, w, h);
+          if (!L) for (let i = 0; i < 1500; i++) { g.fillStyle = `rgba(90,88,84,${rnd() * 0.15})`; g.fillRect(rnd() * w, rnd() * h, 2, 2); }
+          for (let f = 0; f < 4; f++) for (let b = 0; b < 4; b++) { const x = b * 64 + 12, y = f * 64 + 14; if (L) winLit(g, x, y, 40, 34, true); else { g.fillStyle = '#26303a'; g.fillRect(x, y, 40, 34); g.fillStyle = 'rgba(160,190,215,0.35)'; g.fillRect(x, y, 40, 8); g.fillStyle = '#e4e1da'; g.fillRect(x - 3, y + 34, 46, 4); } }
+        }),
+        facade((g, w, h, L) => { // flats: warm render, balcony slabs and railings, French windows
+          g.fillStyle = L ? '#000' : ['#d8c3a5', '#e6d8c2', '#c99a7a'][(rnd() * 3) | 0]; g.fillRect(0, 0, w, h);
+          for (let f = 0; f < 4; f++) for (let b = 0; b < 4; b++) {
+            const x = b * 64 + 14, y = f * 64 + 12;
+            if (L) { winLit(g, x, y, 36, 42, true); continue; }
+            g.fillStyle = '#2b3036'; g.fillRect(x, y, 36, 42); g.fillStyle = '#efefec'; g.fillRect(x - 6, y + 42, 48, 5);
+            g.strokeStyle = '#555b62'; g.lineWidth = 1.5; for (let k = 0; k <= 8; k++) { g.beginPath(); g.moveTo(x - 6 + k * 6, y + 30); g.lineTo(x - 6 + k * 6, y + 42); g.stroke(); }
+            g.fillStyle = '#555b62'; g.fillRect(x - 6, y + 29, 48, 2);
+          }
+        }),
+      ];
+      const bShader = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBw; varying vec3 vBn;')
+          .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  vBw = (modelMatrix * instanceMatrix * vec4(transformed, 1.0)).xyz;
+#else
+  vBw = (modelMatrix * vec4(transformed, 1.0)).xyz;
+#endif
+  vBn = normal;`);
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBw; varying vec3 vBn;')
+          .replace('#include <map_fragment>', `vec2 buv = (abs(vBn.x) > 0.5 ? vec2(vBw.z, vBw.y) : vec2(vBw.x, vBw.y)) / vec2(14.0, 14.0);
+  vec4 texelColor = mapTexelToLinear(texture2D(map, buv));
+  float roofTop = step(0.5, vBn.y);
+  diffuseColor.rgb *= mix(texelColor.rgb, vec3(0.3, 0.31, 0.33), roofTop);`)
+          .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= emissiveMapTexelToLinear(texture2D(emissiveMap, buv)).rgb * (1.0 - roofTop);');
+      };
+      const R0c = Math.max(gw, gh) * 0.55;
+      const city = styles.map(([day, night2]) => {
+        const m = new T.MeshStandardMaterial({ map: day, emissive: 0xffffff, emissiveMap: night2, emissiveIntensity: lit ? 1.3 : 0, roughness: 0.45, metalness: 0.15, envMapIntensity: 0.6 });
+        m.onBeforeCompile = bShader;
+        const im = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), m, 200); im.count = 0; return im;
       });
-      const bM = new T.MeshStandardMaterial({ map: winT, emissive: 0xffffff, emissiveMap: winT, emissiveIntensity: lit ? 1.4 : 0.0, roughness: 0.5, metalness: 0.3 });
-      const city = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), bM, 240);
-      let cn = 0;
-      for (let i = 0; i < 2000 && cn < 240; i++) {
-        const x = (rnd() - 0.5) * gw * 0.9, z = -(R0 * 0.55 + rnd() * 900);
+      city[0].material.metalness = 0.5; city[0].material.roughness = 0.15; // the glass towers mirror the sky
+      const plant = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ color: 0x7d838a, roughness: 0.7, metalness: 0.3 }), 300); plant.count = 0;
+      const putB = (im, x, y, z, sx, sy, sz, c) => { m4.compose(v3.set(x, y, z), qn.identity(), s3.set(sx, sy, sz)); im.setMatrixAt(im.count, m4); im.setColorAt(im.count, c); im.count++; };
+      let made = 0;
+      for (let i = 0; i < 2000 && made < 200; i++) {
+        const x = (rnd() - 0.5) * gw * 0.9, z = -(R0c * 0.55 + rnd() * 900);
         if (!free(x, z)) continue;
-        const h = 20 + rnd() ** 2 * 140, w = 18 + rnd() * 30;
-        m4.compose(v3.set(x, h / 2, z), qn.identity(), s3.set(w, h, w * (0.7 + rnd() * 0.6))); city.setMatrixAt(cn, m4);
-        city.setColorAt(cn, col.setHSL(0.58, 0.08, 0.55 + rnd() * 0.35)); cn++;
+        const tall = rnd() ** 2, st = tall > 0.35 ? 0 : (rnd() < 0.5 ? 1 : 2), im = city[st];
+        if (im.count >= 198) continue;
+        const h = st === 0 ? 50 + tall * 150 : st === 1 ? 20 + rnd() * 45 : 14 + rnd() * 28, w = 18 + rnd() * 30, d = w * (0.7 + rnd() * 0.6);
+        const c = col.setHSL(0.08 + rnd() * 0.5, 0.06, 0.82 + rnd() * 0.18).clone();
+        putB(im, x, h / 2, z, w, h, d, c);
+        if (st === 0 && rnd() < 0.6) { const h2 = 8 + rnd() * 24; putB(im, x, h + h2 / 2, z, w * 0.65, h2, d * 0.65, c); } // setback crown
+        const pc = 1 + (rnd() * 3 | 0);
+        for (let k = 0; k < pc && plant.count < 300; k++) { m4.compose(v3.set(x + (rnd() - 0.5) * w * 0.5, h + 1.2, z + (rnd() - 0.5) * d * 0.5), qn.identity(), s3.set(3 + rnd() * 4, 2.4, 3 + rnd() * 4)); plant.setMatrixAt(plant.count++, m4); }
+        made++;
       }
-      city.count = cn; scene.add(city);
+      city.forEach((im) => { im.instanceMatrix.needsUpdate = true; if (im.instanceColor) im.instanceColor.needsUpdate = true; scene.add(im); });
+      scene.add(plant);
     }
     if (TH.torii) {
       const red = new T.MeshStandardMaterial({ color: 0xd0261b, roughness: 0.5 });
