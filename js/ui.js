@@ -743,8 +743,8 @@
       $('ttClear').onclick = () => { if (confirm('Delete your best lap and ghost for this circuit?')) { PW.TimeTrial.clearRecord(); this.renderTT(); } };
       $('qualityBtn').onclick = () => {
         const V = PW.View3D; if (!V.ok || !V.renderer) return;
-        const order = ['low', 'high', 'ultra'];
-        V.setQuality(order[(order.indexOf(V.quality) + 1) % 3]); V.setStartLights(this.startSeq ? this.startSeq.lit : 0); this.syncQuality();
+        const order = ['low', 'medium', 'high', 'ultra'];
+        V.setQuality(order[(order.indexOf(V.quality) + 1) % order.length]); if (PW.Settings) PW.Settings.data.quality = V.quality; V.setStartLights(this.startSeq ? this.startSeq.lit : 0); this.syncQuality();
       };
       document.querySelectorAll('#viewTabs button').forEach((b) => (b.onclick = () => this.setView(b.dataset.v)));
       document.querySelectorAll('#camTabs button').forEach((b) => (b.onclick = () => this.setCam(b.dataset.c)));

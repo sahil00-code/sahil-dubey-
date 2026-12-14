@@ -48,6 +48,8 @@
   };
   const QUALITY = {
     low:   { post: false, pr: 1, shadows: false, msaa: 0, detail: 35, particles: 0.4, clouds: false },
+    // laptops / integrated graphics: post-processing kept, but no MSAA, no mirror, small hard-edged shadows
+    medium: { post: true, pr: 1, shadows: 1024, msaa: 0, detail: 55, particles: 0.7, clouds: true, cheap: true },
     high:  { post: true, pr: 1.25, shadows: 2048, msaa: 4, detail: 90, particles: 1, clouds: true },
     ultra: { post: true, pr: 2, shadows: 4096, msaa: 4, detail: 160, particles: 1, clouds: true },
   };
@@ -56,22 +58,42 @@
   // ================= renderer =================
   V.init = function (canvas, lensCanvas) {
     if (V.renderer) return;
-    const r = (V.renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }));
+    let q = 'high';
+    try { q = localStorage.getItem('pitwall.quality') || V.defaultQuality(); } catch (e) { q = V.defaultQuality(); }
+    if (!QUALITY[q]) q = 'high';
+    // with post-processing on, the scene is drawn (and antialiased) off-screen, so the screen buffer
+    // itself needs no MSAA: on a laptop GPU that's a full-size 4x buffer saved every frame
+    const r = (V.renderer = new T.WebGLRenderer({ canvas, antialias: !QUALITY[q].post, powerPreference: 'high-performance' }));
     r.shadowMap.type = T.PCFSoftShadowMap;
     V.camera = new T.PerspectiveCamera(55, 1, 0.08, 12000);
     V.canvas = canvas;
     V.lens = lensCanvas ? new Gx.Lens(lensCanvas) : null;
     V.pmrem = new T.PMREMGenerator(r);
-    let q = 'high';
-    try { q = localStorage.getItem('pitwall.quality') || (/Mobi|Android/i.test(navigator.userAgent) ? 'low' : 'high'); } catch (e) { /* storage blocked */ }
     V.applyQuality(q, true);
+  };
+
+  // first-run default: phones get Low; laptops with integrated graphics (Intel UHD/Iris, AMD APUs) or a
+  // software renderer get Medium; everything else High
+  V.defaultQuality = function () {
+    if (/Mobi|Android/i.test(navigator.userAgent)) return 'low';
+    let gpu = '';
+    try {
+      const gl = document.createElement('canvas').getContext('webgl');
+      const ext = gl && gl.getExtension('WEBGL_debug_renderer_info');
+      gpu = (gl && (ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER))) || '';
+      const lose = gl && gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+    } catch (e) { /* no WebGL info */ }
+    V.gpuName = gpu;
+    if (/SwiftShader|llvmpipe|Software|Microsoft Basic/i.test(gpu)) return 'low';
+    if (/Intel|UHD|Iris|HD Graphics|Mali|Adreno|PowerVR|Radeon(\(TM\))? (Graphics|Vega \d)|Radeon 6\d0M|Vega \d+ Graphics/i.test(gpu) && !/Arc/i.test(gpu)) return 'medium';
+    return 'high';
   };
 
   V.applyQuality = function (q) {
     const Q = QUALITY[q] || QUALITY.high, r = V.renderer;
     V.quality = QUALITY[q] ? q : 'high'; V.Q = Q;
     try { localStorage.setItem('pitwall.quality', V.quality); } catch (e) { /* storage blocked */ }
-    V.resScale = 1; V.slowT = V.fastT = 0;
+    V.resScale = 1; V.slowT = V.fastT = V.lowT = 0;
     r.setPixelRatio(Math.min(Q.pr, window.devicePixelRatio || 1));
     if (V.post) { V.post.dispose(); V.post = null; }
     if (Q.post) {
@@ -80,6 +102,8 @@
     r.toneMapping = V.post ? T.NoToneMapping : T.ACESFilmicToneMapping;
     r.outputEncoding = V.post ? T.LinearEncoding : T.sRGBEncoding;
     r.shadowMap.enabled = !!Q.shadows;
+    const st = Q.cheap ? T.PCFShadowMap : T.PCFSoftShadowMap;
+    if (r.shadowMap.type !== st) { r.shadowMap.type = st; r.shadowMap.needsUpdate = true; }
     if (V.sun) {
       V.sun.castShadow = !!Q.shadows;
       if (Q.shadows) { V.sun.shadow.mapSize.set(Q.shadows, Q.shadows); if (V.sun.shadow.map) { V.sun.shadow.map.dispose(); V.sun.shadow.map = null; } }
@@ -980,7 +1004,7 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       const hazeFog = (m, k) => { m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n  fogDepth *= ' + k.toFixed(2) + ';\n#endif'); }; };
       // forests: dense, irregular woods of mixed sizes instead of single trees dotted about
       if (!desert) {
-        const lowQ = V.quality === 'low', FN = lowQ ? 1100 : 2600; // forest canopies are lighter meshes than the hero trees
+        const lowQ = V.quality === 'low', FN = lowQ ? 1100 : V.Q.cheap ? 1800 : 2600; // forest canopies are lighter meshes than the hero trees
         const fG = pine ? leafG : lumpy(new T.IcosahedronGeometry(4.2, 1), 0.16); // distant forest: 80 faces a crown
         const fl = new T.InstancedMesh(fG, leafM, FN), ft = new T.InstancedMesh(tk.geometry, tk.material, FN);
         const fl2 = pine ? new T.InstancedMesh(tl2.geometry, leafM, FN) : null;
@@ -1023,7 +1047,7 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       }
       // undergrowth: low bushes and scrub just beyond the fences, so the trackside isn't a bare lawn
       {
-        const BN = V.quality === 'low' ? 400 : 900, bg = lumpy(new T.IcosahedronGeometry(1, 1), 0.2).scale(1.6, 0.9, 1.6);
+        const BN = V.quality === 'low' ? 400 : V.Q.cheap ? 650 : 900, bg = lumpy(new T.IcosahedronGeometry(1, 1), 0.2).scale(1.6, 0.9, 1.6);
         const bm = new T.MeshStandardMaterial({ roughness: 0.95, envMapIntensity: 0.4 });
         const bush = new T.InstancedMesh(bg, bm, BN); let bn = 0;
         const bc = desert ? [0x7a7a4a, 0x8a8455, 0x6a6a42] : TH.leaf;
@@ -1325,15 +1349,24 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       return true;
     });
     if (!race || !V.scene) return null;
-    // dynamic resolution: when frames run slow for a while, render fewer pixels (down to 60%) so the
+    // dynamic resolution: when frames run slow for a while, render fewer pixels (down to 50%) so the
     // motion stays smooth; step back up once there is headroom again. Pauses and hitches are ignored.
+    // If even half resolution can't hold 40 fps for several seconds, drop one quality level for good.
     if (!paused && dtReal > 0 && dtReal < 0.25) {
-      V.ftAvg = (V.ftAvg || 1 / 60) * 0.95 + dtReal * 0.05;
-      if (V.ftAvg > 1 / 45) { V.slowT += dtReal; V.fastT = 0; } else if (V.ftAvg < 1 / 57) { V.fastT += dtReal; V.slowT = 0; } else V.slowT = V.fastT = 0;
-      const want = V.slowT > 1.5 ? Math.max(0.6, V.resScale - 0.1) : V.fastT > 5 ? Math.min(1, V.resScale + 0.1) : V.resScale;
+      V.ftAvg = (V.ftAvg || 1 / 60) * 0.92 + dtReal * 0.08;
+      if (V.ftAvg > 1 / 48) { V.slowT += dtReal; V.fastT = 0; } else if (V.ftAvg < 1 / 57) { V.fastT += dtReal; V.slowT = 0; } else V.slowT = V.fastT = 0;
+      const want = V.slowT > 0.8 ? Math.max(0.5, +(V.resScale - (V.ftAvg > 1 / 30 ? 0.2 : 0.1)).toFixed(2)) : V.fastT > 6 ? Math.min(1, +(V.resScale + 0.1).toFixed(2)) : V.resScale;
       if (want !== V.resScale) {
         V.resScale = want; V.slowT = V.fastT = 0; V.ftAvg = 1 / 52;
         V.renderer.setPixelRatio(Math.min(V.Q.pr, window.devicePixelRatio || 1) * want); V.resize();
+      }
+      V.lowT = V.resScale <= 0.5 && V.ftAvg > 1 / 40 ? (V.lowT || 0) + dtReal : 0;
+      if (V.lowT > 6 && V.quality !== 'low') {
+        const down = { ultra: 'high', high: 'medium', medium: 'low' }[V.quality] || 'low';
+        V.applyQuality(down); V.ftAvg = 1 / 52;
+        if (PW.Settings && PW.Settings.data) PW.Settings.data.quality = down;
+        PW.UI && PW.UI.syncQuality && PW.UI.syncQuality();
+        PW.UI && PW.UI.flashDrive && PW.UI.flashDrive('Graphics set to ' + down.toUpperCase() + ' to keep it smooth', 'info', 2200);
       }
     }
     const tr = race.track, L = tr.L, w = race.wx.w, rain = race.wx.rain;
@@ -1695,7 +1728,7 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       // sun shafts, sharpening and speed fringing
       const SG = PW.Settings ? PW.Settings.get : () => true;
       let rays = 0;
-      if (SG('sunRays') !== false && V.todName !== 'night') {
+      if (SG('sunRays') !== false && !V.Q.cheap && V.todName !== 'night') {
         const sp = tmpV3.copy(V.camera.position).addScaledVector(V.sunDir, 1000).project(V.camera);
         const edge = 1 - PW.clamp((Math.max(Math.abs(sp.x), Math.abs(sp.y)) - 0.9) / 0.7, 0, 1);
         if (sp.z < 1 && edge > 0) {
@@ -1716,7 +1749,7 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       V.renderer.toneMappingExposure = V.tod.exposure;
       V.renderer.render(V.scene, V.camera);
     }
-    if (!rp && !V.photo && focus && focus.manual && (cam === 'chase' || cam === 'cockpit' || cam === 'onboard') && V.quality !== 'low' && PW.Settings && PW.Settings.get('mirror') !== false) V.renderMirror(focus);
+    if (!rp && !V.photo && focus && focus.manual && (cam === 'chase' || cam === 'cockpit' || cam === 'onboard') && !V.Q.cheap && V.quality !== 'low' && PW.Settings && PW.Settings.get('mirror') !== false) V.renderMirror(focus);
     else if (V.mirEl && V.mirEl.style.display !== 'none') { V.mirEl.style.display = 'none'; document.body.classList.remove('mirror-on'); }
     const fm = focus ? V.cars.get(focus.id) : null;
     if (fm && cam === 'cockpit') V.wheel.update(V.telemetry(focus, fm), { drs: fm.drs, pos: 'P' + race.positionOf(focus), lap: `L${Math.min(race.laps, focus.lap + 1)}/${race.laps}` }, ts);
