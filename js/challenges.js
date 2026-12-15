@@ -50,14 +50,47 @@
   try { CH.data = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { CH.data = {}; }
   CH.save = () => { try { localStorage.setItem(KEY, JSON.stringify(CH.data)); } catch (e) { /* storage blocked */ } };
   CH.medalFor = (ch, pos) => (pos ? (pos <= ch.goal[2] ? 3 : pos <= ch.goal[1] ? 2 : pos <= ch.goal[0] ? 1 : 0) : 0);
-  CH.total = () => Object.values(CH.data).reduce((a, m) => a + (m || 0), 0);
+  CH.total = () => LIST.reduce((a, ch) => a + (CH.data[ch.id] || 0), 0);
+
+  // ---- daily challenge: a new scenario every day, the same for everyone on that date
+  const pad = (n) => String(n).padStart(2, '0');
+  CH.dayKey = (d = new Date()) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+  const TWISTS = [
+    { tag: null, brief: 'A straight fight from the grid slot the dice gave you.' },
+    { tag: 'Rain', rain: [{ start: 1.4, dur: 12, inten: 0.8 }], brief: 'Rain arrives early in the race. Time your switch to intermediates.' },
+    { tag: 'Worn tyres', wear: 45, brief: 'Your tyres are already half worn. Look after them or pit early.' },
+    { tag: 'Safety car', scLap: 2, brief: 'A safety car comes out on lap 2 and bunches the field up. Be ready for the restart.' },
+    { tag: 'Hard tyres', tyre: 'H', fieldTyre: 'S', brief: 'You start on hards against a field on softs. Survive the first laps, then strike.' },
+  ];
+  CH.daily = function (key = CH.dayKey()) {
+    const r = PW.rng(+key * 7 + 13), pick = (a) => a[Math.floor(r() * a.length) % a.length];
+    const circs = PW.CIRCUITS.filter((c) => !c.hidden), c = pick(circs);
+    const ti = Math.floor(r() * PW.TEAMS.length) % PW.TEAMS.length, team = PW.TEAMS[ti];
+    const grid = 4 + Math.floor(r() * 17), laps = 4 + Math.floor(r() * 3), tod = pick(['day', 'day', 'day', 'golden', 'dusk', 'night']);
+    const tw = pick(TWISTS);
+    // targets: halfway between where you start and where this car would naturally finish
+    const base = Math.round((grid + (ti * 2 + 1.5)) / 2), gold = PW.clamp(base - 3, 1, 16);
+    const d = `${key.slice(6)}/${key.slice(4, 6)}`;
+    return { id: 'daily', day: key, icon: '🎲', title: `Daily challenge · ${d}`, circuit: c.id, team: team.id, laps, grid, tyre: tw.tyre || pick(['S', 'M']), tod: tod === 'day' ? undefined : tod,
+      wear: tw.wear, fieldTyre: tw.fieldTyre, rain: tw.rain, scLap: tw.scLap, stopRule: false, twist: tw.tag,
+      goal: [Math.min(20, gold + 4), Math.min(20, gold + 2), gold], brief: `${team.name} at ${c.name}, from P${grid}. ${tw.brief}` };
+  };
+  CH.find = (id, day) => (id === 'daily' ? CH.daily(day) : LIST.find((x) => x.id === id));
+  const ofCfg = (cfg) => cfg && cfg.challenge && CH.find(cfg.challenge.id, cfg.challenge.day);
+  const medalKey = (ch) => (ch.id === 'daily' ? 'daily:' + ch.day : ch.id);
+  CH.streak = function () { // days in a row with a daily medal, ending today (or yesterday if today isn't done yet)
+    const d = new Date(); let n = 0;
+    if (!CH.data['daily:' + CH.dayKey(d)]) d.setDate(d.getDate() - 1);
+    while (CH.data['daily:' + CH.dayKey(d)] && n < 999) { n++; d.setDate(d.getDate() - 1); }
+    return n;
+  };
   CH.cfg = function (ch) {
     return {
       ...UI.sel, event: 'challenge', mode: ch.mode || 'drive', circuit: ch.circuit, team: ch.team, driver: 0, laps: ch.laps,
       weather: ch.rain ? 'mixed' : 'dry', tyre: ch.tyre, tod: ch.tod || 'day', season: undefined, career: undefined, autoEngineer: false,
       qualiDone: true, formation: false, livery: undefined, seed: undefined,
       ...(ch.era ? { era: ch.era } : {}), ...(ch.assist ? { assist: ch.assist } : {}),
-      challenge: { id: ch.id, grid: ch.grid, wear: ch.wear || 0, fieldTyre: ch.fieldTyre || null, rain: ch.rain || [], wet: ch.wet || 0, noStopRule: !ch.stopRule, fuel: ch.fuel || 0, dmg: ch.dmg || null, scLap: ch.scLap || 0 },
+      challenge: { id: ch.id, day: ch.day, grid: ch.grid, wear: ch.wear || 0, fieldTyre: ch.fieldTyre || null, rain: ch.rain || [], wet: ch.wet || 0, noStopRule: !ch.stopRule, fuel: ch.fuel || 0, dmg: ch.dmg || null, scLap: ch.scLap || 0 },
     };
   };
   const posTxt = (p) => (p === 1 ? 'win' : `P${p}`);
@@ -76,20 +109,22 @@
     ['setupModal', 'resultModal', 'pauseMenu', 'qualiModal'].forEach((id) => $(id) && $(id).classList.add('hidden'));
     $('chalScreen').classList.remove('hidden');
     $('chTotal').textContent = `${CH.total()} / ${LIST.length * 3} MEDAL POINTS`;
-    $('chGrid').innerHTML = LIST.map((ch) => {
-      const t = PW.TEAMS.find((x) => x.id === ch.team), c = PW.CIRCUITS.find((x) => x.id === ch.circuit), m = CH.data[ch.id] || 0;
+    const card = (ch) => {
+      const t = PW.TEAMS.find((x) => x.id === ch.team), c = PW.CIRCUITS.find((x) => x.id === ch.circuit), m = CH.data[medalKey(ch)] || 0;
       const tags = [`${ch.laps} laps`, `Start P${ch.grid}`, ch.mode === 'strategy' ? 'Strategist' : 'Driver', ch.tod === 'night' ? 'Night' : '', ch.tod === 'golden' ? 'Golden hour' : '', ch.rain ? 'Rain' : '', ch.wear ? `Tyres ${ch.wear}% worn` : '', ch.tyre === 'H' ? 'Hard tyres' : '',
-        ch.dmg ? 'Damaged wing' : '', ch.scLap ? 'Safety car' : '', ch.fuel ? 'Low fuel' : '', ch.era ? `${ch.era} cars` : '', ch.assist === 'off' ? 'Assists off' : ''].filter(Boolean);
-      return `<button class="ch-card${m ? ' done' : ''}" data-c="${ch.id}" style="--c:${t.color}"><i></i>
+        ch.dmg ? 'Damaged wing' : '', ch.scLap ? 'Safety car' : '', ch.fuel ? 'Low fuel' : '', ch.era ? `${ch.era} cars` : '', ch.assist === 'off' ? 'Assists off' : '', ch.tod === 'dusk' ? 'Dusk' : ''].filter(Boolean);
+      const streak = ch.id === 'daily' ? CH.streak() : 0;
+      return `<button class="ch-card${m ? ' done' : ''}${ch.id === 'daily' ? ' daily' : ''}" data-c="${ch.id}" style="--c:${t.color}"><i></i>${ch.id === 'daily' ? `<span class="ch-new">NEW EVERY DAY${streak ? ` · 🔥 ${streak}-day streak` : ''}</span>` : ''}
         <div class="ch-top"><span class="ch-ic">${ch.icon}</span><div><b>${esc(ch.title)}</b><small>${c.flag || '◆'} ${esc(c.name)} · ${esc(t.name)}</small></div><em class="ch-medal" title="${m ? MNAME[m] : 'No medal yet'}">${m ? MEDAL[m] : '—'}</em></div>
         <p>${esc(ch.brief)}</p>
         <div class="ch-tags">${tags.map((x) => `<span>${x}</span>`).join('')}</div>
         <div class="ch-goals">${[0, 1, 2].map((k) => `<span class="${m > k ? 'got' : ''}">${MEDAL[k + 1]} ${posTxt(ch.goal[k])}</span>`).join('')}</div></button>`;
-    }).join('');
+    };
+    $('chGrid').innerHTML = card(CH.daily()) + LIST.map(card).join('');
     $('chGrid').querySelectorAll('[data-c]').forEach((b) => (b.onclick = () => this.startChallenge(b.dataset.c)));
   };
   UI.startChallenge = function (id) {
-    const ch = LIST.find((x) => x.id === id); if (!ch) return;
+    const ch = CH.find(id); if (!ch) return;
     PW.Audio.beep(990, 0.1, 0.1);
     $('chalScreen').classList.add('hidden');
     this.sel.team = ch.team;
@@ -103,14 +138,14 @@
   const baseLoad = UI.loadAndStart;
   UI.loadAndStart = function (cfg) {
     baseLoad.call(this, cfg);
-    const ch = cfg.challenge && LIST.find((x) => x.id === cfg.challenge.id);
+    const ch = ofCfg(cfg);
     if (ch) $('ldPlace').textContent = `Challenge · ${ch.title}`;
   };
 
   const baseStart = UI.start;
   UI.start = function (cfg) {
     baseStart.call(this, cfg);
-    const ch = cfg.challenge && LIST.find((x) => x.id === cfg.challenge.id);
+    const ch = ofCfg(cfg);
     if (!ch || !this.race) return;
     this.chalCfg = cfg;
     $('hdrCircuit').textContent = `Challenge · ${ch.title}`;
@@ -122,11 +157,11 @@
   const baseResults = UI.showResults;
   UI.showResults = function () {
     baseResults.call(this);
-    const cfg = this.cfg, ch = cfg && cfg.challenge && LIST.find((x) => x.id === cfg.challenge.id);
+    const cfg = this.cfg, ch = ofCfg(cfg);
     if (!ch || !this.race) return;
     const P = this.race.player, pos = P && P.state === 'fin' ? this.race.positionOf(P) : 0, m = CH.medalFor(ch, pos);
-    const prev = CH.data[ch.id] || 0;
-    if (!this.race.chalRecorded) { this.race.chalRecorded = true; if (m > prev) { CH.data[ch.id] = m; CH.save(); } }
+    const mk = medalKey(ch), prev = CH.data[mk] || 0;
+    if (!this.race.chalRecorded) { this.race.chalRecorded = true; if (m > prev) { CH.data[mk] = m; CH.save(); } }
     const you = document.querySelector('#resultCard .res-you');
     const next = m < 3 ? `Next: ${MEDAL[m + 1]} ${MNAME[m + 1]} for ${posTxt(ch.goal[m])}.` : 'Gold! Challenge mastered.';
     if (you && !you.querySelector('.ch-res')) you.insertAdjacentHTML('beforeend', `<div class="ch-res${m ? ' win' : ''}"><span>${m ? MEDAL[m] : '✘'}</span><div><b>${m ? `${MNAME[m]} medal` : 'No medal'}${m > prev ? (prev ? ' · new best!' : '') : ''}</b><small>${esc(ch.title)} · ${pos ? `finished P${pos}` : 'did not finish'}. ${next}</small></div></div>`);

@@ -216,6 +216,8 @@ The real layouts are hand-drawn approximations of the shape, corner sequence and
 
 🎯 **Challenges** on the main menu: eighteen short, hand-made race scenarios, each with bronze, silver and gold finishing targets. Your best medal for each is saved in the browser.
 
+**Daily challenge:** the first card is a new scenario every day: a random circuit, team, grid slot, time of day and a twist (rain, worn tyres, an early safety car or hard tyres against a field on softs). Everyone gets the same one on the same date. Targets sit between your grid slot and where that car would normally finish. Win a medal on consecutive days to build a 🔥 streak. Daily medals don't count towards the 54 points.
+
 | Challenge | Set-up | 🥉 / 🥈 / 🥇 |
 |---|---|---|
 | From the back | Porto Azul, fastest car, starts P20, 5 laps | P8 / P5 / P3 |
@@ -238,6 +240,11 @@ The real layouts are hand-drawn approximations of the shape, corner sequence and
 | Two-lap shootout | Albert Park, P4, 2 laps | P3 / P2 / win |
 
 Challenges skip practice, qualifying and the formation lap. The weather and the Safety car restart's safety car are scripted, so they always come when the briefing says. In Fuel saver the engineer tells you each lap how many laps of fuel are left and how long to run Conserve. The short races waive the two-compound rule except *Call the race*. The results screen shows the medal you earned and what the next one needs, with **Retry** and **Challenges** buttons. The pause menu's Restart keeps the same set-up.
+
+## Race feel
+
+- **Slipstream:** tucked in behind another car on a straight, you gain a little top speed. A SLIPSTREAM tag lights up under the gaps and wind streaks rush round the edge of the screen while you're in the tow.
+- **Tyre marks:** your car leaves black streaks on the tarmac when it slides or spins and brown ruts when it runs onto the grass. They stay for the rest of the race.
 
 ## Rewind and rival pace
 
