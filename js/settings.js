@@ -2,7 +2,7 @@
 (function (PW) {
   const KEY = 'pitwall.settings.v1', PKEY = 'pitwall.profile.v1';
   const DEFAULTS = {
-    assist: 'medium', autoReplay: true, oracleAuto: true, quali: 'lap', penalties: true, damage: 'full', era: '2026', practice: false, formation: false, mirror: true, tiltSens: 22,
+    assist: 'medium', aiLevel: 'normal', autoReplay: true, oracleAuto: true, quali: 'lap', penalties: true, damage: 'full', era: '2026', practice: false, formation: false, mirror: true, tiltSens: 22,
     control: 'auto', steer: 100, accel: 50, brake: 50,
     quality: 'high', carModel: 'real', menuBg: '3d', driveCam: 'chase', fov: 56, motionBlur: true, lensRain: true, racingLine: true, sparks: true, cinematic: true, sunRays: true, sharpen: true,
     master: 80, engine: 80, fx: 80, music: 60, voice: 90, comm: 85, engineerVoice: true, driverRadio: true, commentary: true, muted: false,
@@ -52,6 +52,7 @@
   S.SCHEMA = {
     gameplay: [
       seg('assist', 'Driving assists', [['full', 'Full'], ['medium', 'Medium'], ['off', 'Off']], 'Full steers and brakes for you. Medium brakes for you. Off is fastest.'),
+      seg('aiLevel', 'Rival pace', [['rookie', 'Rookie'], ['easy', 'Easy'], ['normal', 'Normal'], ['hard', 'Hard'], ['pro', 'Pro']], 'How quick the other 19 drivers are when you drive. Rookie gives you about 3% a lap; Pro takes 1.6% off them. Challenges keep their own field.'),
       seg('era', 'Era', [['2026', '2026 cars'], ['2024', 'Back to 2024']], '2026: active aero, big battery and Overtake mode. 2024: the 2022–2025 cars with DRS.'),
       tog('practice', 'Free practice (Driver mode)', 'Start each race weekend with a practice session: learn the track and try car setups before qualifying.'),
       tog('formation', 'Formation lap', 'Drive a slow lap behind the field before the start, then line up on the grid for the lights.'),

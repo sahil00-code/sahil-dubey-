@@ -194,12 +194,16 @@
   }
 
   // printed sidewall: a ring decal (planar UVs), compound colour band + lettering
-  function sidewall(colour) {
+  function sidewall(colour, blur) {
     return Gx.tex(256, 256, (g) => {
       g.clearRect(0, 0, 256, 256);
       g.translate(128, 128);
       g.fillStyle = '#0c0c0c'; g.beginPath(); g.arc(0, 0, 127, 0, 7); g.arc(0, 0, 82, 0, 7, true); g.fill();
       g.strokeStyle = colour; g.lineWidth = 7; g.beginPath(); g.arc(0, 0, 112, 0, 7); g.stroke();
+      if (blur) { // spinning: the lettering smears into a faint grey band, the coloured stripe stays sharp
+        g.strokeStyle = 'rgba(233,233,233,0.16)'; g.lineWidth = 10; g.beginPath(); g.arc(0, 0, 96, 0, 7); g.stroke();
+        return;
+      }
       g.fillStyle = '#e9e9e9'; g.font = '700 13px Arial'; g.textAlign = 'center';
       for (let k = 0; k < 2; k++) {
         const word = 'APEX RACING';
@@ -231,6 +235,21 @@
       rubber: new T.MeshStandardMaterial({ color: 0x111112, roughness: 0.82, envMapIntensity: 0.45 }), // a faint sheen on the slicks
       tyre: {},
     };
+    // at speed the spokes and sidewall lettering would strobe at the frame rate (the
+    // wagon-wheel effect); TV pictures show them as a smooth blur, so swap to these
+    const rimBlurTex = Gx.tex(128, 128, (g) => {
+      g.clearRect(0, 0, 128, 128); g.translate(64, 64);
+      g.fillStyle = '#4a4f57'; g.beginPath(); g.arc(0, 0, 62, 0, 7); g.arc(0, 0, 50, 0, 7, true); g.fill();
+      const rg = g.createRadialGradient(0, 0, 12, 0, 0, 50);
+      rg.addColorStop(0, 'rgba(120,126,136,0.9)'); rg.addColorStop(0.55, 'rgba(92,98,108,0.6)'); rg.addColorStop(1, 'rgba(80,86,96,0.45)');
+      g.fillStyle = rg; g.beginPath(); g.arc(0, 0, 50, 0, 7); g.fill();
+      g.strokeStyle = 'rgba(190,196,206,0.35)'; g.lineWidth = 2; for (const r of [20, 30, 41]) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); } // machining glints
+      g.fillStyle = '#4a4f57'; g.beginPath(); g.arc(0, 0, 13, 0, 7); g.fill();
+      g.fillStyle = '#d8b04a'; g.beginPath(); g.arc(0, 0, 6, 0, 7); g.fill();
+    }, { repeat: false });
+    SHARED.rimBlur = new T.MeshStandardMaterial({ map: rimBlurTex, metalness: 0.75, roughness: 0.45, transparent: true, alphaTest: 0.05, side: T.DoubleSide });
+    SHARED.tyreBlur = {};
+    for (const k in PW.COMPOUNDS) SHARED.tyreBlur[k] = new T.MeshStandardMaterial({ map: sidewall(PW.COMPOUNDS[k].color, true), roughness: 0.88, envMapIntensity: 0.25, transparent: true, alphaTest: 0.5, side: T.DoubleSide });
     for (const k in PW.COMPOUNDS) SHARED.tyre[k] = new T.MeshStandardMaterial({ map: sidewall(PW.COMPOUNDS[k].color), roughness: 0.88, envMapIntensity: 0.25, transparent: true, alphaTest: 0.5, side: T.DoubleSide });
     return SHARED;
   }

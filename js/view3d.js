@@ -1533,6 +1533,17 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       }
       if (m.sw) m.sw.rotation.x = m.steer * 4; // the driver's steering wheel
       m.setCompound(pv ? pv.compound : c.compound);
+      { // spinning wheels: blurred rims and sidewalls above ~50 km/h (see car3d.js)
+        const blur = v > 14, key = (blur ? 'b' : 's') + m.tyreKey;
+        if (m.blurKey !== key && m.near) {
+          m.blurKey = key; const S = PW.Car3D.parts.shared(), tm = (blur ? S.tyreBlur : S.tyre)[m.tyreKey];
+          for (const wh of m.wheels) {
+            if (wh.face === undefined) wh.face = wh.fine.children.find((o) => o.material === S.rimFace) || null;
+            if (wh.face) wh.face.material = blur ? S.rimBlur : S.rimFace;
+            if (tm) wh.rings.forEach((r) => (r.material = tm));
+          }
+        }
+      }
       const ss = PW.mod(s, L), inZone = tr.zones.some((z) => ss > z.s0 && ss < z.s1);
       // 2026 active aero: every car's wings go flat in the straight-mode zones
       m.drs = R ? R.drs : c.remote ? !!c.raero : manual ? PW.Drive.hud.drs : drsOn && inZone && c.state === 'run' && (race.cfg.era !== '2024' || (race.leaderLap >= 2 && c.aheadGapT < 1.0));

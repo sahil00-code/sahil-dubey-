@@ -120,7 +120,7 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 - **Wet roads:** the tarmac turns dark and glassy as it gets wet, mirroring the sky. Every car's rear rain light (brighter when braking) and, at night, every floodlight casts a long reflection streak on the road towards the camera.
 - **Cinematic colour grade:** teal shadows, warm highlights, crushed blacks and a gentle S-curve, with extra warmth at golden hour and dusk. Applied to races, replays and the garage, and can be switched off in Options → Video.
 - **Smoky garage:** a darker hall with drifting haze, aluminium truss towers with neon tubes and stronger bloom, to match the key art.
-- **Car materials:** glossier clearcoated paint, lacquered 2×2 twill carbon weave and a faint sheen on the slicks. The paint reflects a treeline and the ground as well as the sky, so a sharp horizon line runs along the bodywork, and livery whites sit at a believable brightness instead of blowing out in the sun.
+- **Car materials:** glossier clearcoated paint, lacquered 2×2 twill carbon weave and a faint sheen on the slicks. The paint reflects a treeline and the ground as well as the sky, so a sharp horizon line runs along the bodywork, and livery whites sit at a believable brightness instead of blowing out in the sun. Above about 50 km/h the wheels switch to a motion-blurred rim and sidewall, as on TV, instead of strobing spokes and lettering.
 - **Performance:**
   - **Lighter rendering:** distant trees and forests skip the shadow pass and use lighter crowns. The pit building's sections are instanced, each grandstand's columns and side walls are merged, and the car decals share one atlas. Together that cut triangles per frame by about 40% and draw calls by about 30%.
   - **Dynamic resolution:** when frames run slow for about a second, the game renders fewer pixels (down to 50%) to keep the motion smooth, and steps back up once there's headroom. If it still can't hold 40 fps at half resolution for six seconds, it drops one graphics level for good and says so on screen.
@@ -239,6 +239,11 @@ The real layouts are hand-drawn approximations of the shape, corner sequence and
 
 Challenges skip practice, qualifying and the formation lap. The weather and the Safety car restart's safety car are scripted, so they always come when the briefing says. In Fuel saver the engineer tells you each lap how many laps of fuel are left and how long to run Conserve. The short races waive the two-compound rule except *Call the race*. The results screen shows the medal you earned and what the next one needs, with **Retry** and **Challenges** buttons. The pause menu's Restart keeps the same set-up.
 
+## Rewind and rival pace
+
+- **Rewind:** made a mistake in Driver mode? Press ⟲ on screen (or `Backspace` / `Z`) to wind the whole race back three seconds and try again. Press again quickly to go further, up to about twelve seconds. Pressing it during a crash replay jumps straight back into the car. The results screen shows how many rewinds you used. Rewind is off in challenges, online races and timed laps.
+- **Rival pace:** Options → Gameplay sets how quick the other 19 drivers are when you drive: Rookie (about 3% a lap slower), Easy, Normal, Hard, or Pro (1.6% quicker). Challenges and online races keep their own field.
+
 ## Time trial
 
 Pick **⏱ Time trial** on the setup screen for solo hot laps. The rest of the field stays in the garage, the track is dry, and you start on a flying out-lap; timing starts when you cross the line, with low fuel and fresh tyres every lap. A translucent **ghost car** drives your personal best lap. Its position, line, heading and speed are recorded 20 times a second and saved per circuit in your browser, so it's waiting for you next time. Before you have a lap, or if you pick **Target lap**, the ghost drives the predicted pole lap for your car. A live **delta** shows how far ahead or behind the ghost you are at the same point of the lap. **Sector times** are coloured like F1: purple for your record, green for a session best, yellow for slower. Going wide past the kerbs or pressing `R` to recover **deletes the lap**. **Medals:** 🥇 for the predicted pole time, 🥈 within 1% and 🥉 within 2.5%. Assists cost time, so gold needs a clean lap with them off.
@@ -306,6 +311,7 @@ Then go to http://localhost:8000.
 | --- | --- |
 | `↑` `↓` `←` `→` / `W` `A` `S` `D` | Drive (Driver mode) |
 | `R` | Recover after a spin |
+| `Backspace` / `Z` | Rewind three seconds (Driver mode) |
 | `Esc` | Pause menu |
 | `Tab` | Strategy drawer |
 | `G` | Charts and team radio |

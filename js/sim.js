@@ -83,6 +83,12 @@
         if (c.team.id === cfg.team && ca.upg) c.perf += ca.upg.perf;
         if (c.isPlayer) Object.assign(c, { name: ca.name, code: ca.code, skill: ca.skill, num: ca.num });
       }
+      // AI difficulty (Driver mode): shifts every rival's pace by a share of the lap.
+      // Challenges and online races keep their calibrated field.
+      const AI_LVL = { rookie: 0.03, easy: 0.015, normal: 0, hard: -0.008, pro: -0.016 };
+      const lvl = cfg.drive && !cfg.challenge && !cfg.mp && PW.Settings ? AI_LVL[PW.Settings.get('aiLevel')] || 0 : 0;
+      this.aiLevel = lvl;
+      if (lvl) for (const c of this.cars) if (!c.isPlayer) c.skill += lvl * this.R.refLap;
       // Qualifying
       const q = this.cars.map((c) => ({ c, t: this.R.refLap + c.perf + c.skill + PW.gauss(r) * 0.22 + (c.absent ? 1000 : 0) }));
       if (cfg.playerQ != null) { const pe = q.find((e) => e.c.isPlayer); if (pe) { pe.t = cfg.playerQ; pe.c.qDriven = true; } } // your own qualifying lap

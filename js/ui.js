@@ -627,8 +627,8 @@
         $('rtOf').textContent = '/' + race.cars.filter((c) => c.state !== 'dnf' || c === f).length;
         const fi = order.indexOf(f), ah = order[fi - 1], bh = order[fi + 1];
         const ia = ah && f.state !== 'dnf' ? race.interval(f, ah) : null, ib = bh && bh.state !== 'dnf' ? race.interval(bh, f) : null;
-        $('rtAhead').innerHTML = ah && !this.cfg.timeTrial ? `<em>▲</em>${ah.code} <b>${ia == null ? '—' : '+' + ia.toFixed(1)}</b>` : '';
-        $('rtBehind').innerHTML = bh && bh.state !== 'dnf' && !this.cfg.timeTrial ? `<em>▼</em>${bh.code} <b>${ib == null ? '—' : '−' + ib.toFixed(1)}</b>` : '';
+        $('rtAhead').innerHTML = ah && !this.cfg.timeTrial ? `<em>▲</em>${ah.code} <b>${ia == null ? '—' : '+' + Math.max(0, ia).toFixed(1)}</b>` : '';
+        $('rtBehind').innerHTML = bh && bh.state !== 'dnf' && !this.cfg.timeTrial ? `<em>▼</em>${bh.code} <b>${ib == null ? '—' : '−' + Math.max(0, ib).toFixed(1)}</b>` : '';
         $('hudDrs').classList.toggle('on', f.manual ? PW.Drive.hud.drs : !!res.drs);
         if (f.manual) { const H = PW.Drive.hud; $('hudErs').style.height = Math.round(H.soc * 100) + '%'; $('hudErs').parentNode.className = 'ers' + (H.clip ? ' clip' : H.boost ? ' boost' : ''); $('hudOvt').className = 'ovt' + (H.ovt ? ' on' : '') + (H.boost ? ' fire' : ''); }
         if (!rp) $('hudTime').textContent = f.state === 'run' || f.state === 'pit' ? PW.fmtLap(Math.max(0, race.t - f.lapStart)).replace(/\d$/, '') : '—';
