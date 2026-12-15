@@ -120,11 +120,13 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 - **Wet roads:** the tarmac turns dark and glassy as it gets wet, mirroring the sky. Every car's rear rain light (brighter when braking) and, at night, every floodlight casts a long reflection streak on the road towards the camera.
 - **Cinematic colour grade:** teal shadows, warm highlights, crushed blacks and a gentle S-curve, with extra warmth at golden hour and dusk. Applied to races, replays and the garage, and can be switched off in Options → Video.
 - **Smoky garage:** a darker hall with drifting haze, aluminium truss towers with neon tubes and stronger bloom, to match the key art.
-- **Car materials:** glossier clearcoated paint, lacquered 2×2 twill carbon weave and a faint sheen on the slicks.
+- **Car materials:** glossier clearcoated paint, lacquered 2×2 twill carbon weave and a faint sheen on the slicks. The paint reflects a treeline and the ground as well as the sky, so a sharp horizon line runs along the bodywork, and livery whites sit at a believable brightness instead of blowing out in the sun.
 - **Performance:**
   - **Lighter rendering:** distant trees and forests skip the shadow pass and use lighter crowns. The pit building's sections are instanced, each grandstand's columns and side walls are merged, and the car decals share one atlas. Together that cut triangles per frame by about 40% and draw calls by about 30%.
   - **Dynamic resolution:** when frames run slow for about a second, the game renders fewer pixels (down to 50%) to keep the motion smooth, and steps back up once there's headroom. If it still can't hold 40 fps at half resolution for six seconds, it drops one graphics level for good and says so on screen.
   - **Medium graphics:** a level between Low and High for laptops with built-in graphics. It keeps the colour grade and bloom but skips MSAA, sun shafts and the rear-view mirror (a second render of the scene), uses smaller hard-edged shadows and plants fewer trees. On a first visit the game picks Medium for Intel UHD/Iris and AMD Radeon Graphics chips, Low for phones and software renderers, and High otherwise.
+  - **No first-lap stutter:** every texture and shader is sent to the graphics chip while the race loads, instead of the first time each part of the track comes into view.
+  - **Lighter HUD:** the on-screen gauges and maps no longer force the browser to re-measure the page every frame.
   - **No wasted screen antialiasing:** with post-processing on, the scene is already antialiased off-screen, so the screen buffer no longer carries its own 4× MSAA.
 - **Foliage and turf:**
   - **Leafy canopies:** trees, poplars and trackside bushes are shaded as clumps of leaves, with darker gaps between clumps, shaded undersides and clumps that each catch the sun, instead of smooth green blobs. Low and Medium use a lighter version of the effect.
@@ -318,6 +320,8 @@ Then go to http://localhost:8000.
 | `P` | Replay the last overtake |
 | `F` | Photo mode (`Enter` captures) |
 | `Esc` | Skip replay |
+
+**On a phone:** the on-screen buttons follow your thumb. Slide from ◀ to ▶, or from GAS to BRAKE, without lifting. Each press gives a light buzz where the phone supports it. Tilt steering is in Options. Held upright, the speed gauge moves to the top right, so it no longer covers your car.
 
 The **AI race engineer** toggle hands pit calls to the built-in strategist. Watch it, then try to beat it.
 

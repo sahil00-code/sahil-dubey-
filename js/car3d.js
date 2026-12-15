@@ -277,12 +277,16 @@
     }
   }
   // paint finish: gloss (default), matte or metallic
+  // Livery textures are painted in pure sRGB colours; real paint never reflects all the
+  // light, and pure white blows out under the sun with no room left for the clearcoat
+  // highlights. A slight tint keeps whites at a believable ~88%.
+  const PAINT_TINT = 0xe2e2e2;
   const FINISH = { gloss: { metalness: 0.08, roughness: 0.32, clearcoat: 0.9 }, matte: { metalness: 0.02, roughness: 0.8, clearcoat: 0 }, metallic: { metalness: 0.65, roughness: 0.22, clearcoat: 1 } };
   const finishOf = (team) => FINISH[(team.livery && team.livery.finish) || 'gloss'] || FINISH.gloss;
   function teamMaterials(team) {
     if (teamMats.has(team.id)) return teamMats.get(team.id);
     const F = finishOf(team);
-    const phys = (map, color) => new T.MeshPhysicalMaterial({ map, color: color || 0xffffff, metalness: F.metalness, roughness: F.roughness, clearcoat: F.clearcoat, clearcoatRoughness: 0.06, envMapIntensity: 1.0 });
+    const phys = (map, color) => new T.MeshPhysicalMaterial({ map, color: color || PAINT_TINT, metalness: F.metalness, roughness: F.roughness, clearcoat: F.clearcoat, clearcoatRoughness: 0.06, envMapIntensity: 1.0 });
     const m = {
       paint: phys(null, team.color), accent: phys(null, team.accent || '#111'),
       pods: phys(Gx.tex(512, 256, (g, w, h) => paintLivery(g, w, h, team, 0, 'pod'), { repeat: false })),
@@ -294,7 +298,7 @@
     const t = Gx.tex(1024, 256, (g, w, h) => paintLivery(g, w, h, team, num, 'fus'), { repeat: false });
     t.anisotropy = 8;
     const F = finishOf(team);
-    return new T.MeshPhysicalMaterial({ map: t, metalness: F.metalness, roughness: F.roughness, clearcoat: F.clearcoat, clearcoatRoughness: 0.06, envMapIntensity: 1.0 });
+    return new T.MeshPhysicalMaterial({ map: t, color: PAINT_TINT, metalness: F.metalness, roughness: F.roughness, clearcoat: F.clearcoat, clearcoatRoughness: 0.06, envMapIntensity: 1.0 });
   }
   // A player's own livery as a team-like object the painter understands.
   function customTeam(team, L) { return { id: 'liv', name: team.name, color: L.base, accent: L.accent, livery: L }; }

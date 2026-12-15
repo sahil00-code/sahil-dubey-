@@ -117,6 +117,18 @@
   };
   V.setQuality = V.applyQuality;
 
+  // Upload every texture and compile every shader once, before the lights go out.
+  // Otherwise each one is sent to the GPU the first time it comes into view,
+  // which shows up as stutters through the first lap (worst on phones).
+  V.warm = function () {
+    const r = V.renderer; if (!r || !V.scene) return;
+    const seen = new Set();
+    V.scene.traverse((o) => {
+      const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+      ms.forEach((m) => { for (const k in m) { const t = m[k]; if (t && t.isTexture && !t.isRenderTargetTexture && !seen.has(t)) { seen.add(t); try { r.initTexture(t); } catch (e) {} } } });
+    });
+    try { if (V.camera) r.compile(V.scene, V.camera); } catch (e) {}
+  };
   V.resize = function () {
     if (!V.renderer) return;
     const c = V.canvas, w = c.clientWidth, h = c.clientHeight;
@@ -154,6 +166,22 @@
     V.envScene = new T.Scene();
     V.envSky = new T.Mesh(new T.SphereGeometry(50, 48, 24), V.skyMat);
     V.envScene.add(V.envSky);
+    { // what the paint reflects: a treeline / grandstand silhouette and the dark ground
+      // under it. The crisp light-over-dark horizon on the clearcoat is most of what
+      // makes a car read as glossy, and it costs nothing per frame (baked once).
+      const N = 96, pos = [], col = [], c0 = new T.Color(L.ground), c1 = new T.Color(TH.leaf[0]).lerp(new T.Color(L.hor), 0.35).multiplyScalar(night ? 0.15 : 0.55);
+      let h = 1.6;
+      for (let i = 0; i <= N; i++) {
+        const a = (i / N) * Math.PI * 2, x = Math.cos(a) * 46, z = Math.sin(a) * 46;
+        h = i === N ? pos[4] : PW.clamp(h + (rnd() - 0.5) * 1.6, 0.6, 3.6); // ragged top
+        pos.push(x, -1.2, z, x, h, z); c0.toArray(col, col.length); c1.toArray(col, col.length);
+      }
+      const idx = []; for (let i = 0; i < N; i++) { const a = i * 2; idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+      V.envScene.add(new T.Mesh(g, new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide, fog: false })));
+      const gd = new T.Mesh(new T.CircleGeometry(47, 48), new T.MeshBasicMaterial({ color: c0, side: T.DoubleSide, fog: false }));
+      gd.rotation.x = -Math.PI / 2; gd.position.y = -1.2; V.envScene.add(gd);
+    }
     V.overcastEnv = -1;
     V.refreshEnv(0);
     scene.fog = new T.Fog(L.fog, 600, 4200);

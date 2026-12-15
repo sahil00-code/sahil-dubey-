@@ -1290,3 +1290,15 @@ body.game.drive #tower { font-size: 11px; } body.game.drive #tower td { padding:
 .ch-res small { color: #c3cbd8; font-size: 12.5px; }
 .ch-res.win { border-color: #ffd23f; }
 @media (max-width: 520px) { .ch-grid { grid-template-columns: 1fr; } }
+
+/* Phone, portrait: the car sits in the lower half of the screen, so the gauge moves
+   up into the sky under the buttons instead of covering the gearbox. */
+@media (max-width: 560px) and (orientation: portrait) {
+  body.game.touch-drive .hud { top: 54px !important; bottom: auto !important; left: auto !important; right: 4px !important;
+    transform: none !important; transform-origin: top right !important; scale: calc(var(--hud-scale, 1) * 0.6); }
+  body.game.touch-drive .lowerthird { top: 150px; }
+}
+/* Phone, landscape: the screen is short, so the minimap shrinks. */
+@media (max-height: 480px) and (orientation: landscape) {
+  body.game #minimap { width: 112px; height: 84px; }
+}

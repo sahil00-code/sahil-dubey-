@@ -167,7 +167,7 @@
       PW.Audio.init();
       this.ltQ = []; $('lowerThird').innerHTML = ''; $('radioBubble').classList.add('hidden');
       if (PW.View3D.ok) {
-        try { PW.View3D.init($('view3d'), $('lens')); PW.View3D.build(race, cfg.tod || 'day'); this.syncQuality(); }
+        try { PW.View3D.init($('view3d'), $('lens')); PW.View3D.build(race, cfg.tod || 'day'); this.syncQuality(); PW.View3D.warm(); }
         catch (e) { console.error(e); PW.View3D.ok = false; this.setView('map'); }
       }
       PW.Replay.reset(race);
@@ -728,12 +728,30 @@
         this.renderPanels();
       }));
       $('boxBtn').onclick = () => this.toggleBox();
-      document.querySelectorAll('#touchpad button').forEach((b) => {
-        const on = (v) => (e) => { e.preventDefault(); PW.Drive.touch[b.dataset.t] = v; b.classList.toggle('down', v); };
-        b.addEventListener('pointerdown', on(true)); b.addEventListener('pointerup', on(false));
-        b.addEventListener('pointerleave', on(false)); b.addEventListener('pointercancel', on(false));
+      // Touch controls follow each finger: slide a thumb from ◀ to ▶, or from GAS to
+      // BRAKE, and the button under it takes over without lifting. A finger in the
+      // gap between two buttons keeps the last one it pressed.
+      const tpBtns = [...document.querySelectorAll('#touchpad button[data-t]')], fingers = new Map();
+      const tpSync = () => {
+        const t = {}; fingers.forEach((k) => { if (k) t[k] = true; });
+        PW.Drive.touch = t; tpBtns.forEach((b) => b.classList.toggle('down', !!t[b.dataset.t]));
+      };
+      const tpAt = (e) => { const el = document.elementFromPoint(e.clientX, e.clientY), b = el && el.closest && el.closest('#touchpad button[data-t]'); return b ? b.dataset.t : null; };
+      tpBtns.forEach((b) => {
+        b.addEventListener('pointerdown', (e) => {
+          e.preventDefault(); try { b.releasePointerCapture(e.pointerId); } catch (err) {}
+          fingers.set(e.pointerId, b.dataset.t); tpSync();
+          if (navigator.vibrate && e.pointerType === 'touch') try { navigator.vibrate(8); } catch (err) {}
+        });
         b.addEventListener('contextmenu', (e) => e.preventDefault());
       });
+      window.addEventListener('pointermove', (e) => {
+        if (!fingers.has(e.pointerId)) return;
+        const k = tpAt(e); if (k && k !== fingers.get(e.pointerId)) { fingers.set(e.pointerId, k); tpSync(); }
+      }, { passive: true });
+      const tpUp = (e) => { if (fingers.delete(e.pointerId)) tpSync(); };
+      window.addEventListener('pointerup', tpUp); window.addEventListener('pointercancel', tpUp);
+      window.addEventListener('blur', () => { fingers.clear(); tpSync(); });
       $('replayBtn').onclick = (e) => { e.stopPropagation(); $('replayMenu').classList.toggle('hidden'); this.renderReplayMenu(); };
       document.addEventListener('click', (e) => { if (!e.target.closest('.replay-wrap')) $('replayMenu').classList.add('hidden'); });
       $('replaySkip').onclick = () => { PW.Replay.stop(); this.endReplay(); };
@@ -1005,7 +1023,15 @@
 
     // ======================= canvases =======================
     sizeCanvas(cv) {
-      const d = DPR(), w = cv.clientWidth, h = cv.clientHeight;
+      // Reading clientWidth forces a layout pass; the race HUD calls this every frame,
+      // so remember each canvas's size and re-read it only when a ResizeObserver says it changed.
+      let c = cv._pwSz;
+      if (!c && window.ResizeObserver) {
+        c = cv._pwSz = { dirty: true };
+        try { new ResizeObserver(() => { c.dirty = true; }).observe(cv); } catch (e) { cv._pwSz = c = null; }
+      }
+      if (c && c.dirty) { c.w = cv.clientWidth; c.h = cv.clientHeight; c.dirty = false; }
+      const d = DPR(), w = c ? c.w : cv.clientWidth, h = c ? c.h : cv.clientHeight;
       if (!w || !h) return null;
       if (cv.width !== Math.round(w * d) || cv.height !== Math.round(h * d)) { cv.width = Math.round(w * d); cv.height = Math.round(h * d); }
       const g = cv.getContext('2d');
