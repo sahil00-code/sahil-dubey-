@@ -129,6 +129,10 @@ Every car's position, line, heading, speed, steering, tyres and DRS are recorded
 - **Foliage and turf:**
   - **Leafy canopies:** trees, poplars and trackside bushes are shaded as clumps of leaves, with darker gaps between clumps, shaded undersides and clumps that each catch the sun, instead of smooth green blobs. Low and Medium use a lighter version of the effect.
   - **Lawns:** the grass has clumps at two scales, a deeper, cooler green, and broad mowing stripes on the lawns round the circuit, which show from the helicopter and TV cameras.
+- **Sky and hills:**
+  - **Clouds:** the sky draws its own fair-weather cumulus on a high layer, lit on the side towards the sun with darker bellies, silver edges near the sun, a slow drift and a fade into the haze at the horizon. Desert venues get fewer clouds, rain brings more and greys them. The old flat cloud cut-outs are gone. Clouds are off on Low.
+  - **Horizon:** a pale haze band sits low on the horizon.
+  - **Hills in two ranges:** a near range with a more varied ridgeline, gullies, darker forest on the lower slopes and rock higher up, and behind it a taller, paler range fading into the haze. Mountain venues get snow on both.
 - **Clearer TV shots:** trackside TV cameras now sit midway between the floodlight towers, so a tower no longer fills the frame right in front of the lens.
 - **Grandstands and buildings:**
   - **Grandstands:** a raked bowl of seats with aisles. Fans of the same team sit together, the rest wear everyday colours, and the back rows sit in the roof's shade. Concrete side walls step up with the rake, and the front has an advertising wall with a glass balustrade. The cantilevered roof hangs from tall back columns on tie rods, with a sponsor fascia along its front edge.

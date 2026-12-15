@@ -117,7 +117,7 @@
         V.tod = L; V.todName = s > 0.55 ? 'night' : 'golden';
         const U = V.skyMat.uniforms;
         U.top.value.set(L.top); U.hor.value.set(L.hor); U.ground.value.set(L.ground); U.sunCol.value.set(L.sun);
-        U.sunDir.value.set(...L.sunDir); U.night.value = L.night; U.sunSize.value = L.sunSize;
+        U.sunDir.value.set(...L.sunDir); U.night.value = L.night; U.sunSize.value = L.sunSize; if (L.cloud != null) U.cloudCol.value.set(L.cloud);
         V.sun.color.set(L.sun); V.sunDir.set(...L.sunDir); V.hemi.color.set(L.hor); V.baseFog.set(L.fog);
         A.nf = sstep(0.25, 0.75, s);
         if (V.groundMat) V.groundMat.color.setRGB(1 - 0.6 * s, 1 - 0.55 * s, 1 - 0.5 * s);

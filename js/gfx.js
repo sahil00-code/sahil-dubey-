@@ -134,7 +134,23 @@
     }, { repeat: false });
   };
 
+  // tileable fbm noise as a linear texture (cached): clouds in the sky, forest cover on the hills
+  const noiseTexCache = {};
+  G.noiseTex = function (size, cells, oct, seed) {
+    const k = [size, cells, oct, seed].join(',');
+    if (noiseTexCache[k]) return noiseTexCache[k];
+    const n = G.noise(size, cells, oct, seed);
+    return (noiseTexCache[k] = G.tex(size, size, (g) => {
+      const img = g.createImageData(size, size), d = img.data;
+      for (let i = 0; i < n.length; i++) { const v = n[i] * 255; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; }
+      g.putImageData(img, 0, 0);
+    }, { srgb: false }));
+  };
+
   // ---------- sky ----------
+  // gradient sky with a sun, stars at night, and a deck of procedural cumulus: clouds are projected on a
+  // high flat layer, lit on the side facing the sun with darker bellies, silver edges near the sun and a
+  // slow drift. Coverage rises with rain (cloudAmt 0 turns them off).
   G.skyMaterial = function (o) {
     return new T.ShaderMaterial({
       side: T.BackSide, depthWrite: false, fog: false,
@@ -142,21 +158,42 @@
         top: { value: new T.Color(o.top) }, hor: { value: new T.Color(o.hor) }, ground: { value: new T.Color(o.ground) },
         sunDir: { value: new T.Vector3(...o.sunDir).normalize() }, sunCol: { value: new T.Color(o.sunCol) },
         sunSize: { value: o.sunSize || 0.0006 }, night: { value: o.night || 0 }, overcast: { value: 0 }, disc: { value: 1 },
+        cloudMap: { value: G.noiseTex(256, 4, 6, 913) }, cloudAmt: { value: o.cloudAmt != null ? o.cloudAmt : 0.45 },
+        cloudCol: { value: new T.Color(o.cloudCol != null ? o.cloudCol : 0xffffff) }, cloudT: { value: 0 },
       },
       vertexShader: 'varying vec3 vDir; void main(){ vDir = position; vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }',
       fragmentShader: `
-        uniform vec3 top, hor, ground, sunDir, sunCol; uniform float sunSize, night, overcast, disc; varying vec3 vDir;
+        uniform vec3 top, hor, ground, sunDir, sunCol, cloudCol; uniform float sunSize, night, overcast, disc, cloudAmt, cloudT; uniform sampler2D cloudMap; varying vec3 vDir;
         void main(){
           vec3 d = normalize(vDir); float e = d.y;
+          vec3 sd3 = normalize(sunDir);
           vec3 col = mix(hor, top, pow(clamp(e, 0.0, 1.0), 0.42));
+          col = mix(col, hor * 1.08 + vec3(0.02), exp(-max(e, 0.0) * 22.0) * 0.45); // pale haze band on the horizon
           col = mix(col, ground, smoothstep(0.0, -0.12, e));
-          float sd = max(dot(d, normalize(sunDir)), 0.0);
+          float sd = max(dot(d, sd3), 0.0);
           col += sunCol * (pow(sd, 6.0) * 0.22 + pow(sd, 48.0) * 0.6 * disc) * (1.0 - overcast * 0.8);
           col += sunCol * smoothstep(1.0 - sunSize * 2.0, 1.0 - sunSize, sd) * 18.0 * (1.0 - overcast) * disc;
           if (night > 0.0) {
             vec3 p = floor(d * 420.0);
             float h = fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
             col += vec3(step(0.9982, h)) * night * smoothstep(0.02, 0.25, e) * (1.0 - overcast) * 2.0;
+          }
+          float amt = clamp(cloudAmt + overcast * 0.45, 0.0, 0.95);
+          if (amt > 0.001 && e > 0.0) {
+            vec2 uv = d.xz / (e + 0.06) * 0.16 + vec2(cloudT * 0.004, cloudT * 0.0015);
+            float n = texture2D(cloudMap, uv).r * 0.62 + texture2D(cloudMap, uv * 2.9 + 0.31).r * 0.28 + texture2D(cloudMap, uv * 8.3 + 0.67).r * 0.1;
+            vec2 toSun = normalize(sd3.xz + vec2(1e-4)) * 0.035;
+            float ns = texture2D(cloudMap, uv + toSun).r * 0.62 + texture2D(cloudMap, (uv + toSun) * 2.9 + 0.31).r * 0.28;
+            float th = 1.0 - amt;
+            float cov = smoothstep(th, th + 0.13, n) * smoothstep(0.0, 0.16, e);
+            float lit = clamp(0.62 + (n - ns) * 5.0, 0.25, 1.15); // thinner towards the sun: brighter
+            float dens = smoothstep(th, th + 0.45, n);
+            vec3 shade = mix(hor, top, 0.35) * 0.62 + vec3(0.04);
+            vec3 cc = mix(shade, cloudCol * (0.85 + 0.3 * sunCol), lit * (1.0 - dens * 0.45));
+            cc += sunCol * pow(sd, 10.0) * (1.0 - dens) * 0.9 * disc; // silver lining near the sun
+            cc = mix(cc, hor, smoothstep(0.18, 0.0, e) * 0.55); // far clouds fade into the haze
+            cc *= mix(1.0, 0.55, overcast);
+            col = mix(col, cc, cov * mix(0.92, 0.35, night));
           }
           float l = dot(col, vec3(0.299, 0.587, 0.114));
           col = mix(col, vec3(l) * 0.75 + hor * 0.08, overcast * 0.8);

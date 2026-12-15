@@ -111,6 +111,7 @@
     if (V.scene) {
       V.scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => (m.needsUpdate = true)); });
       if (V.clouds) V.clouds.visible = Q.clouds;
+      if (V.skyMat) V.skyMat.uniforms.cloudAmt.value = Q.clouds ? V.cloudBase || 0.4 : 0;
     }
     V.resize();
   };
@@ -143,7 +144,10 @@
     const night = L.night > 0, lit = night || tod === 'dusk'; // lit: floodlights / signage built switched on
 
     // ---- sky + image based lighting ----
-    V.skyMat = Gx.skyMaterial({ top: L.top, hor: L.hor, ground: L.ground, sunDir: L.sunDir, sunCol: L.sun, sunSize: L.sunSize, night: L.night });
+    // cloud cover: fair-weather cumulus, sparser over the desert venues
+    const desertSky = new T.Color(TH.grass[0]).r > new T.Color(TH.grass[0]).g * 0.98;
+    V.cloudBase = desertSky ? 0.26 + rnd() * 0.1 : 0.44 + rnd() * 0.16;
+    V.skyMat = Gx.skyMaterial({ top: L.top, hor: L.hor, ground: L.ground, sunDir: L.sunDir, sunCol: L.sun, sunSize: L.sunSize, night: L.night, cloudAmt: V.Q.clouds ? V.cloudBase : 0, cloudCol: L.cloud });
     V.sky = new T.Mesh(new T.SphereGeometry(100, 48, 24), V.skyMat);
     V.sky.renderOrder = -10; V.sky.frustumCulled = false;
     scene.add(V.sky);
@@ -822,36 +826,66 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
 
     const hillM = new T.MeshStandardMaterial({ color: night ? 0x0c1322 : TH.hills, roughness: 1, flatShading: true, envMapIntensity: 0.35 });
     const snowM = new T.MeshStandardMaterial({ color: night ? 0x5a6478 : 0xf4f7fb, roughness: 0.7, flatShading: true });
-    // a ring of rolling hills: one smooth ridgeline round the venue, darker at the foot, hazier and
-    // lighter towards the crest, snow on the high tops in mountain venues, dipping to nothing towards the sea
+    // hills in two ranges round the venue. The near range rolls, with darker forest on its lower slopes and
+    // rock or meadow higher up; behind it a taller, paler range fades into the haze, which gives the
+    // horizon depth. Snow on the high tops in mountain venues; both dip to nothing towards the sea.
     {
       void snowM;
-      const R0 = Math.max(gw, gh) * 0.55, AS = 256, RS = 8, peak = TH.snow ? 900 : 300;
-      const ph = [rnd() * 6, rnd() * 6, rnd() * 6, rnd() * 6];
-      const ridge = (a) => {
-        let h = 0.55 + 0.25 * Math.sin(a * 3 + ph[0]) + 0.14 * Math.sin(a * 7 + ph[1]) + 0.07 * Math.sin(a * 17 + ph[2]) + 0.04 * Math.sin(a * 41 + ph[3]);
-        if (TH.sea) h *= PW.clamp((0.25 - Math.sin(a)) / 0.5, 0, 1);
-        return Math.max(0, h);
-      };
-      const pos = [], colA = [], idx = [], base = new T.Color(night ? 0x0c1322 : TH.hills).convertSRGBToLinear(), top = base.clone().lerp(new T.Color(night ? 0x1a2236 : 0x7f93a8).convertSRGBToLinear(), 0.3), snowC = new T.Color(night ? 0x5a6478 : 0xf4f7fb).convertSRGBToLinear(), cc = new T.Color();
-      for (let i = 0; i <= AS; i++) {
-        const a = (i / AS) * Math.PI * 2, r = ridge(a);
-        for (let j = 0; j <= RS; j++) {
-          const f = j / RS, rr = R0 + f * 1500, prof = Math.sin(Math.PI * Math.min(1, f * 1.15)) ** 0.8; // rises from the plain to a crest, then away
-          const y = peak * r * prof - 12 + Math.sin(a * 23 + f * 9) * 18 * prof;
-          pos.push(Math.cos(a) * rr, y, Math.sin(a) * rr);
-          const hn = PW.clamp(y / (peak * 0.9), 0, 1);
-          cc.copy(base).lerp(top, hn * 0.8).multiplyScalar(night ? 1 : 0.6); if (TH.snow && hn > 0.62) cc.lerp(snowC, PW.clamp((hn - 0.62) / 0.12, 0, 1));
-          colA.push(cc.r, cc.g, cc.b);
-          if (i < AS && j < RS) { const q = i * (RS + 1) + j, w = q + RS + 1; idx.push(q, q + 1, w, q + 1, w + 1, w); }
+      const forestT = Gx.noiseTex(256, 6, 5, 4127);
+      const ridgeRange = (R0, depth, peak, seed, far) => {
+        const AS = far ? 320 : 384, RS = far ? 6 : 10, r = PW.rng(seed), ph = Array.from({ length: 7 }, () => r() * 6.283);
+        const ridge = (a) => {
+          let h = 0.55 + 0.25 * Math.sin(a * 3 + ph[0]) + 0.14 * Math.sin(a * 7 + ph[1]) + 0.07 * Math.sin(a * 17 + ph[2]) + 0.04 * Math.sin(a * 41 + ph[3])
+            + 0.03 * Math.sin(a * 89 + ph[4]) + 0.015 * Math.sin(a * 173 + ph[5]);
+          if (far) h = h * 0.75 + 0.25 * Math.abs(Math.sin(a * 5 + ph[6])); // sharper peaks on the far range
+          if (TH.sea) h *= PW.clamp((0.25 - Math.sin(a)) / 0.5, 0, 1);
+          return Math.max(0, h);
+        };
+        const pos = [], colA = [], idx = [];
+        const base = new T.Color(night ? 0x0c1322 : TH.hills).convertSRGBToLinear();
+        const top = base.clone().lerp(new T.Color(night ? 0x1a2236 : 0x7f93a8).convertSRGBToLinear(), 0.3);
+        const hazeC = new T.Color(night ? 0x0e1832 : L.hor).convertSRGBToLinear().lerp(new T.Color(TH.hills).convertSRGBToLinear(), 0.35).multiplyScalar(0.8), snowC = new T.Color(night ? 0x5a6478 : 0xf4f7fb).convertSRGBToLinear(), cc = new T.Color();
+        for (let i = 0; i <= AS; i++) {
+          const a = (i / AS) * Math.PI * 2, rh = ridge(a);
+          for (let j = 0; j <= RS; j++) {
+            const f = j / RS, rr = R0 + f * depth, prof = Math.sin(Math.PI * Math.min(1, f * 1.15)) ** 0.8; // rises from the plain to a crest, then away
+            const gully = Math.sin(a * 61 + f * 7 + ph[4]) * Math.sin(a * 23 - f * 5) * 0.06; // valleys running down the slopes
+            const y = peak * rh * prof * (1 + gully) - 12 + Math.sin(a * 23 + f * 9) * 18 * prof;
+            pos.push(Math.cos(a) * rr, y, Math.sin(a) * rr);
+            const hn = PW.clamp(y / (peak * 0.9), 0, 1);
+            cc.copy(base).lerp(top, hn * 0.8).multiplyScalar(night ? 1 : 0.6);
+            if (TH.snow && hn > (far ? 0.5 : 0.62)) cc.lerp(snowC, PW.clamp((hn - (far ? 0.5 : 0.62)) / 0.12, 0, 1));
+            if (far && !night) cc.lerp(hazeC, 0.32 + 0.18 * (1 - hn)); // aerial perspective: distant, paler and bluer
+            colA.push(cc.r, cc.g, cc.b);
+            if (i < AS && j < RS) { const q = i * (RS + 1) + j, w = q + RS + 1; idx.push(q, q + 1, w, q + 1, w + 1, w); }
+          }
         }
-      }
-      const hg = new T.BufferGeometry();
-      hg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); hg.setAttribute('color', new T.Float32BufferAttribute(colA, 3));
-      hg.setIndex(idx); hg.computeVertexNormals();
-      hillM.vertexColors = true; hillM.flatShading = false; hillM.color.set(0xffffff); hillM.side = T.DoubleSide;
-      hillM.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n  fogDepth *= 0.38;\n#endif'); }; // distant, but still visible through the haze
-      scene.add(new T.Mesh(hg, hillM));
+        const hg = new T.BufferGeometry();
+        hg.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); hg.setAttribute('color', new T.Float32BufferAttribute(colA, 3));
+        hg.setIndex(idx); hg.computeVertexNormals();
+        const m = far ? new T.MeshStandardMaterial({ roughness: 1, envMapIntensity: 0.35 }) : hillM;
+        m.vertexColors = true; m.flatShading = false; m.color.set(0xffffff); m.side = T.DoubleSide;
+        m.onBeforeCompile = (sh) => {
+          sh.uniforms.forestMap = { value: forestT }; sh.uniforms.hPeak = { value: peak }; sh.uniforms.hFar = { value: far ? 1 : 0 };
+          sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vHillP;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vHillP = position;')
+            .replace('#include <fog_vertex>', '#include <fog_vertex>\n#ifdef USE_FOG\n  fogDepth *= ' + (far ? '0.42' : '0.34') + ';\n#endif'); // distant, but still visible through the haze
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vHillP; uniform sampler2D forestMap; uniform float hPeak, hFar;')
+            .replace('#include <color_fragment>', `#include <color_fragment>
+  float hh = clamp(vHillP.y / (hPeak * 0.9), 0.0, 1.0);
+  float fo = texture2D(forestMap, vHillP.xz / 1400.0).r * 0.7 + texture2D(forestMap, vHillP.xz / 330.0 + 0.4).r * 0.3;
+  float forest = smoothstep(0.42, 0.56, fo) * (1.0 - smoothstep(0.45, 0.75, hh)) * (1.0 - hFar * 0.6);
+  diffuseColor.rgb *= mix(1.0, ${night ? '0.8' : '0.55'}, forest);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(0.8, 0.95, 0.75), forest * 0.6);
+  float rock = smoothstep(0.55, 0.85, hh) * smoothstep(0.5, 0.65, texture2D(forestMap, vHillP.xz / 260.0 + 0.7).r) * (1.0 - hFar * 0.5);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.33))) * 1.15, rock * 0.5);`);
+        };
+        m.customProgramCacheKey = () => 'hill' + (far ? 'far' : 'near') + (night ? 'n' : 'd'); // same code, different numbers
+        const mesh = new T.Mesh(hg, m); mesh.renderOrder = far ? -2 : -1; scene.add(mesh);
+      };
+      const R0 = Math.max(gw, gh) * 0.55, peak = TH.snow ? 900 : 300;
+      ridgeRange(R0 + 1300, 2600, peak * (TH.snow ? 1.55 : 1.35), 9001, true);
+      ridgeRange(R0, 1500, peak, 4242, false);
     }
 
     V.water = null;
@@ -1190,14 +1224,7 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       }
     }
 
-    V.clouds = new T.Group();
-    const cT = Gx.cloud();
-    for (let i = 0; i < 26; i++) {
-      const s = new T.Sprite(new T.SpriteMaterial({ map: cT, color: L.cloud, transparent: true, depthWrite: false, fog: false, opacity: 0.85 }));
-      const a = rnd() * Math.PI * 2, rr = 2200 + rnd() * 2600;
-      s.position.set(Math.cos(a) * rr, 900 + rnd() * 900 + rr * 0.08, Math.sin(a) * rr); s.scale.set(1400 + rnd() * 1200, 380 + rnd() * 240, 1); // well above the horizon, never sitting on the hills
-      V.clouds.add(s);
-    }
+    V.clouds = new T.Group(); // the clouds themselves are drawn by the sky shader (Gx.skyMaterial)
     V.clouds.visible = V.Q.clouds;
     scene.add(V.clouds);
 
@@ -1747,6 +1774,7 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (V.photo) V.camera.rotateZ(V.photo.roll);
     V.camera.updateProjectionMatrix();
     V.sky.position.copy(V.camera.position);
+    V.skyMat.uniforms.cloudT.value += pDt; // the clouds drift
     PW.Atmos.flareDraw(V, rain, V.photo && V.photo.noFlare);
 
     const tight = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' || cam === 'grid';
