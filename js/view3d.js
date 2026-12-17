@@ -158,6 +158,7 @@
     // ---- sky + image based lighting ----
     // cloud cover: fair-weather cumulus, sparser over the desert venues
     const desertSky = new T.Color(TH.grass[0]).r > new T.Color(TH.grass[0]).g * 0.98;
+    V.heatBase = (desertSky ? 1 : TH.snow ? 0.2 : 0.55) * (tod === 'day' ? 1 : tod === 'golden' ? 0.6 : 0); // heat haze strength (post-processing)
     V.cloudBase = desertSky ? 0.26 + rnd() * 0.1 : 0.44 + rnd() * 0.16;
     V.skyMat = Gx.skyMaterial({ top: L.top, hor: L.hor, ground: L.ground, sunDir: L.sunDir, sunCol: L.sun, sunSize: L.sunSize, night: L.night, cloudAmt: V.Q.clouds ? V.cloudBase : 0, cloudCol: L.cloud });
     V.sky = new T.Mesh(new T.SphereGeometry(100, 48, 24), V.skyMat);
@@ -1865,6 +1866,15 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       }
       const fast = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' ? PW.clamp((kmhF - 220) / 120, 0, 1) : 0;
       V.postFx = { grade: SG('cinematic') !== false ? 1 : 0, warm: V.todName === 'golden' || V.todName === 'dusk' ? 1 : 0, sun: sunUv, rays, rayCol: tmpC2.set(V.sun.color).lerp(tmpC4.setRGB(1, 1, 1), 0.25), sharp: SG('sharpen') !== false ? (V.quality === 'ultra' ? 0.55 : 0.4) : 0, ca: 0.0012 + fast * 0.006 };
+      // heat haze over the far tarmac: on dry, sunny days, mostly at the desert venues
+      V.postFx.heat = 0;
+      if (V.heatBase > 0 && rain < 0.02 && w < 0.15) {
+        V.camera.getWorldDirection(tmpV3); tmpV3.y = 0;
+        if (tmpV3.lengthSq() > 1e-4) {
+          const hp = tmpV3.normalize().multiplyScalar(3000).add(V.camera.position).setY(V.camera.position.y).project(V.camera);
+          if (hp.z < 1 && Math.abs(hp.y) < 1.2) { V.postFx.heat = V.heatBase * (V.quality === 'ultra' ? 1.15 : 1); V.postFx.heatY = hp.y * 0.5 + 0.5; }
+        }
+      }
       const blur = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' ? PW.clamp((kmhF - 190) / 140, 0, 1) * (V.quality === 'ultra' ? 0.55 : 0.3) * (!PW.Settings || PW.Settings.get('motionBlur') ? 1 : 0) : 0;
       V.post.render(V.scene, V.camera, {
         exposure: V.tod.exposure * (1 - rain * 0.15), bloom: V.todName === 'night' ? 0.9 : V.todName === 'golden' ? 0.28 : 0.3, threshold: V.todName === 'night' ? 0.9 : V.todName === 'golden' ? 2.4 : 2.3,

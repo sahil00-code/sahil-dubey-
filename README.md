@@ -241,10 +241,15 @@ The real layouts are hand-drawn approximations of the shape, corner sequence and
 
 Challenges skip practice, qualifying and the formation lap. The weather and the Safety car restart's safety car are scripted, so they always come when the briefing says. In Fuel saver the engineer tells you each lap how many laps of fuel are left and how long to run Conserve. The short races waive the two-compound rule except *Call the race*. The results screen shows the medal you earned and what the next one needs, with **Retry** and **Challenges** buttons. The pause menu's Restart keeps the same set-up.
 
+## Trophies
+
+🏅 **Trophies** on the main menu: 19 achievements earned by what you do in races, such as your first win, lights to flag from pole, winning from P10 or further back, gaining 10 places, the fastest lap, a rain or night win, a win with assists off or on Pro rival pace, a Strategist win, a challenge gold, a 3-day daily streak, races at 10 circuits and 10 wins. A toast pops up the moment you earn one, and the cabinet shows progress towards the counted ones. Saved in the browser.
+
 ## Race feel
 
 - **Slipstream:** tucked in behind another car on a straight, you gain a little top speed. A SLIPSTREAM tag lights up under the gaps and wind streaks rush round the edge of the screen while you're in the tow.
 - **Sector times:** in Driver mode races, each lap is split into three sectors. The board under the gaps shows your time for each one as you cross the line: purple for the fastest anyone has done in the race, green for your own best, yellow when slower. At the finish line it shows your lap time and the gap to your best lap.
+- **Heat haze:** on dry, sunny days the air shimmers over the far end of the track just below the horizon, strongest at the desert venues, gentler at golden hour, and off at night, in the rain and in the mountains (Medium graphics and above).
 - **Podium fireworks:** finish in the top three and fireworks go up over the start line. They're brightest at dusk and night.
 - **Tyre marks:** your car leaves black streaks on the tarmac when it slides or spins and brown ruts when it runs onto the grass. They stay for the rest of the race.
 

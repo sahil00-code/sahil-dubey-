@@ -248,16 +248,22 @@
         uniforms: { tScene: { value: null }, tB1: { value: null }, tB2: { value: null }, bloom: { value: 0.6 }, exposure: { value: 1 },
           vignette: { value: 0.35 }, grain: { value: 0.025 }, time: { value: 0 }, blur: { value: 0 }, sat: { value: 1.08 }, contrast: { value: 1.06 }, tint: { value: new T.Color(1, 1, 1) },
           tDepth: { value: null }, tDof: { value: null }, dof: { value: 0 }, focus: { value: 10 }, aperture: { value: 0.3 }, cNear: { value: 0.1 }, cFar: { value: 1000 },
-          tRay: { value: null }, rays: { value: 0 }, grade: { value: 0 }, warm: { value: 0 }, rayCol: { value: new T.Color(1, 0.95, 0.85) }, ca: { value: 0 }, sharp: { value: 0 }, texel: { value: new T.Vector2(1, 1) } },
+          tRay: { value: null }, rays: { value: 0 }, heat: { value: 0 }, heatY: { value: 0.5 }, heatT: { value: 0 }, grade: { value: 0 }, warm: { value: 0 }, rayCol: { value: new T.Color(1, 0.95, 0.85) }, ca: { value: 0 }, sharp: { value: 0 }, texel: { value: new T.Vector2(1, 1) } },
         vertexShader: quadVS,
         fragmentShader: `
           #include <packing>
           uniform sampler2D tDepth, tDof; uniform float dof, focus, aperture, cNear, cFar;
-          uniform sampler2D tRay; uniform float rays, ca, sharp, grade, warm; uniform vec3 rayCol; uniform vec2 texel;
+          uniform sampler2D tRay; uniform float rays, ca, sharp, grade, warm, heat, heatY, heatT; uniform vec3 rayCol; uniform vec2 texel;
           uniform sampler2D tScene, tB1, tB2; uniform float bloom, exposure, vignette, grain, time, blur, sat, contrast; uniform vec3 tint; varying vec2 vUv;
           vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
           void main(){
-            vec2 uv = vUv; vec3 c = texture2D(tScene, uv).rgb;
+            vec2 uv = vUv;
+            if (heat > 0.0001) { // heat haze: hot air shimmering over the tarmac just below the horizon
+              float below = heatY - uv.y, band = step(-0.01, below) * exp(-max(below, 0.0) * 18.0);
+              float w = sin(uv.y * 820.0 + heatT * 6.5 + sin(uv.x * 55.0 + heatT * 1.7) * 1.6) + 0.5 * sin(uv.y * 1430.0 - heatT * 9.0 + uv.x * 31.0);
+              uv += vec2(w * 0.0015, w * 0.0005) * heat * band;
+            }
+            vec3 c = texture2D(tScene, uv).rgb;
             if (ca > 0.0001) { // lens colour fringing, stronger towards the edges
               vec2 o = (uv - 0.5) * ca;
               c.r = texture2D(tScene, uv + o).r; c.b = texture2D(tScene, uv - o).b;
@@ -346,6 +352,7 @@
         U.tRay.value = this.r1.texture; U.rays.value = p.rays;
         if (p.rayCol) U.rayCol.value.copy(p.rayCol);
       }
+      U.heat.value = p.heat || 0; if (p.heatY != null) U.heatY.value = p.heatY; U.heatT.value = (performance.now() / 1000) % 1000;
       U.ca.value = p.ca || 0; U.sharp.value = p.sharp || 0; U.grade.value = p.grade || 0; U.warm.value = p.warm || 0;
       U.tScene.value = this.scene.texture; U.tB1.value = this.h1.texture; U.tB2.value = this.q2.texture;
       for (const k of ['bloom', 'exposure', 'vignette', 'grain', 'blur', 'sat', 'contrast']) if (p[k] != null) U[k].value = p[k];

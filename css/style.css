@@ -1335,3 +1335,21 @@ body.sec-on .sec-board { display: flex; }
 .sec-board b { flex-basis: 100%; padding: 4px 7px; background: rgba(12, 12, 16, 0.8); font-weight: 800; border-left: 3px solid #3a3e45; }
 .sec-board b.p { border-left-color: #b06bff; } .sec-board b.g { border-left-color: #2fd161; } .sec-board b.y { border-left-color: #ffd23f; }
 @media (max-width: 560px) and (orientation: portrait) { .sec-board { max-width: 220px; font-size: 10.5px; } }
+
+/* trophies */
+.tr-card { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border: 1px solid #3a2a2e; background: rgba(255, 255, 255, 0.03); border-radius: 4px; color: #8d93a0; }
+.tr-card.got { color: #e8ecf3; border-color: rgba(255, 210, 63, 0.55); background: linear-gradient(100deg, rgba(255, 210, 63, 0.12), rgba(255, 255, 255, 0.03) 60%); }
+.tr-card .tr-ic { font-size: 30px; line-height: 1; filter: grayscale(1) opacity(0.6); }
+.tr-card.got .tr-ic { filter: none; }
+.tr-card b { display: block; font-size: 15px; font-weight: 900; font-style: italic; text-transform: uppercase; letter-spacing: 0.4px; }
+.tr-card small { display: block; font-size: 12.5px; margin-top: 3px; line-height: 1.4; }
+.tr-card em { display: block; font-style: normal; font-size: 11px; margin-top: 6px; color: #ffd23f; letter-spacing: 0.5px; }
+.tr-bar { display: block; height: 4px; width: 140px; background: #2a2226; margin-top: 8px; } .tr-bar i { display: block; height: 100%; background: #ffd23f; }
+.trophy-toast { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 60; display: flex; align-items: center; gap: 12px; padding: 10px 18px 10px 14px; min-width: 260px; max-width: calc(100vw - 32px);
+  background: linear-gradient(100deg, rgba(40, 30, 6, 0.96), rgba(14, 12, 16, 0.96)); border: 1px solid #ffd23f; border-radius: 6px; color: #fff; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55); pointer-events: none; }
+.trophy-toast.go { animation: tToast 3.6s ease both; }
+@keyframes tToast { 0% { opacity: 0; transform: translate(-50%, -24px); } 8%, 88% { opacity: 1; transform: translate(-50%, 0); } 100% { opacity: 0; transform: translate(-50%, -12px); } }
+.trophy-toast .tt-ic { font-size: 30px; }
+.trophy-toast small { display: block; font-size: 10px; letter-spacing: 2px; color: #ffd23f; font-weight: 900; }
+.trophy-toast b { display: block; font-size: 16px; font-weight: 900; font-style: italic; text-transform: uppercase; }
+.trophy-toast em { display: block; font-style: normal; font-size: 12px; color: #c3cbd8; }
