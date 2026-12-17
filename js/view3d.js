@@ -704,6 +704,7 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
     tr.zones.forEach((z) => stands.push([z.s0 + 120, ps * 33]));
     tr.corners.filter((c) => c.slow).slice(0, 3).forEach((c) => stands.push([c.s, c.out * 35]));
     const upY = new T.Vector3(0, 1, 0), tmpS = new T.Vector3();
+    V.standList = []; V.RAKE = { d: RAKE_D, y0: RAKE_Y0, y1: RAKE_Y1 }; // for the crowd effects (racefx)
     stands.forEach(([s, lat]) => {
       const q = P(s, lat), away = Math.sign(lat);
       // longest stand (110 → 40 m) whose whole footprint stays 20 m clear of the circuit
@@ -712,6 +713,7 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       if (!len) return;
       const g = new T.Group(); g.position.set(q.x, 0, q.z); g.rotation.y = -q.h; scene.add(g);
       const gi = new T.Group(); gi.scale.z = away; g.add(gi); // built with +z pointing away from the track
+      V.standList.push({ gi, len, s });
       const add = (geo, mat, x, y, z, shadow = true) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = shadow; m.receiveShadow = true; gi.add(m); return m; };
       add(rakeGeo(len), seatM, 0, 0, 0, false).castShadow = true;
       // front wall with the ads, a handrail and glass in front of the first row

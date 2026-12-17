@@ -5,6 +5,9 @@
 //  * Pit launch: in Driver mode you leave the box yourself. Wait for the lollipop to
 //    turn green, then hit the throttle. Your reaction is added to the stop time; going
 //    too early makes the crew hold you for longer.
+//  * Stewards: in Driver mode, run into the back of another car hard and the incident
+//    goes under investigation. A light touch is a racing incident; a big hit, a second
+//    offence or putting the other car out costs a time penalty.
 (function (PW) {
   const UI = PW.UI, V = PW.View3D, T = window.THREE, $ = (id) => document.getElementById(id);
   const clamp = PW.clamp, sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -132,6 +135,40 @@
   }
   PW.PitLaunch = { fn: pitLaunch };
 
+  // ================================================================ stewards
+  const ST = (PW.Stewards = { LIGHT: 9, HARD: 14 }); // closing speed in m/s (≈32 and 50 km/h)
+  if (PW.Drive) {
+    PW.Drive.onContact = function (race, c, o, close) {
+      if (!c.isPlayer || race.cfg.timeTrial || race.cfg.practiceSession || race.formation || race.chequered) return;
+      if (PW.Settings && PW.Settings.get('penalties') === false) return;
+      if (close < ST.LIGHT || (c.lastIncT != null && race.t - c.lastIncT < 6)) return; // a touch, or the same incident
+      c.lastIncT = race.t;
+      (race.stewardQ || (race.stewardQ = [])).push({ due: race.t + 4, id: o.id, code: o.code, close });
+      race.say(`Incident involving ${c.code} and ${o.code}: under investigation.`, 'flag', c);
+      flash(`INCIDENT WITH ${o.code} · UNDER INVESTIGATION`, 'warn', 2600);
+    };
+  }
+  // verdicts come four seconds later, so a car the hit put out counts against you
+  ST.update = function (race) {
+    const P = race.player, list = race.stewardQ;
+    if (!P || !list || !list.length) return;
+    for (const inc of list.slice()) {
+      if (race.t < inc.due) continue;
+      list.splice(list.indexOf(inc), 1);
+      const o = race.cars.find((x) => x.id === inc.id), out = o && o.state === 'dnf';
+      const sec = out ? 10 : inc.close >= ST.HARD || P.incWarned ? 5 : 0;
+      if (!sec) {
+        P.incWarned = true;
+        race.say(`No further action on the contact with ${inc.code}, but that's your warning.`, 'flag', P);
+        flash('NO FURTHER ACTION · WARNING', 'info', 2400);
+      } else {
+        P.pen = (P.pen || 0) + sec;
+        race.say(`PENALTY: ${sec} seconds for causing a collision with ${inc.code}${out ? ', who is out of the race' : ''}.`, 'flag', P);
+        flash(`+${sec} s PENALTY · CAUSING A COLLISION`, 'bad', 3000);
+      }
+    }
+  };
+
   // ================================================================ hooks
   if (V && V.build) {
     const baseBuild = V.build;
@@ -147,6 +184,7 @@
     const r = this.race;
     if (!r) return;
     if (!r.pitLaunch) r.pitLaunch = pitLaunch;
+    if (!this.paused) ST.update(r);
     if (!this.paused && !PW.Replay.active && !r.over) MB.update(r, dt * (this.cfg && this.cfg.drive ? 1 : (this.speed || 1)));
     if (MB.mesh) {
       const lv = r.marbles || 0;

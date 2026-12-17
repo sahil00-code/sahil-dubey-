@@ -17,7 +17,7 @@
     let best = null, bs = Infinity;
     for (const c of race.cars) {
       if (c === P || c.team === P.team || c.state === 'dnf' || c.absent) continue;
-      const sc = Math.abs((c.target || 0) - (P.target || 0)) + Math.abs((c.grid || 10) - (P.grid || 10)) * 0.12;
+      const sc = Math.abs((c.target || 0) - (P.target || 0)) + Math.abs((c.grid || 10) - (P.grid || 10)) * 0.3;
       if (sc < bs) { bs = sc; best = c; }
     }
     return best;
