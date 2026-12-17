@@ -244,6 +244,8 @@ Challenges skip practice, qualifying and the formation lap. The weather and the 
 ## Race feel
 
 - **Slipstream:** tucked in behind another car on a straight, you gain a little top speed. A SLIPSTREAM tag lights up under the gaps and wind streaks rush round the edge of the screen while you're in the tow.
+- **Sector times:** in Driver mode races, each lap is split into three sectors. The board under the gaps shows your time for each one as you cross the line: purple for the fastest anyone has done in the race, green for your own best, yellow when slower. At the finish line it shows your lap time and the gap to your best lap.
+- **Podium fireworks:** finish in the top three and fireworks go up over the start line. They're brightest at dusk and night.
 - **Tyre marks:** your car leaves black streaks on the tarmac when it slides or spins and brown ruts when it runs onto the grass. They stay for the rest of the race.
 
 ## Rewind and rival pace
