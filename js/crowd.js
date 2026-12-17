@@ -1,6 +1,8 @@
 // PITWALL — a living crowd. Fans in the grandstands wave flags in team colours, and
 // camera flashes sparkle along the stands: a few at a time in daylight, lots at dusk
 // and night, and a burst of them whenever cars go past and after the chequered flag.
+// When the leader takes the flag, a marshal on the pit wall at the line waves the
+// chequered flag until the race is over.
 (function (PW) {
   const UI = PW.UI, V = PW.View3D, T = window.THREE, Gx = PW.Gfx;
   const CW = (PW.Crowd = { flags: null, flash: null, list: [], stands: [] });
@@ -80,11 +82,56 @@
     CW.flash.update(dt);
   };
 
+  // ---------------------------------------------------------------- chequered flag
+  const FW = 16, FH = 10; // cloth segments
+  CW.buildFlag = function (scene, race) {
+    CW.chq = null;
+    const tr = race && race.track; if (!tr || !V.P || !V.E) return;
+    const side = tr.pitSide || 1, lat = side * 12.4, q = V.P(0, lat);
+    const g = new T.Group(); g.position.set(q.x, V.E(0, lat), q.z); g.rotation.y = -q.h;
+    const gi = new T.Group(); gi.scale.z = side; g.add(gi); // +z points away from the track
+    const M = (c, r = 0.7) => new T.MeshStandardMaterial({ color: c, roughness: r });
+    const add = (geo, mat, x, y, z, parent = gi) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
+    add(new T.BoxGeometry(1.6, 1.3, 1.4), M(0x3a3f47, 0.85), 0, 0.65, 0.3); // the platform on the wall
+    add(new T.CylinderGeometry(0.08, 0.08, 0.85, 6), M(0x1b1e24), -0.13, 1.72, 0.3); add(new T.CylinderGeometry(0.08, 0.08, 0.85, 6), M(0x1b1e24), 0.13, 1.72, 0.3);
+    add(new T.BoxGeometry(0.48, 0.66, 0.28), M(0xff6a00, 0.6), 0, 2.45, 0.3); // marshal's overalls
+    add(new T.SphereGeometry(0.15, 12, 10), M(0xf2f2f2, 0.35), 0, 2.95, 0.3); // helmet
+    add(new T.CylinderGeometry(0.05, 0.05, 0.6, 6), M(0xff6a00, 0.6), -0.32, 2.45, 0.3).rotation.z = 0.25; // the other arm
+    // the waving arm: a pivot at the shoulder carrying the arm, the pole and the cloth
+    const arm = new T.Group(); arm.position.set(0.28, 2.7, 0.3); gi.add(arm);
+    add(new T.CylinderGeometry(0.05, 0.05, 0.62, 6).translate(0, 0.31, 0), M(0xff6a00, 0.6), 0, 0, 0, arm);
+    add(new T.CylinderGeometry(0.025, 0.025, 2.4, 6).translate(0, 1.2, 0), M(0x202020, 0.4), 0, 0.55, 0, arm);
+    const chT = Gx.tex(128, 80, (c, w, h) => { const n = 8, sq = w / n; for (let y = 0; y < h / sq; y++) for (let x = 0; x < n; x++) { c.fillStyle = (x + y) % 2 ? '#111' : '#f4f4f4'; c.fillRect(x * sq, y * sq, sq, sq); } }, { repeat: false });
+    const cloth = new T.PlaneGeometry(1.5, 1.0, FW, FH).translate(0.75, 0, 0);
+    const base = Float32Array.from(cloth.attributes.position.array);
+    const fl = add(cloth, new T.MeshStandardMaterial({ map: chT, roughness: 0.8, side: T.DoubleSide }), 0, 2.45, 0, arm);
+    fl.rotation.y = Math.PI / 2; // the cloth swings out across the track
+    g.visible = false; scene.add(g);
+    CW.chq = { g, arm, cloth, base, t: 0 };
+  };
+  CW.updateFlag = function (race, dt) {
+    const F = CW.chq; if (!F) return;
+    const on = !!(race && race.chequered);
+    F.g.visible = on; if (!on || !(dt > 0)) return;
+    F.t += dt; const t = F.t;
+    // a big figure-of-eight wave from the shoulder
+    F.arm.rotation.x = -0.35 + Math.sin(t * 4.2) * 0.75;
+    F.arm.rotation.z = Math.cos(t * 4.2) * 0.35;
+    const P = F.cloth.attributes.position, A = P.array, B = F.base;
+    for (let i = 0; i < P.count; i++) {
+      const x = B[i * 3], y = B[i * 3 + 1], u = x / 1.5;
+      A[i * 3 + 2] = Math.sin(x * 4.2 - t * 13 + y * 1.5) * 0.17 * u + Math.sin(t * 4.2 + 1) * 0.22 * u * u;
+      A[i * 3 + 1] = y - u * u * 0.12;
+    }
+    P.needsUpdate = true; F.cloth.computeVertexNormals();
+  };
+
   // ---------------------------------------------------------------- hooks
   const baseBuild = V.build;
   V.build = function (race) {
     const out = baseBuild.apply(this, arguments);
     try { CW.build(V.scene); } catch (e) { CW.flash = CW.flags = null; }
+    try { CW.buildFlag(V.scene, race); } catch (e) { CW.chq = null; }
     return out;
   };
   const baseFrame = UI.frame;
@@ -92,6 +139,6 @@
     baseFrame.call(this, dt, ts);
     if (this.view !== '3d' || !this.race) return;
     const still = this.paused || this.photo;
-    try { CW.update(this.race, still ? 0 : Math.min(dt, 0.1)); } catch (e) { /* never break the frame loop */ }
+    try { CW.update(this.race, still ? 0 : Math.min(dt, 0.1)); CW.updateFlag(this.race, still ? 0 : Math.min(dt, 0.1)); } catch (e) { /* never break the frame loop */ }
   };
 })(window.PW);
