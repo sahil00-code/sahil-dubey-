@@ -305,7 +305,7 @@
   function teamMaterials(team) {
     if (teamMats.has(team.id)) return teamMats.get(team.id);
     const F = finishOf(team);
-    const phys = (map, color) => new T.MeshPhysicalMaterial({ map, color: color || PAINT_TINT, metalness: F.metalness, roughness: F.roughness, clearcoat: F.clearcoat, clearcoatRoughness: 0.06, envMapIntensity: 1.0 });
+    const phys = (map, color) => Gx.grime(new T.MeshPhysicalMaterial({ map, color: color || PAINT_TINT, metalness: F.metalness, roughness: F.roughness, clearcoat: F.clearcoat, clearcoatRoughness: 0.06, envMapIntensity: 1.0 }));
     const m = {
       paint: phys(null, team.color), accent: phys(null, team.accent || '#111'),
       pods: phys(Gx.tex(512, 256, (g, w, h) => paintLivery(g, w, h, team, 0, 'pod'), { repeat: false })),
@@ -317,7 +317,7 @@
     const t = Gx.tex(1024, 256, (g, w, h) => paintLivery(g, w, h, team, num, 'fus'), { repeat: false });
     t.anisotropy = 8;
     const F = finishOf(team);
-    return new T.MeshPhysicalMaterial({ map: t, color: PAINT_TINT, metalness: F.metalness, roughness: F.roughness, clearcoat: F.clearcoat, clearcoatRoughness: 0.06, envMapIntensity: 1.0 });
+    return Gx.grime(new T.MeshPhysicalMaterial({ map: t, color: PAINT_TINT, metalness: F.metalness, roughness: F.roughness, clearcoat: F.clearcoat, clearcoatRoughness: 0.06, envMapIntensity: 1.0 }));
   }
   // A player's own livery as a team-like object the painter understands.
   function customTeam(team, L) { return { id: 'liv', name: team.name, color: L.base, accent: L.accent, livery: L }; }

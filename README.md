@@ -260,6 +260,10 @@ Challenges skip practice, qualifying and the formation lap. The weather and the 
 - **Camera shake:** in Driver mode the chase, cockpit and onboard cameras judder over the kerbs, rattle on the grass, jolt on contact and buzz at top speed. Phones vibrate gently on the kerbs. Options → Video → Camera shake turns it off.
 - **Circuit records:** each circuit keeps your best finish, races and wins there, and your best race lap in Driver mode. The circuit cards on the setup screen show them, beating your best race lap mid-race gets a NEW CIRCUIT RECORD call, and the results card lists what you improved. Time trial, practice, online races and challenges don't count.
 - **Speed trap:** every circuit has a trap at the end of its fastest straight, just before the braking zone. Each car's speed is taken there every lap. In Driver mode you get a readout with your rank in the field as you pass, a SPEED TRAP board under the minimap lists the top three, and the results card shows your best against the fastest car. Readings under a safety car don't count.
+- **Floodlight beams:** at dusk and at night every lit floodlight throws a soft cone of light onto the track. The beams show up more in rain, when the light catches the spray.
+- **TV helicopter:** a broadcast helicopter follows the race leader high above the circuit, banking through the corners with a blinking beacon. It hides when you're on the helicopter camera or in a time trial.
+- **Birds:** small flocks circle over the circuit on clear days. They stay away at dusk, at night and in heavy rain.
+- **Car grime:** cars pick up road dirt as the race goes on. It builds on the lower bodywork and underside, dulls the clear coat and builds faster on a wet track. Every car starts each race clean.
 - **Chequered flag:** when the leader takes the flag, a marshal on the pit wall at the line waves the chequered flag until the race is over.
 - **Tyre marks:** your car leaves black streaks on the tarmac when it slides or spins and brown ruts when it runs onto the grass. They stay for the rest of the race.
 

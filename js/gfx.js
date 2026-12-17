@@ -418,6 +418,43 @@
     }
   };
 
+  // ---------- car grime ----------
+  // Dirt that builds up on the paint during a race: dusty, matt and brownish low down
+  // and on the undersides, blotchy rather than even. One shared level for every car
+  // (G.GRIME.uGrime, 0 = clean), measured from the ground under the cars (uGroundY).
+  G.GRIME = { uGrime: { value: 0 }, uGroundY: { value: 0 } };
+  G.grime = function (m) {
+    if (!m || (m.onBeforeCompile && m.onBeforeCompile.grime)) return m; // clone() keeps userData but drops the hook, so mark the hook
+    const prev = m.onBeforeCompile && m.onBeforeCompile !== T.Material.prototype.onBeforeCompile ? m.onBeforeCompile : null;
+    m.onBeforeCompile = function (sh, r) {
+      if (prev) prev.call(this, sh, r);
+      sh.uniforms.uGrime = G.GRIME.uGrime; sh.uniforms.uGroundY = G.GRIME.uGroundY;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGrW; varying vec3 vGrN;')
+        .replace('#include <project_vertex>', `#include <project_vertex>
+  vec4 grW = vec4(transformed, 1.0);
+  #ifdef USE_INSTANCING
+    grW = instanceMatrix * grW;
+  #endif
+  grW = modelMatrix * grW; vGrW = grW.xyz; vGrN = normalize(mat3(modelMatrix) * objectNormal);`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGrime; uniform float uGroundY; varying vec3 vGrW; varying vec3 vGrN;')
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  float grH = vGrW.y - uGroundY;
+  float grB = 0.5 + 0.5 * sin(vGrW.x * 7.3 + sin(vGrW.z * 5.1) * 2.0) * sin(vGrW.z * 6.7 + vGrW.y * 9.0);
+  float grime = uGrime * (1.0 - smoothstep(0.05, 0.6, grH)) * (0.5 + 0.5 * grB) + uGrime * (0.04 + 0.3 * max(0.0, -vGrN.y));
+  grime = clamp(grime, 0.0, 1.0);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.07, 0.06, 0.05), grime * 0.85);
+  roughnessFactor = mix(roughnessFactor, 0.75, grime * 0.8);`)
+        .replace('#include <lights_physical_fragment>', `#include <lights_physical_fragment>
+  #ifdef CLEARCOAT
+    material.clearcoat *= 1.0 - grime * 0.85;
+  #endif`);
+    };
+    m.onBeforeCompile.grime = true;
+    const key = m.customProgramCacheKey && m.customProgramCacheKey !== T.Material.prototype.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : null;
+    m.customProgramCacheKey = () => (key ? key() : m.onBeforeCompile.toString()) + '|grime';
+    return m;
+  };
+
   // ---------- particles ----------
   G.Particles = class {
     constructor(n, additive, map) {

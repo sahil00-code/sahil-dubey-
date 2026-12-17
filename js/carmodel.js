@@ -224,7 +224,7 @@ float cfWeave() { vec3 n = abs(normalize(vCfNrm)); n /= (n.x + n.y + n.z); vec3 
     const P = C3.parts, S = P.shared(), X = mats();
     const team = car.livery ? P.customTeam(car.team, car.livery) : car.team;
     const num = car.num != null ? car.num : PW.NUMBERS[idx % PW.NUMBERS.length];
-    const paint = P.liveryMat(team, num).clone();
+    const paint = PW.Gfx.grime(P.liveryMat(team, num).clone()); // clone() drops the shader patch, so add it again
     // real paint: a deep, glossy clear coat that mirrors the sky; whites kept below blow-out
     paint.color.setScalar(0.72); paint.clearcoatRoughness = 0.035; paint.envMapIntensity = paint.clearcoat > 0 ? 0.85 : 0.35; if (paint.clearcoat > 0) paint.clearcoat = 1;
     const lightM = new T.MeshBasicMaterial({ color: 0x220000 });
