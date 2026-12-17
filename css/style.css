@@ -1321,6 +1321,22 @@ body.towing .tow-fx { display: block; opacity: 0.75; animation: towIn 0.3s ease-
 @keyframes towFx { 0% { transform: rotate(0deg) scale(1.02); } 50% { transform: rotate(1.2deg) scale(1.05); } 100% { transform: rotate(-0.8deg) scale(1.03); } }
 body.photo-on .tow-fx, .trackwrap.map-mode .tow-fx { display: none; }
 
+/* marbles: a warning tag when you run wide onto the rubber off the racing line */
+.marble-tag { display: none; align-self: flex-start; font-size: 11px; font-weight: 900; font-style: italic; letter-spacing: 1.5px; padding: 2px 10px; transform: skewX(-14deg); background: linear-gradient(90deg, #e0a030, #c8641e); color: #1a0c02; }
+body.on-marbles .marble-tag { display: block; }
+
+/* pit launch: the lollipop light in the middle of the screen */
+.pit-go { position: absolute; left: 50%; top: 19%; transform: translate(-50%, -50%); z-index: 6; pointer-events: none; display: none; flex-direction: column; align-items: center; gap: 4px; }
+.pit-go.on { display: flex; }
+.pit-go i { width: 74px; height: 74px; border-radius: 50%; border: 5px solid #111; background: radial-gradient(circle at 40% 35%, #ff6a5a, #c8100a 60%, #6a0402); box-shadow: 0 0 26px rgba(255, 40, 20, 0.7), 0 4px 14px rgba(0, 0, 0, 0.5); }
+.pit-go b { font-size: 22px; font-weight: 900; font-style: italic; letter-spacing: 2px; color: #fff; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); }
+.pit-go small { font-size: 11px; font-weight: 700; letter-spacing: 1px; color: #d8dee8; text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8); text-transform: uppercase; }
+.pit-go.go i { background: radial-gradient(circle at 40% 35%, #8dffb0, #10d050 60%, #046a24); box-shadow: 0 0 34px rgba(40, 255, 110, 0.85), 0 4px 14px rgba(0, 0, 0, 0.5); }
+.pit-go.go b { color: #6dff9c; }
+.pit-go.early i { background: radial-gradient(circle at 40% 35%, #ffd27a, #e08a10 60%, #6a3a02); }
+body.photo-on .pit-go { display: none; }
+@media (max-width: 700px) { .pit-go { top: 17%; } .pit-go i { width: 54px; height: 54px; } .pit-go b { font-size: 18px; } }
+
 /* daily challenge: first card, full width */
 .ch-card.daily { grid-column: 1 / -1; border-color: #ffd23f; background: linear-gradient(100deg, rgba(255, 210, 63, 0.14), rgba(255, 255, 255, 0.04) 55%); }
 .ch-card.daily .ch-ic { font-size: 30px; }

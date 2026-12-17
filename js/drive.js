@@ -114,7 +114,7 @@
     const su = D.setupFx || { grip: 1, vmax: 1, acc: 1, steer: 1 }; // car setup from the garage
     const DG = D.dmgFx(c);
     const bank = tr.banked ? tr.bankAt(s0).t : 0; // banking: gravity helps hold the car in
-    const grip = (race.def.grip + 9.81 * bank * 1.6) * kf * kf * (off ? 0.55 : 1) * (classic ? 1.04 : 1) * su.grip * (1 + ((su.stab || 1) - 1) * 0.25) * DG.grip;
+    const grip = (race.def.grip + 9.81 * bank * 1.6) * kf * kf * (off ? 0.55 : 1) * (classic ? 1.04 : 1) * su.grip * (1 + ((su.stab || 1) - 1) * 0.25) * DG.grip * (D.gripFx ? D.gripFx(race, c, s0, lat) : 1);
     let thr = I.thr, brk = I.brk;
 
     // 2026 rules: active aero ("straight mode") for everyone in the straight zones,

@@ -373,6 +373,7 @@
       const p = c.pit;
       if (p.phase === 'stop') {
         p.stopT -= dt; c.speed = 0;
+        if (c.manual && this.pitLaunch && !this.pitLaunch(c, p, dt)) return; // driver launches on the green lollipop
         if (p.stopT <= 0) {
           if (c.dmg && (p.nose || p.rearWing)) {
             if (p.nose) { c.dmg.fwL = 0; c.dmg.fwR = 0; if (c.dmgSaid) c.dmgSaid.fw = false; }

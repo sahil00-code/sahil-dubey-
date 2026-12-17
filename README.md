@@ -251,6 +251,8 @@ Challenges skip practice, qualifying and the formation lap. The weather and the 
 - **Sector times:** in Driver mode races, each lap is split into three sectors. The board under the gaps shows your time for each one as you cross the line: purple for the fastest anyone has done in the race, green for your own best, yellow when slower. At the finish line it shows your lap time and the gap to your best lap.
 - **Heat haze:** on dry, sunny days the air shimmers over the far end of the track just below the horizon, strongest at the desert venues, gentler at golden hour, and off at night, in the rain and in the mountains (Medium graphics and above).
 - **Podium fireworks:** finish in the top three and fireworks go up over the start line. They're brightest at dusk and night.
+- **Marbles:** as the race goes on, worn rubber builds up as dark pellets on the outside of the corners, off the racing line. It shows up after the first few laps and is fully built by about a third of the race. In Driver mode, running wide over it costs up to 14% grip, and a MARBLES tag warns you; the engineer tells you once it gets bad. Rain washes it away.
+- **Pit launch:** in Driver mode you leave the pit box yourself. When the stop is done the lollipop (and a big light on screen) turns green: hit the throttle. Your reaction is added to the stop time, so a sharp launch beats the average stop and a slow one loses time. Go before the green and the crew holds you for an extra 0.6 s. If you don't go, the crew waves you out after 1.5 s.
 - **Tyre marks:** your car leaves black streaks on the tarmac when it slides or spins and brown ruts when it runs onto the grass. They stay for the rest of the race.
 
 ## Rewind and rival pace
