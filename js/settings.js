@@ -4,7 +4,7 @@
   const DEFAULTS = {
     assist: 'medium', aiLevel: 'normal', autoReplay: true, oracleAuto: true, quali: 'lap', penalties: true, damage: 'full', era: '2026', practice: false, formation: false, mirror: true, tiltSens: 22,
     control: 'auto', steer: 100, accel: 50, brake: 50,
-    quality: 'high', carModel: 'real', menuBg: '3d', driveCam: 'chase', fov: 56, motionBlur: true, lensRain: true, racingLine: true, sparks: true, cinematic: true, sunRays: true, sharpen: true,
+    quality: 'high', carModel: 'real', menuBg: '3d', driveCam: 'chase', fov: 56, motionBlur: true, lensRain: true, shake: true, racingLine: true, sparks: true, cinematic: true, sunRays: true, sharpen: true,
     master: 80, engine: 80, fx: 80, music: 60, voice: 90, comm: 85, engineerVoice: true, driverRadio: true, commentary: true, muted: false,
     units: 'kmh', hudScale: 100, minimap: true, tower: true, radioBubbles: true,
   };
@@ -83,6 +83,7 @@
       tog('sharpen', 'Sharpening', 'Crisper edges and textures after anti-aliasing.'),
       tog('mirror', 'Rear-view mirror', 'A mirror strip at the top of the screen on the chase and onboard cameras (High and Ultra).'),
       tog('lensRain', 'Raindrops on the lens', 'Droplets on onboard and chase cameras in the wet.'),
+      tog('shake', 'Camera shake', 'The camera judders over kerbs, grass and contact, and buzzes at top speed (Driver mode). Phones also vibrate on kerbs.'),
       tog('racingLine', 'Racing line', 'Coloured braking guide on the track when assists are on (next race).'),
     ],
     audio: [

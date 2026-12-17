@@ -257,6 +257,8 @@ Challenges skip practice, qualifying and the formation lap. The weather and the 
 - **Rain splashes:** while it rains, drops land on the tarmac around the car the camera follows. Each leaves a ripple ring that spreads and fades, and many throw up a small crown of droplets. Heavier rain means more splashes; they're dimmed at dusk and night.
 - **Living crowd:** fans in the grandstands wave flags in team colours, and camera flashes sparkle along the stands: a few in daylight, lots at dusk and night, and bursts whenever cars go past and after the chequered flag.
 - **Stewards:** in Driver mode, running into the back of another car at more than about 32 km/h faster than them puts the incident under investigation. Four seconds later the stewards decide: a first, moderate hit gets a warning; a big hit (about 50 km/h or more) or a second offence costs 5 seconds, and putting the other car out of the race costs 10. Light touches are racing incidents. Switched off with the penalties setting.
+- **Camera shake:** in Driver mode the chase, cockpit and onboard cameras judder over the kerbs, rattle on the grass, jolt on contact and buzz at top speed. Phones vibrate gently on the kerbs. Options → Video → Camera shake turns it off.
+- **Circuit records:** each circuit keeps your best finish, races and wins there, and your best race lap in Driver mode. The circuit cards on the setup screen show them, beating your best race lap mid-race gets a NEW CIRCUIT RECORD call, and the results card lists what you improved. Time trial, practice, online races and challenges don't count.
 - **Tyre marks:** your car leaves black streaks on the tarmac when it slides or spins and brown ruts when it runs onto the grass. They stay for the rest of the race.
 
 ## Rewind and rival pace

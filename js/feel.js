@@ -1,8 +1,11 @@
-// PITWALL — race feel: slipstream feedback and live tyre marks.
+// PITWALL — race feel: slipstream feedback, live tyre marks and camera shake.
 //  * Slipstream: tucked in behind another car on a straight you gain speed (drive.js);
 //    now you can see it: a SLIPSTREAM tag by the gaps and wind streaks round the screen.
 //  * Tyre marks: your car leaves black streaks on the tarmac when it slides or spins
 //    and brown ruts when it runs onto the grass. They stay for the rest of the race.
+//  * Camera shake: in Driver mode the chase, cockpit and onboard cameras judder over
+//    kerbs, rattle on the grass, jolt on contact and buzz at top speed. Phones vibrate
+//    gently on the kerbs. Options → Video → Camera shake turns it off.
 (function (PW) {
   const UI = PW.UI, V = PW.View3D, T = window.THREE, $ = (id) => document.getElementById(id);
 
@@ -62,6 +65,27 @@
       TM.last[w] = cur;
     });
     TM.flush();
+  };
+
+  // ================================================================ camera shake
+  let shT = 0, lastVib = 0;
+  const canVib = typeof navigator !== 'undefined' && !!navigator.vibrate && ('ontouchstart' in window);
+  if (V) V.shake = function (camera, cam, focus, dt) {
+    if (PW.Settings && PW.Settings.get('shake') === false) return;
+    if (!focus || !focus.manual || focus.state !== 'run' || !(dt > 0)) return;
+    const k = cam === 'cockpit' || cam === 'onboard' ? 1 : cam === 'chase' ? 0.6 : 0;
+    if (!k) return;
+    const H = PW.Drive.hud, v = focus.speed || 0, a = Math.abs(focus.dlat || 0);
+    const kerb = a > 7.1 && a < 8.9 && v > 8, grass = a >= 8.9 && v > 5;
+    const amp = (kerb ? 0.0045 * Math.min(1, v / 40) : 0) + (grass ? 0.006 * Math.min(1, v / 30) : 0)
+      + (H.impact || 0) * 0.02 + PW.clamp((v - 75) / 20, 0, 1) * 0.0007 + (H.spun ? 0.003 : 0);
+    if (amp < 1e-5) return;
+    shT += Math.min(dt, 0.05);
+    const f = kerb ? 38 : grass ? 24 : 30, A = amp * k;
+    camera.rotateX((Math.sin(shT * f) + 0.6 * Math.sin(shT * f * 1.7 + 1.3)) * A);
+    camera.rotateY((Math.sin(shT * f * 0.9 + 2.1) + 0.5 * Math.sin(shT * f * 2.3)) * A * 0.6);
+    const now = performance.now();
+    if (canVib && kerb && now - lastVib > 140) { lastVib = now; try { navigator.vibrate(10); } catch (e) { /* not allowed */ } }
   };
 
   // ================================================================ hooks

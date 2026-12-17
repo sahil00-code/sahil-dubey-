@@ -1813,6 +1813,7 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     V.camera.lookAt(V.camLook);
     if (V.camRoll && (cam === 'chase' || cam === 'cockpit')) V.camera.rotateZ(V.camRoll); // lean with the car
     V.camRoll = 0;
+    if (V.shake && !V.photo && !paused && !rp) V.shake(V.camera, cam, focus, dtReal); // kerbs, grass, contact (feel.js)
     if (V.photo) V.camera.rotateZ(V.photo.roll);
     V.camera.updateProjectionMatrix();
     V.sky.position.copy(V.camera.position);
