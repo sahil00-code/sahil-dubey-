@@ -26,6 +26,7 @@
     { id: 'gold', icon: '🥇', name: 'Gold standard', desc: 'Win a gold medal in a challenge.', test: () => Object.keys(PW.Challenges ? PW.Challenges.data : {}).some((k) => PW.Challenges.data[k] === 3) },
     { id: 'streak', icon: '📆', name: 'Every day', desc: 'Build a 3-day daily challenge streak.', test: () => PW.Challenges && PW.Challenges.streak() >= 3, prog: () => [PW.Challenges ? PW.Challenges.streak() : 0, 3] },
     { id: 'tourist', icon: '🗺', name: 'World tour', desc: 'Finish a race at 10 different circuits.', test: (r, s) => s.circuits.length >= 10, prog: (s) => [s.circuits.length, 10] },
+    { id: 'nemesis', icon: '⚔', name: 'Nemesis', desc: 'Beat your race rival 5 times.', test: () => PW.Rival && PW.Rival.data.beaten >= 5, prog: () => [PW.Rival ? PW.Rival.data.beaten : 0, 5] },
     { id: 'wins10', icon: '👑', name: 'Serial winner', desc: 'Win 10 races.', test: (r, s) => s.wins >= 10, prog: (s) => [s.wins, 10] },
   ];
   const TR = (PW.Trophies = { LIST, data: { got: {}, circuits: [], wins: 0, races: 0 } });

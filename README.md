@@ -243,7 +243,7 @@ Challenges skip practice, qualifying and the formation lap. The weather and the 
 
 ## Trophies
 
-🏅 **Trophies** on the main menu: 19 achievements earned by what you do in races, such as your first win, lights to flag from pole, winning from P10 or further back, gaining 10 places, the fastest lap, a rain or night win, a win with assists off or on Pro rival pace, a Strategist win, a challenge gold, a 3-day daily streak, races at 10 circuits and 10 wins. A toast pops up the moment you earn one, and the cabinet shows progress towards the counted ones. Saved in the browser.
+🏅 **Trophies** on the main menu: 20 achievements earned by what you do in races, such as your first win, lights to flag from pole, winning from P10 or further back, gaining 10 places, the fastest lap, a rain or night win, a win with assists off or on Pro rival pace, a Strategist win, a challenge gold, a 3-day daily streak, races at 10 circuits and 10 wins. A toast pops up the moment you earn one, and the cabinet shows progress towards the counted ones. Saved in the browser.
 
 ## Race feel
 
@@ -253,6 +253,8 @@ Challenges skip practice, qualifying and the formation lap. The weather and the 
 - **Podium fireworks:** finish in the top three and fireworks go up over the start line. They're brightest at dusk and night.
 - **Marbles:** as the race goes on, worn rubber builds up as dark pellets on the outside of the corners, off the racing line. It shows up after the first few laps and is fully built by about a third of the race. In Driver mode, running wide over it costs up to 14% grip, and a MARBLES tag warns you; the engineer tells you once it gets bad. Rain washes it away.
 - **Pit launch:** in Driver mode you leave the pit box yourself. When the stop is done the lollipop (and a big light on screen) turns green: hit the throttle. Your reaction is added to the stop time, so a sharp launch beats the average stop and a slow one loses time. Go before the green and the crew holds you for an extra 0.6 s. If you don't go, the crew waves you out after 1.5 s.
+- **Race rival:** each race picks one driver from another team with about the same pace as you and a nearby grid slot. A RIVAL tag under the gaps shows their position and the gap (green when you're ahead, red when they are), they get a ⚔ in the timing tower, and the engineer calls it when the order between you changes. The results card says who won the duel and keeps a running tally; beat your rival 5 times for the **Nemesis** trophy. Works in Driver and Strategist mode, not in time trial, practice or online races.
+- **Rain splashes:** while it rains, drops land on the tarmac around the car the camera follows. Each leaves a ripple ring that spreads and fades, and many throw up a small crown of droplets. Heavier rain means more splashes; they're dimmed at dusk and night.
 - **Tyre marks:** your car leaves black streaks on the tarmac when it slides or spins and brown ruts when it runs onto the grass. They stay for the rest of the race.
 
 ## Rewind and rival pace

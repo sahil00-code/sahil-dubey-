@@ -12,7 +12,7 @@
     { id: 'champ', label: 'Championship', icon: '🏆', sub: 'Seasons, points & upgrades' },
     { id: 'tt', label: 'Time trial', icon: '⏱', sub: 'Beat your ghost · medals' },
     { id: 'chal', label: 'Challenges', icon: '🎯', sub: 'A new daily challenge + 18 scenarios' },
-    { id: 'trophy', label: 'Trophies', icon: '🏅', sub: '19 achievements to unlock' },
+    { id: 'trophy', label: 'Trophies', icon: '🏅', sub: '20 achievements to unlock' },
   ];
   const TIPS = [
     'Pit under a safety car and you lose about half as much time.',
