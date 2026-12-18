@@ -264,6 +264,15 @@ Challenges skip practice, qualifying and the formation lap. The weather and the 
 - **TV helicopter:** a broadcast helicopter follows the race leader high above the circuit, banking through the corners with a blinking beacon. It hides when you're on the helicopter camera or in a time trial.
 - **Birds:** small flocks circle over the circuit on clear days. They stay away at dusk, at night and in heavy rain.
 - **Car grime:** cars pick up road dirt as the race goes on. It builds on the lower bodywork and underside, dulls the clear coat and builds faster on a wet track. Every car starts each race clean.
+- **Tyre temperature (Driver mode):** your tyres leave the blankets at about 75°C, and each compound only grips fully inside its working window: Soft 86–112°C, Medium 92–116°C, Hard 98–122°C, Inter 50–80°C, Wet 38–62°C. Cornering and braking heat them up. Slow running behind a safety car, and a wet track, cool them down. Cold tyres cost up to 8% grip. Overheated tyres cost up to 7% and wear faster. The HUD shows the temperature beside TYRES: blue when cold, green in the window, flashing orange when hot. Your engineer tells you when they're cold, back in the window or overheating. You can turn it off in Options → Gameplay.
+- **LED flag panels:** marshal light boards stand on posts along the barrier, angled towards oncoming cars. They show:
+  - yellow under a safety car;
+  - flashing yellow during a VSC;
+  - flashing double yellows for 380 m before a fresh crash;
+  - red for a red flag;
+  - green for a few seconds when racing resumes;
+  - flashing blue just ahead of you when a leader is about to lap you.
+- **Wingtip vortices:** in damp air (rain, a wet track, dusk or night), thin white trails stream off the rear wing tips of fast cars. They're strongest through quick corners.
 - **Chequered flag:** when the leader takes the flag, a marshal on the pit wall at the line waves the chequered flag until the race is over.
 - **Tyre marks:** your car leaves black streaks on the tarmac when it slides or spins and brown ruts when it runs onto the grass. They stay for the rest of the race.
 
