@@ -10,6 +10,7 @@
 //  * Live TV feed: the big screens round the circuit show the race live. A small camera
 //    (from the TV helicopter when it's up) follows the leader and is drawn into a texture
 //    every third frame, with a LIVE bug and the leader's name over it. High and Ultra only.
+//  * Wind: tree canopies sway on their own phase, harder when it rains.
 //  * Wingtip vortices: in damp air (rain, a wet track, the evening) the low pressure off
 //    the rear wing tips condenses into thin white trails behind fast cars, strongest
 //    through high-speed corners.
@@ -287,6 +288,14 @@
     }
   };
 
+  // ================================================================ wind in the trees (shader in view3d.js)
+  TF.updateWind = function (race, dt) {
+    const W = V.WIND; if (!W) return;
+    const wx = race.wx || {}, want = 0.45 + (wx.rain || 0) * 1.1 + (wx.storm ? 0.5 : 0);
+    W.uWind.value += (want - W.uWind.value) * Math.min(1, dt * 0.3);
+    W.uWindT.value += dt * (0.8 + W.uWind.value * 0.5);
+  };
+
   // ================================================================ hooks
   const baseBuild = V.build;
   V.build = function (race) {
@@ -303,6 +312,6 @@
     baseFrame.call(this, dt, ts);
     if (this.view !== '3d' || !this.race) return;
     const d = this.paused || this.photo ? 0 : Math.min(dt, 0.1);
-    try { TF.updatePanels(this.race); TF.updateVort(this.race, d); TF.updateMarshals(this.race, d); TF.updateLive(this.race); } catch (e) { /* never break the frame loop */ }
+    try { TF.updatePanels(this.race); TF.updateVort(this.race, d); TF.updateMarshals(this.race, d); TF.updateLive(this.race); TF.updateWind(this.race, d); } catch (e) { /* never break the frame loop */ }
   };
 })(window.PW);

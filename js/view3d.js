@@ -803,9 +803,22 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
     // canopies: clumps of leaves instead of a smooth blob. Noise on the crown's own position darkens the
     // gaps between clumps and bends the normals so each clump catches the sun; the underside sits in
     // shade.
+    V.WIND = V.WIND || { uWindT: { value: 0 }, uWind: { value: 0.5 } };
     const leafShade = (freq) => (sh) => {
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeafP;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vLeafP = position;');
+      // wind: canopies sway, more at the top, each tree on its own phase (uniforms driven by trackfx.js)
+      sh.uniforms.uWindT = V.WIND.uWindT; sh.uniforms.uWind = V.WIND.uWind;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeafP;\nuniform float uWindT; uniform float uWind;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+  vLeafP = position;
+  #ifdef USE_INSTANCING
+  vec2 wIp = vec2(instanceMatrix[3][0], instanceMatrix[3][2]);
+  #else
+  vec2 wIp = vec2(0.0);
+  #endif
+  float wPh = uWindT * 1.3 + wIp.x * 0.05 + wIp.y * 0.043;
+  float wAmt = uWind * max(0.0, position.y + 2.0) * 0.045;
+  transformed.x += sin(wPh) * wAmt + sin(wPh * 2.7 + position.x) * wAmt * 0.3;
+  transformed.z += cos(wPh * 0.8 + 1.1) * wAmt * 0.6;`);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vLeafP;
 float lfH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }

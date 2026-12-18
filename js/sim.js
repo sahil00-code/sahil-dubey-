@@ -487,6 +487,7 @@
           b.speed = Math.min(b.speed, a.speed);
         }
       }
+      if (this.blueBlock) this.blueBlock(dt); // a lapped human on the leader's line holds them up
     }
 
     // ---------------- incidents & flags ----------------
