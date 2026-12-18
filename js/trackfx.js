@@ -7,6 +7,9 @@
 //  * Flag marshals: at the orange marshal posts nearest the camera, a marshal in orange
 //    overalls stands by the barrier and waves the same flag the panels show (and stands
 //    with it furled when the track is green).
+//  * Live TV feed: the big screens round the circuit show the race live. A small camera
+//    (from the TV helicopter when it's up) follows the leader and is drawn into a texture
+//    every third frame, with a LIVE bug and the leader's name over it. High and Ultra only.
 //  * Wingtip vortices: in damp air (rain, a wet track, the evening) the low pressure off
 //    the rear wing tips condenses into thin white trails behind fast cars, strongest
 //    through high-speed corners.
@@ -222,10 +225,74 @@
     });
   };
 
+  // ================================================================ live TV feed on the big screens
+  TF.buildLive = function () {
+    if (TF.live) { TF.live.rt.dispose(); TF.live = null; }
+    const scr = V.bigScreens; if (!scr || !scr.length || !V.bigScreenMat) return;
+    const rt = new T.WebGLRenderTarget(400, 220); rt.texture.encoding = T.sRGBEncoding;
+    const cam = new T.PerspectiveCamera(16, 15.6 / 8.6, 1, 1600);
+    const mat = new T.MeshBasicMaterial({ map: rt.texture, toneMapped: false });
+    // broadcast graphics drawn on top: a LIVE bug and the leader's name
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 282;
+    const ovT = new T.CanvasTexture(cv); ovT.encoding = T.sRGBEncoding;
+    const ovM = new T.MeshBasicMaterial({ map: ovT, transparent: true, toneMapped: false, depthWrite: false });
+    const ovs = scr.map((sc) => { const o = new T.Mesh(sc.geometry, ovM); o.position.copy(sc.position); o.position.z += 0.03; o.visible = false; sc.parent.add(o); return o; });
+    TF.live = { rt, cam, mat, ovM, ovT, cv, ovs, old: V.bigScreenMat, n: 0, on: false, text: '' };
+  };
+  const prevRT = { v: null };
+  TF.updateLive = function (race) {
+    const L = TF.live; if (!L) return;
+    const scr = V.bigScreens || [], r = V.renderer, eye = V.camera && V.camera.position;
+    const want = r && eye && (V.quality === 'high' || V.quality === 'ultra') && !(V.Q && V.Q.cheap) && !V.photo &&
+      scr.some((sc) => { sc.getWorldPosition(v3); return v3.distanceTo(eye) < 650; });
+    if (!want) {
+      if (L.on) { scr.forEach((sc) => (sc.material = L.old)); L.ovs.forEach((o) => (o.visible = false)); L.on = false; }
+      return;
+    }
+    if (!L.on) { scr.forEach((sc) => (sc.material = L.mat)); L.ovs.forEach((o) => (o.visible = true)); L.on = true; }
+    if (L.n++ % 3) return;
+    const order = race.order ? race.order() : race.cars, lead = order.find((c) => c.state === 'run') || order[0];
+    const m = lead && V.cars.get(lead.id); if (!m) return;
+    // the camera: from the helicopter when it's flying, otherwise high on the outside behind the car
+    const H = PW.SkyFx && PW.SkyFx.heli, tgt = m.root.position;
+    if (H && H.g && H.g.visible && H.pos) L.cam.position.copy(H.pos).y -= 2;
+    else { const q = V.P(PW.mod((lead.dist || 0) - 55, race.track.L), 26); L.cam.position.set(q.x, 16, q.z); }
+    L.cam.lookAt(tgt.x, tgt.y + 0.6, tgt.z);
+    L.cam.fov = PW.clamp(2 * Math.atan(9 / L.cam.position.distanceTo(tgt)) * 180 / Math.PI, 6, 40); L.cam.updateProjectionMatrix();
+    // hide the screens (no picture-in-picture loop) and the helicopter we're filming from
+    scr.forEach((sc) => (sc.visible = false)); L.ovs.forEach((o) => (o.visible = false));
+    const heliVis = H && H.g ? H.g.visible : false; if (H && H.g) H.g.visible = false;
+    const tm = r.toneMapping, ex = r.toneMappingExposure, au = r.shadowMap.autoUpdate;
+    prevRT.v = r.getRenderTarget();
+    r.toneMapping = T.ACESFilmicToneMapping; r.toneMappingExposure = (V.tod && V.tod.exposure) || 1; r.shadowMap.autoUpdate = false;
+    try { r.setRenderTarget(L.rt); r.render(V.scene, L.cam); } finally {
+      r.setRenderTarget(prevRT.v);
+      r.toneMapping = tm; r.toneMappingExposure = ex; r.shadowMap.autoUpdate = au;
+      scr.forEach((sc) => (sc.visible = true)); L.ovs.forEach((o) => (o.visible = true)); if (H && H.g) H.g.visible = heliVis;
+    }
+    // the on-screen graphics
+    const lap = Math.min(race.laps, Math.max(1, (race.leaderLap || 0) + 1));
+    const text = `${lead.code}|${lead.color}|${lap}/${race.laps}|${race.flag}`;
+    if (text !== L.text) {
+      L.text = text;
+      const g = L.cv.getContext('2d'), w = L.cv.width, h = L.cv.height;
+      g.clearRect(0, 0, w, h);
+      g.fillStyle = '#e10600'; g.fillRect(18, 16, 74, 30); g.fillStyle = '#fff'; g.font = '900 italic 22px Arial'; g.fillText('LIVE', 28, 39);
+      g.fillStyle = 'rgba(10,12,18,0.82)'; g.fillRect(18, h - 58, 300, 40);
+      g.fillStyle = lead.color || '#fff'; g.fillRect(18, h - 58, 8, 40);
+      g.fillStyle = '#ffd23f'; g.font = '900 22px Arial'; g.fillText('P1', 36, h - 30);
+      g.fillStyle = '#fff'; g.fillText(lead.code, 78, h - 30);
+      g.fillStyle = '#b8c0cc'; g.font = '700 18px Arial'; g.fillText(race.flag === 'sc' ? 'SAFETY CAR' : race.flag === 'vsc' ? 'VSC' : `LAP ${lap}/${race.laps}`, 160, h - 31);
+      L.ovT.needsUpdate = true;
+    }
+  };
+
   // ================================================================ hooks
   const baseBuild = V.build;
   V.build = function (race) {
+    V.bigScreens = null; // set again by the build if this circuit has big screens
     const out = baseBuild.apply(this, arguments);
+    try { TF.buildLive(); } catch (e) { TF.live = null; }
     try { TF.buildPanels(V.scene, race); } catch (e) { TF.panels = null; }
     try { TF.buildVort(V.scene); } catch (e) { TF.vort = null; }
     try { TF.buildMarshals(V.scene, race); } catch (e) { TF.marshals = null; }
@@ -236,6 +303,6 @@
     baseFrame.call(this, dt, ts);
     if (this.view !== '3d' || !this.race) return;
     const d = this.paused || this.photo ? 0 : Math.min(dt, 0.1);
-    try { TF.updatePanels(this.race); TF.updateVort(this.race, d); TF.updateMarshals(this.race, d); } catch (e) { /* never break the frame loop */ }
+    try { TF.updatePanels(this.race); TF.updateVort(this.race, d); TF.updateMarshals(this.race, d); TF.updateLive(this.race); } catch (e) { /* never break the frame loop */ }
   };
 })(window.PW);

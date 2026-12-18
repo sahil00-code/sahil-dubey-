@@ -1070,12 +1070,14 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       }, { repeat: false });
       const scrM = new T.MeshStandardMaterial({ map: scrT, emissive: 0xffffff, emissiveMap: scrT, emissiveIntensity: lit ? 1.2 : 1.6, roughness: 0.4, toneMapped: true });
       const frameM = new T.MeshStandardMaterial({ color: new T.Color(0x22262c).convertSRGBToLinear(), roughness: 0.8 });
+      V.bigScreens = []; V.bigScreenMat = scrM; // trackfx.js puts the live TV feed on them
       tr.corners.filter((c) => c.slow).slice(0, 4).forEach((cn) => {
         const q = P(cn.s + 40, cn.out * 46); if (!clearOf(q.x, q.z, 26)) return;
         const g = new T.Group(); g.position.set(q.x, 0, q.z); scene.add(g);
         const tgt = P(cn.s - 60, 0); g.rotation.y = Math.atan2(tgt.x - q.x, tgt.z - q.z);
         const fr = new T.Mesh(new T.BoxGeometry(16.6, 9.6, 0.8), frameM); fr.position.y = 11; fr.castShadow = true; fr.receiveShadow = false; g.add(fr);
         const sc = new T.Mesh(new T.PlaneGeometry(15.6, 8.6), scrM); sc.position.set(0, 11, 0.42); g.add(sc);
+        V.bigScreens.push(sc);
         [-5, 5].forEach((x) => { const l = new T.Mesh(new T.BoxGeometry(0.6, 7, 0.6), steel); l.position.set(x, 3.5, -0.2); g.add(l); });
       });
 
@@ -1581,7 +1583,7 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
             V.smoke.emit(x, ey + 0.5, z, -cy * v * 0.25 + (rnd() - 0.5) * 3, 1.5 + rnd() * 2, -sy * v * 0.25 + (rnd() - 0.5) * 3, 0.9 + rnd() * 0.6, 1.2, 4.5, 0.18 * w + 0.05, 0.75, 0.78, 0.82, 0.94, 0);
           }
         }
-        if (m.brk > 0.9 && v > 45 && rnd() < 0.25 * (c.wear > 70 ? 2 : 1)) { // lock-up smoke
+        if ((m.brk > 0.9 && v > 45 && rnd() < 0.25 * (c.wear > 70 ? 2 : 1)) || (c.manual && manual && PW.Drive.hud.lock && rnd() < 0.85)) { // lock-up smoke
           const [x, z] = toW(1.8, rnd() < 0.5 ? 0.84 : -0.84);
           V.smoke.emit(x, ey + 0.3, z, -cy * 6, 0.8, -sy * 6, 1.2, 0.6, 3.5, 0.45, 0.9, 0.9, 0.92, 0.96, -0.4);
         }

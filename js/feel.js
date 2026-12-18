@@ -78,7 +78,8 @@
     const H = PW.Drive.hud, v = focus.speed || 0, a = Math.abs(focus.dlat || 0);
     const kerb = a > 7.1 && a < 8.9 && v > 8, grass = a >= 8.9 && v > 5;
     const amp = (kerb ? 0.0045 * Math.min(1, v / 40) : 0) + (grass ? 0.006 * Math.min(1, v / 30) : 0)
-      + (H.impact || 0) * 0.02 + PW.clamp((v - 75) / 20, 0, 1) * 0.0007 + (H.spun ? 0.003 : 0);
+      + (H.impact || 0) * 0.02 + PW.clamp((v - 75) / 20, 0, 1) * 0.0007 + (H.spun ? 0.003 : 0)
+      + (H.flat || 0) * 0.0022 * Math.min(1, v / 45) + (H.lock ? 0.0025 : 0); // a flat-spotted tyre judders every turn
     if (amp < 1e-5) return;
     shT += Math.min(dt, 0.05);
     const f = kerb ? 38 : grass ? 24 : 30, A = amp * k;

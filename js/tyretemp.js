@@ -4,6 +4,8 @@
 // track cool them. Cold tyres cost up to 8% grip, overheated ones up to 7% and they
 // wear faster. The HUD shows the temperature beside TYRES: blue cold, green in the
 // window, orange hot. AI cars already lose time on their out-laps in the strategy model.
+// Also flat spots: a lock-up (drive.js) flat-spots the fronts, with a HUD tag, engineer
+// calls, a juddering camera and extra wear until the next stop.
 (function (PW) {
   const UI = PW.UI, D = PW.Drive, $ = (id) => document.getElementById(id);
   const TT = (PW.TyreTemp = {});
@@ -87,13 +89,39 @@
     el.title = st === 'cold' ? 'Tyres cold: less grip' : st === 'hot' ? 'Tyres overheating: less grip, more wear' : 'Tyres in their working window';
   };
 
+  // ---------------------------------------------------------------- flat spots
+  // Lock-ups (drive.js) flat-spot the fronts: the car judders, grips a little less and
+  // the tyres wear faster until the next pit stop.
+  TT.flatUpdate = function (race) {
+    const c = race.player, t = race.t || 0;
+    let dt = t - (race.flT == null ? t : race.flT); race.flT = t;
+    if (c.flatWear != null && c.wear < c.flatWear - 3) { c.flat = 0; c.flatCall = 0; } // new tyres
+    if (dt > 0 && dt < 2 && c.flat > 0.02 && c.state === 'run' && c.wear != null) c.wear = Math.min(100, c.wear + c.flat * 0.0008 * (c.speed || 0) * dt);
+    c.flatWear = c.wear;
+    const f = c.flat || 0, said = c.flatCall || 0;
+    if (UI.cfg && UI.cfg.drive && race.say && !race.chequered) {
+      if (f > 0.25 && said < 1) { c.flatCall = 1; race.say('Big lock-up. That\'s a flat spot on the fronts; you\'ll feel the vibration.', 'player', c); }
+      else if (f > 0.7 && said < 2) { c.flatCall = 2; race.say('That flat spot is getting bad. It\'s eating the tyre: think about boxing.', 'player', c); }
+    }
+    document.body.classList.toggle('on-flat', f > 0.2 && c.state === 'run');
+    const tag = $('flatTag'); if (tag) tag.textContent = f > 0.7 ? 'FLAT SPOT · SEVERE' : 'FLAT SPOT';
+  };
+
   const baseFrame = UI.frame;
   UI.frame = function (dt, ts) {
     baseFrame.call(this, dt, ts);
     const race = this.race;
     try {
       if (TT.active(race) && !this.paused) TT.update(race);
+      if (race && race.player && race.player.manual && !this.paused) TT.flatUpdate(race);
+      else document.body.classList.remove('on-flat');
       TT.hud(race);
     } catch (e) { /* never break the frame loop */ }
+  };
+  const baseInit = UI.init;
+  UI.init = function () {
+    baseInit.call(this);
+    const g = document.querySelector('.rt-gaps');
+    if (g) g.insertAdjacentHTML('afterend', '<div class="flat-tag" id="flatTag">FLAT SPOT</div>');
   };
 })(window.PW);

@@ -5,7 +5,7 @@
   const D = (PW.Drive = {
     active: false, assist: 'medium', keys: {}, touch: {},
     input: { thr: 0, brk: 0, steer: 0, hasSteer: false },
-    hud: { off: false, drs: false, tow: false, spun: false, impact: 0, wall: false, soc: 0.8, boost: false, ovt: false, clip: false },
+    hud: { off: false, lock: false, flat: 0, drs: false, tow: false, spun: false, impact: 0, wall: false, soc: 0.8, boost: false, ovt: false, clip: false },
   });
   let WB = 3.4; // wheelbase (m): 3.4 in 2026, 3.6 for the 2024 classic cars
 
@@ -114,7 +114,7 @@
     const su = D.setupFx || { grip: 1, vmax: 1, acc: 1, steer: 1 }; // car setup from the garage
     const DG = D.dmgFx(c);
     const bank = tr.banked ? tr.bankAt(s0).t : 0; // banking: gravity helps hold the car in
-    const grip = (race.def.grip + 9.81 * bank * 1.6) * kf * kf * (off ? 0.55 : 1) * (classic ? 1.04 : 1) * su.grip * (1 + ((su.stab || 1) - 1) * 0.25) * DG.grip * (D.gripFx ? D.gripFx(race, c, s0, lat) : 1);
+    const grip = (race.def.grip + 9.81 * bank * 1.6) * kf * kf * (off ? 0.55 : 1) * (classic ? 1.04 : 1) * su.grip * (1 + ((su.stab || 1) - 1) * 0.25) * DG.grip * (D.gripFx ? D.gripFx(race, c, s0, lat) : 1) * (1 - 0.04 * (c.flat || 0)); // a flat-spotted tyre grips a little less
     let thr = I.thr, brk = I.brk;
 
     // 2026 rules: active aero ("straight mode") for everyone in the straight zones,
@@ -151,6 +151,7 @@
     // steering (angle in rad), speed-sensitive for keyboards
     const steerMax = su.steer * DG.steer * (0.3 / (1 + v / 28)) * PW.clamp(0.75 + 0.25 * ((D.tune && D.tune.steer) || 1), 0.8, 1.15);
     let ang = I.steer * steerMax;
+    if (c.locked) ang *= 0.35; // locked front wheels hardly steer
     const kAhead = tr.kap[Math.floor(PW.mod(s0 + Math.max(6, v * 0.35), L) / tr.ds) % tr.K];
     if (D.assist === 'full') {
       const want = D.lineLat(tr, s0 + v * 0.6);
@@ -167,8 +168,22 @@
       v -= (aLat - grip) * 0.06 * dt; // understeer scrub
     }
 
+    // lock-ups: more brake than the tyres can hold (a wet track, cold tyres, braking while
+    // turning in) locks the fronts. Braking falls to sliding friction and the tyre flat-spots.
+    // Full assists act like ABS, and Medium's automatic braking never locks.
+    let brkF = brk * 42 * (su.brake || 1) * (off ? 0.55 : 1);
+    H.lock = false;
+    if (brk > 0.05 && v > 15 && (D.assist === 'off' || (D.assist === 'medium' && I.brk > 0.5)) && !race.formation && !off) { // Medium: only your own brake pedal locks them
+      const brakeGrip = grip * (1 + 0.9 * Math.min(1, v / 70)) * 1.45;
+      if (Math.hypot(brkF, aLat) > brakeGrip) {
+        H.lock = true; brkF = brakeGrip * 0.8;
+        c.flat = Math.min(1, (c.flat || 0) + dt * 0.35 * Math.min(1.5, v / 50));
+        H.slide = Math.max(H.slide, 0.85);
+      }
+    }
+    c.locked = H.lock; H.flat = c.flat || 0;
     // longitudinal
-    let acc = thr * (16 * su.acc * ers * (1 - v / vmax) + 1) * kf * kf - brk * 42 * (su.brake || 1) * (off ? 0.55 : 1) - (1 - thr) * (0.0006 * v * v + 0.4);
+    let acc = thr * (16 * su.acc * ers * (1 - v / vmax) + 1) * kf * kf - brkF - (1 - thr) * (0.0006 * v * v + 0.4);
     if (off) acc -= 3 + v * 0.07;
     if (c.fuel <= 0) acc -= 1.2;
     v = Math.max(0, v + acc * dt);
