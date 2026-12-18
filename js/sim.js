@@ -384,6 +384,7 @@
         }
         return;
       }
+      if (p.phase === 'in' && c.manual && this.pitEntry) this.pitEntry(c, p, dt); // the driver works the pit limiter
       c.speed = this.track.pitSpeed;
       let nd = c.dist + c.speed * dt;
       if (p.phase === 'in' && nd >= p.box) { nd = p.box; p.phase = 'stop'; }

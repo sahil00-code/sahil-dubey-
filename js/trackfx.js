@@ -4,6 +4,9 @@
 //    flashing yellow for a VSC, flashing double yellows upstream of a crash, red for a
 //    red flag, green for a few seconds when racing resumes, and flashing blue just
 //    ahead of you when a leader is about to lap you.
+//  * Flag marshals: at the orange marshal posts nearest the camera, a marshal in orange
+//    overalls stands by the barrier and waves the same flag the panels show (and stands
+//    with it furled when the track is green).
 //  * Wingtip vortices: in damp air (rain, a wet track, the evening) the low pressure off
 //    the rear wing tips condenses into thin white trails behind fast cars, strongest
 //    through high-speed corners.
@@ -143,12 +146,89 @@
     K.ps.update(dt);
   };
 
+  // ================================================================ flag marshals
+  const FLAGCOL = { yellow: 0xffd21a, red: 0xe8170f, green: 0x18c048, blue: 0x2a6bff };
+  const RIGS = 4;
+  TF.buildMarshals = function (scene, race) {
+    if (TF.marshals) { TF.marshals.rigs.forEach((r) => r.g.parent && r.g.parent.remove(r.g)); TF.marshals = null; }
+    const tr = race && race.track; if (!tr || !V.P || !V.E) return;
+    const posts = [];
+    for (let s = 200, n = 0; s < tr.L && n < 64; s += 380, n++) posts.push({ s, side: n % 2 ? 1 : -1 }); // the same posts view3d builds
+    if (!posts.length) return;
+    const M = (c, r = 0.7) => new T.MeshStandardMaterial({ color: c, roughness: r });
+    const suit = M(0xff4400, 0.6), stepM = M(0x8a9099, 0.9), dark = M(0x1b1e24), helm = M(0xf2f2f2, 0.35), poleM = M(0x202020, 0.4);
+    const G = {
+      leg: new T.CylinderGeometry(0.08, 0.08, 0.85, 6), step: new T.BoxGeometry(0.9, 0.55, 0.7), body: new T.BoxGeometry(0.48, 0.66, 0.28), head: new T.SphereGeometry(0.15, 12, 10),
+      arm: new T.CylinderGeometry(0.05, 0.05, 0.62, 6).translate(0, 0.31, 0), pole: new T.CylinderGeometry(0.025, 0.025, 1.9, 6).translate(0, 0.95, 0),
+    };
+    const rigs = [];
+    for (let k = 0; k < RIGS; k++) {
+      const g = new T.Group(), gi = new T.Group(); g.add(gi);
+      const add = (geo, mat, x, y, z, parent = gi) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; parent.add(m); return m; };
+      add(G.step, stepM, 0, 0.275, 0); gi.position.y = 0; // stands on a step to see over the barrier
+      const up = new T.Group(); up.position.y = 0.55; gi.add(up);
+      add(G.leg, dark, -0.13, 0.42, 0, up); add(G.leg, dark, 0.13, 0.42, 0, up);
+      add(G.body, suit, 0, 1.15, 0, up); add(G.head, helm, 0, 1.65, 0, up);
+      add(G.arm, suit, -0.3, 0.88, 0, up).rotation.z = Math.PI - 0.2; // the other arm, hanging
+      const arm = new T.Group(); arm.position.set(0.28, 1.4, 0); up.add(arm);
+      add(G.arm, suit, 0, 0, 0, arm); add(G.pole, poleM, 0, 0.55, 0, arm);
+      const cloth = new T.PlaneGeometry(1.1, 0.75, 8, 4).translate(0.55, 0, 0);
+      const base = Float32Array.from(cloth.attributes.position.array);
+      const cm = new T.MeshStandardMaterial({ color: 0xffd21a, roughness: 0.8, side: T.DoubleSide });
+      const fl = add(cloth, cm, 0, 2.1, 0, arm); fl.rotation.y = Math.PI / 2;
+      g.visible = false; scene.add(g);
+      rigs.push({ g, gi, arm, cloth, base, cm, fl, post: -1, t: k * 1.7 });
+    }
+    TF.marshals = { posts, rigs };
+  };
+
+  TF.updateMarshals = function (race, dt) {
+    const K = TF.marshals; if (!K) return;
+    const cam = V.camPos || (V.camera && V.camera.position); if (!cam) return;
+    const L = race.track.L;
+    // the posts closest to the camera get a marshal
+    const near = K.posts.map((P, i) => { const q = V.P(P.s, P.side * 18.3); P.q = q; return { i, d: Math.hypot(q.x - cam.x, q.z - cam.z) }; })
+      .filter((o) => o.d < 260).sort((a, b) => a.d - b.d).slice(0, RIGS).map((o) => o.i);
+    K.rigs.forEach((R) => { if (!near.includes(R.post)) R.post = -1; });
+    near.forEach((i) => {
+      if (K.rigs.some((R) => R.post === i)) return;
+      const R = K.rigs.find((x) => x.post < 0); if (!R) return;
+      const P = K.posts[i], q = P.q;
+      R.post = i; R.g.position.set(q.x, V.E(PW.mod(P.s, L), P.side * 18.3), q.z); R.g.rotation.y = -q.h;
+      R.gi.scale.z = P.side; // mirrored so both sides wave over the barrier
+    });
+    const now = race.t || 0;
+    K.rigs.forEach((R) => {
+      R.g.visible = R.post >= 0; if (R.post < 0) return;
+      const P = K.posts[R.post];
+      let c = TF.panelColour(race, P, now);
+      if (c === 'off' && race.flag === 'vsc') c = 'yellow'; // flags keep waving between the panel's flashes
+      const waving = c !== 'off';
+      R.fl.visible = waving;
+      if (waving) R.cm.color.setHex(FLAGCOL[c]);
+      if (dt > 0) R.t += dt;
+      const t = R.t;
+      if (!waving) { R.arm.rotation.set(0, 0, 0.15); return; }
+      const big = c === 'yellow' || c === 'red';
+      R.arm.rotation.x = -0.3 + Math.sin(t * (big ? 4.6 : 3.4)) * (big ? 0.8 : 0.5);
+      R.arm.rotation.z = -0.2 + Math.cos(t * (big ? 4.6 : 3.4)) * 0.3;
+      const A = R.cloth.attributes.position.array, B = R.base;
+      for (let i = 0; i < A.length / 3; i++) {
+        const x = B[i * 3], y = B[i * 3 + 1], u = x / 1.1;
+        A[i * 3 + 2] = Math.sin(x * 4.6 - t * 12 + y * 1.5) * 0.14 * u + Math.sin(t * 4.6 + 1) * 0.18 * u * u;
+        A[i * 3 + 1] = y - u * u * 0.1;
+      }
+      R.cloth.attributes.position.needsUpdate = true; R.cloth.computeVertexNormals();
+    });
+  };
+
   // ================================================================ hooks
   const baseBuild = V.build;
   V.build = function (race) {
     const out = baseBuild.apply(this, arguments);
     try { TF.buildPanels(V.scene, race); } catch (e) { TF.panels = null; }
     try { TF.buildVort(V.scene); } catch (e) { TF.vort = null; }
+    try { TF.buildMarshals(V.scene, race); } catch (e) { TF.marshals = null; }
     return out;
   };
   const baseFrame = UI.frame;
@@ -156,6 +236,6 @@
     baseFrame.call(this, dt, ts);
     if (this.view !== '3d' || !this.race) return;
     const d = this.paused || this.photo ? 0 : Math.min(dt, 0.1);
-    try { TF.updatePanels(this.race); TF.updateVort(this.race, d); } catch (e) { /* never break the frame loop */ }
+    try { TF.updatePanels(this.race); TF.updateVort(this.race, d); TF.updateMarshals(this.race, d); } catch (e) { /* never break the frame loop */ }
   };
 })(window.PW);

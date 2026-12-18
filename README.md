@@ -273,6 +273,8 @@ Challenges skip practice, qualifying and the formation lap. The weather and the 
   - green for a few seconds when racing resumes;
   - flashing blue just ahead of you when a leader is about to lap you.
 - **Wingtip vortices:** in damp air (rain, a wet track, dusk or night), thin white trails stream off the rear wing tips of fast cars. They're strongest through quick corners.
+- **Pit limiter (Driver mode):** when your car turns into the pit lane you have 1.8 seconds to switch the speed limiter on before the line. Press `L`, brake, or tap the flashing PIT LIMITER button. Miss it and you're caught speeding: a 5-second penalty in a race, or a warning in practice or with penalties off. Full assists switch it on for you.
+- **Flag marshals:** at the orange marshal posts nearest the camera, a marshal in orange overalls stands on a step behind the barrier. They wave the same flag as the LED panels (yellow, red, green or blue) and keep it down while the track is clear.
 - **Chequered flag:** when the leader takes the flag, a marshal on the pit wall at the line waves the chequered flag until the race is over.
 - **Tyre marks:** your car leaves black streaks on the tarmac when it slides or spins and brown ruts when it runs onto the grass. They stay for the rest of the race.
 

@@ -1408,3 +1408,13 @@ body.game.drive .trap-board { top: 200px; }
 .tt-chip.ok { background: #3ddc84; }
 .tt-chip.hot { background: #ff8a2a; animation: ttHot 0.8s ease-in-out infinite alternate; }
 @keyframes ttHot { to { background: #ff4a2a; } }
+
+/* pit limiter prompt: a big button you can tap, with the time left to the speed line */
+.pit-lim { position: absolute; left: 50%; top: 22%; transform: translate(-50%, -50%) skewX(-10deg); z-index: 7; display: none; flex-direction: column; align-items: center; gap: 3px; padding: 10px 22px 9px; border: 2px solid #ffd23f; border-radius: 4px; background: rgba(14, 12, 6, 0.82); color: #fff; font: inherit; cursor: pointer; box-shadow: 0 0 24px rgba(255, 210, 63, 0.45); animation: limPulse 0.45s ease-in-out infinite alternate; }
+.pit-lim.on { display: flex; }
+.pit-lim b { font-size: 22px; font-weight: 900; font-style: italic; letter-spacing: 2px; color: #ffd23f; }
+.pit-lim span { font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; color: #e6e9ef; }
+.pit-lim i { display: block; width: 150px; height: 5px; background: #3a3320; margin-top: 3px; }
+.pit-lim u { display: block; height: 100%; background: linear-gradient(90deg, #ff4a2a, #ffd23f); transform-origin: left; }
+@keyframes limPulse { to { box-shadow: 0 0 36px rgba(255, 210, 63, 0.8); } }
+body.photo-on .pit-lim { display: none; }
