@@ -10,6 +10,8 @@
 //  * Live TV feed: the big screens round the circuit show the race live. A small camera
 //    (from the TV helicopter when it's up) follows the leader and is drawn into a texture
 //    every third frame, with a LIVE bug and the leader's name over it. High and Ultra only.
+//  * Braking boards: 300, 200 and 100 m marker boards on both sides of the approach to
+//    every big stop, counting down to the corner.
 //  * Wind: tree canopies sway on their own phase, harder when it rains.
 //  * Wingtip vortices: in damp air (rain, a wet track, the evening) the low pressure off
 //    the rear wing tips condenses into thin white trails behind fast cars, strongest
@@ -58,6 +60,86 @@
     face.frustumCulled = frame.frustumCulled = pole.frustumCulled = false; // instances span the whole lap; the default cull uses one box at the origin
     group.add(face, frame, pole); scene.add(group);
     TF.panels = { group, face, list, state: [] };
+  };
+
+  // ================================================================ braking marker boards
+  // 300 / 200 / 100 m boards on both sides of the approach to every big stop, counting
+  // down to the corner. They sit between the run-off and the barrier, angled at the cars.
+  TF.brakeRefs = function (tr) {
+    const K = tr.K, ds = tr.ds, v = tr.v, L = tr.L, out = [];
+    for (const cn of tr.corners || []) {
+      // walk back from the apex while the speed keeps rising: that's the braking zone
+      let j = cn.i, n = 0;
+      while (n < 900 / ds && v[PW.mod(j - 1, K)] >= v[j] - 0.05) { j = PW.mod(j - 1, K); n++; }
+      const top = v[j], low = v[cn.i];
+      if (top - low < 22) continue; // only proper stops (about 80 km/h or more scrubbed off)
+      // the reference point: where the speed bottoms out (turn-in)
+      let r = j, m = 0;
+      while (m < n && v[r] > low + 2.5) { r = (r + 1) % K; m++; }
+      out.push({ s: r * ds, top, low, brakeS: j * ds, n: cn.n });
+    }
+    // one set per braking zone: the second apex of a chicane shares the first one's boards
+    return out.filter((a, i) => !out.some((b, k) => k < i && Math.abs(PW.mod(a.s - b.s + L / 2, L) - L / 2) < 160));
+  };
+  TF.buildBoards = function (scene, race) {
+    if (TF.boards) { TF.boards.parent && TF.boards.parent.remove(TF.boards); TF.boards = null; }
+    const tr = race && race.track; if (!tr || !V.P || !V.E || !tr.v) return;
+    const L = tr.L, ps = tr.pitSide || 1, kapAt = (s) => Math.abs(tr.kap[Math.floor(PW.mod(s, L) / tr.ds) % tr.K]);
+    const pIn = tr.pitIn != null ? tr.pitIn : null, pLen = tr.pitLen || 0;
+    const inPit = (s) => pIn != null && PW.mod(s - (pIn - 80), L) < pLen + 160;
+    const lists = [[], [], []];
+    for (const R of TF.brakeRefs(tr)) {
+      [100, 200, 300].forEach((d, k) => {
+        const s = PW.mod(R.s - d, L);
+        if (kapAt(s) > 1 / 350) return; // the board would stand in the previous corner
+        if (tr.speedAt(s) < R.low + 12) return;
+        [-1, 1].forEach((side) => {
+          if (side === ps && inPit(s)) return; // the pit lane runs there
+          if (V.E(s, side * 12.6) > 0.4) return; // on the bridge
+          const lat = side * 12.6, p = V.P(s, lat), a = V.P(s - 2, 0), b = V.P(s + 2, 0);
+          const tx = b.x - a.x, tz = b.z - a.z, tl = Math.hypot(tx, tz) || 1;
+          const ix = -side * p.nx, iz = -side * p.nz;
+          const fx = -tx / tl * 0.9 + ix * 0.42, fz = -tz / tl * 0.9 + iz * 0.42; // facing the oncoming cars, turned a little to the track
+          lists[k].push({ x: p.x, z: p.z, y: V.E(s, lat), ry: Math.atan2(fx, fz) });
+        });
+      });
+    }
+    const total = lists[0].length + lists[1].length + lists[2].length;
+    if (!total) return;
+    const lit = !!(V.tod && V.tod.night > 0) || V.todName === 'dusk' || V.todName === 'night';
+    const group = new T.Group();
+    const frameM = new T.MeshStandardMaterial({ color: 0x15171b, roughness: 0.55, metalness: 0.3 });
+    const legM = new T.MeshStandardMaterial({ color: 0x8b9096, roughness: 0.45, metalness: 0.7 });
+    const frame = new T.InstancedMesh(new T.BoxGeometry(2.02, 1.42, 0.08), frameM, total);
+    const legs = new T.InstancedMesh(new T.BoxGeometry(0.09, 1.5, 0.09), legM, total * 2);
+    let fi = 0;
+    ['100', '200', '300'].forEach((num, k) => {
+      const list = lists[k]; if (!list.length) return;
+      const tex = Gx.tex(256, 180, (g, w, h) => {
+        g.fillStyle = '#f4f5f2'; g.fillRect(0, 0, w, h);
+        // diagonal black stripes along the top and bottom edges, like real boards
+        g.save(); g.beginPath(); g.rect(0, 0, w, 26); g.rect(0, h - 26, w, 26); g.clip();
+        g.fillStyle = '#121212'; for (let x = -40; x < w + 40; x += 34) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x + 17, 0); g.lineTo(x - 9, h); g.lineTo(x - 26, h); g.fill(); }
+        g.restore();
+        g.fillStyle = '#0c0c0c'; g.font = '900 104px Titillium Web, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText(num, w / 2, h / 2 + 4);
+      }, { repeat: false });
+      const mat = new T.MeshStandardMaterial({ map: tex, roughness: 0.6, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: lit ? 0.32 : 0.04 });
+      const face = new T.InstancedMesh(new T.PlaneGeometry(1.9, 1.3), mat, list.length);
+      list.forEach((P, i) => {
+        e3.set(0, P.ry, 0); q4.setFromEuler(e3);
+        const fx = Math.sin(P.ry), fz = Math.cos(P.ry);
+        v3.set(P.x, P.y + 2.05, P.z); m4.compose(v3, q4, s3); frame.setMatrixAt(fi, m4);
+        v3.set(P.x + fx * 0.045, P.y + 2.05, P.z + fz * 0.045); m4.compose(v3, q4, s3); face.setMatrixAt(i, m4);
+        [-0.72, 0.72].forEach((o, q) => { v3.set(P.x + fz * o - fx * 0.06, P.y + 0.75, P.z - fx * o - fz * 0.06); m4.compose(v3, q4, s3); legs.setMatrixAt(fi * 2 + q, m4); });
+        fi++;
+      });
+      face.frustumCulled = false; face.receiveShadow = true; group.add(face);
+    });
+    frame.castShadow = legs.castShadow = true;
+    frame.frustumCulled = legs.frustumCulled = false; // instances span the whole lap
+    group.add(frame, legs); scene.add(group);
+    TF.boards = group; TF.boardCount = total; TF.boardLists = lists;
   };
 
   // what each panel should show right now
@@ -303,6 +385,7 @@
     const out = baseBuild.apply(this, arguments);
     try { TF.buildLive(); } catch (e) { TF.live = null; }
     try { TF.buildPanels(V.scene, race); } catch (e) { TF.panels = null; }
+    try { TF.buildBoards(V.scene, race); } catch (e) { TF.boards = null; }
     try { TF.buildVort(V.scene); } catch (e) { TF.vort = null; }
     try { TF.buildMarshals(V.scene, race); } catch (e) { TF.marshals = null; }
     return out;

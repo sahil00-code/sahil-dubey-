@@ -279,6 +279,8 @@ Challenges skip practice, qualifying and the formation lap. The weather and the 
 - **Live TV on the big screens:** the big screens round the circuit show the race live. A camera in the TV helicopter follows the leader, with a LIVE bug and a P1 / lap caption on top. High and Ultra only.
 - **Blue flags with teeth (Driver mode):** a car a lap ahead can't drive through you. Stay on its racing line and it's held up behind you; move off the line and it goes by. Hold it up for 5 seconds and race control warns you; at 10 seconds it's a 5-second penalty (only a warning when penalties are off). Full assists move you over by themselves.
 - **Wind in the trees:** tree canopies sway gently, each on its own rhythm and more at the top. They move harder when it rains.
+- **Dirty air (Driver mode):** the slipstream helps on the straights, but the wake hurts in the corners. Within about 30 m of another car, on its line through a medium or fast corner, you lose up to 7% of your grip and the tyres run hotter. Drop back a little or move off its line to get clean air back. A DIRTY AIR tag shows by the gaps, and the engineer warns you the first time. Options → Gameplay → Dirty air turns it off.
+- **Braking boards:** white 300, 200 and 100 m marker boards with striped edges stand on both sides of the approach to every big stop, counting down to the corner. They're lit at dusk and at night.
 - **Chequered flag:** when the leader takes the flag, a marshal on the pit wall at the line waves the chequered flag until the race is over.
 - **Tyre marks:** your car leaves black streaks on the tarmac when it slides or spins and brown ruts when it runs onto the grass. They stay for the rest of the race.
 
