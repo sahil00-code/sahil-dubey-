@@ -9,6 +9,7 @@
 //    and the grandstands, dark silhouettes against the lit towers at night.
 //  * Street lights: tall lamp posts line both sides of the track every 36 m, each with an
 //    arm reaching over the barrier and a lamp that glows at night.
+//  * Night lighting: pools of light on the road under the street lamps, soft halos round the lamps and blinking red warning lights on the tallest towers.
 (function (PW) {
   const V = PW.View3D, T = window.THREE;
   if (!T || !V) return;
@@ -51,7 +52,7 @@ float scH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); 
   vec3 lc = style < 0.5 ? vec3(0.5, 0.72, 1.0) : style < 1.5 ? vec3(0.85, 0.92, 1.0) : vec3(1.0, 0.82, 0.58);
   // far away the window grid would shimmer: blend towards its average glow
   float far = smoothstep(140.0, 420.0, length(vViewPosition));
-  vec3 nightE = lc * mix(on * (0.55 + 0.45 * scH(wid + 3.1)), 0.3 * (1.0 - roof), far);
+  vec3 nightE = lc * mix(on * (0.55 + 0.45 * scH(wid + 3.1)), (0.04 + 0.2 * floorOn) * (1.0 - roof), far);
   nightE += vec3(1.0, 0.86, 0.62) * 1.2 * step(fv, 4.6) * step(0.5, fv) * (1.0 - roof);                    // lobby
   nightE += vec3(0.5, 0.85, 1.0) * 2.2 * step(vTs.y - 2.2, fv) * step(fv, vTs.y - 0.6) * step(90.0, vTs.y) * (1.0 - roof); // crown band`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = nightE * uLit;');
@@ -93,7 +94,7 @@ float scH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); 
   const PALMS = { singapore: 1, miami: 1, jeddah: 1, monaco: 1, porto: 1, vegas: 1, baku: 1 };
 
   SC.build = function (scene, race) {
-    SC.towers = 0; SC.lamps = 0;
+    SC.towers = 0; SC.lamps = 0; SC.tops = []; SC.lampList = [];
     if (!SC.isStreet(race.def)) return;
     const tr = race.track, L = tr.L, ps = tr.pitSide, pIn = tr.pitIn, pLen = tr.pitLen, P = V.P, E = V.E;
     const lit = V.todName === 'night' || V.todName === 'dusk', cheap = V.Q && V.Q.cheap;
@@ -120,7 +121,7 @@ float scH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); 
     mat.customProgramCacheKey = () => 'pw-street-tower';
     const MAX = cheap ? 70 : 150, towers = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), mat, MAX + 40);
     towers.count = 0; towers.frustumCulled = false; towers.castShadow = false; towers.receiveShadow = false;
-    const placed = [], step = cheap ? 60 : 38;
+    const placed = [], step = cheap ? 60 : 38; let lastCrown = 0;
     const put = (x, y, z, h, sx, sy, sz) => { m4.compose(v3.set(x, y, z), yawQ(h), s3.set(sx, sy, sz)); towers.setMatrixAt(towers.count++, m4); };
     for (let s = rnd() * step; s < L && placed.length < MAX; s += step * (0.7 + rnd() * 0.6)) {
       for (const side of [-1, 1]) {
@@ -138,8 +139,10 @@ float scH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); 
         if (!ok) continue;
         const tall = rnd(), hgt = 38 + Math.pow(tall, 1.5) * 150;
         put(q.x, hgt / 2, q.z, q.h, w, hgt, d);
-        if (hgt > 80 && rnd() < 0.55) { const h2 = 10 + rnd() * 22; put(q.x, hgt + h2 / 2, q.z, q.h, w * 0.68, h2, d * 0.68); } // setback crown
+        lastCrown = 0;
+        if (hgt > 80 && rnd() < 0.55) { const h2 = 10 + rnd() * 22; lastCrown = h2; put(q.x, hgt + h2 / 2, q.z, q.h, w * 0.68, h2, d * 0.68); } // setback crown
         placed.push({ x: q.x, z: q.z, r: rr });
+        if (hgt > 95) SC.tops.push([q.x, hgt + lastCrown + 0.6, q.z]); // aircraft warning light on the roof
       }
     }
     towers.instanceMatrix.needsUpdate = true; scene.add(towers); SC.towers = placed.length; SC.towerMesh = towers;
@@ -160,6 +163,7 @@ float scH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); 
       m4.compose(v3.set(q.x, 5.5, q.z), rq, s3.set(1, 1, 1)); poleI.setMatrixAt(k, m4);
       const a = P(s, side * 17.6); m4.compose(v3.set(a.x, 10.95, a.z), rq, s3.set(1, 1, 1)); armI.setMatrixAt(k, m4);
       const l = P(s, side * 16.4); m4.compose(v3.set(l.x, 10.8, l.z), rq, s3.set(1, 1, 1)); lampI.setMatrixAt(k, m4);
+      SC.lampList.push({ s, side, x: l.x, z: l.z });
       k++;
     }
     [poleI, armI, lampI].forEach((im) => { im.count = k; im.frustumCulled = false; im.instanceMatrix.needsUpdate = true; scene.add(im); });
@@ -185,10 +189,50 @@ float scH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); 
     SC.palms = pc;
   };
 
+  // ---- night lighting: pools of light on the road under every lamp and floodlight, soft halos
+  // round the lamps and blinking red warning lights on the tallest towers ----
+  let poolTex = null, haloTex = null;
+  SC.buildLights = function (scene, race) {
+    SC.pools = 0;
+    const tod = V.todName, lit = tod === 'night' || tod === 'dusk';
+    if (!lit || !V.P) return;
+    const k = tod === 'night' ? 1 : 0.45, P = V.P, E = V.E;
+    poolTex = poolTex || PW.Gfx.soft('rgba(255,255,255,1)', 'rgba(255,255,255,0)');
+    haloTex = haloTex || PW.Gfx.soft('rgba(255,255,255,1)', 'rgba(255,255,255,0)');
+    const flood = V.flood || [], lamps = SC.lampList || [];
+    // [s, lat of the pool centre, along, across, colour] (atmos.js lights the floodlight towers' pools)
+    const pools = [];
+    for (const l of lamps) pools.push([l.s, l.side * 12, 15, 10, [0.15, 0.125, 0.09]]);
+    if (pools.length) {
+      const geo = new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
+      const mat = new T.MeshBasicMaterial({ map: poolTex, transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexColors: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+      const im = new T.InstancedMesh(geo, mat, pools.length), c = new T.Color();
+      pools.forEach(([s, lat, a, b, col], i) => {
+        const q = P(s, lat);
+        m4.compose(v3.set(q.x, E(s, lat) + 0.06, q.z), yawQ(q.h), s3.set(a, 1, b)); im.setMatrixAt(i, m4);
+        im.setColorAt(i, c.setRGB(col[0] * k, col[1] * k, col[2] * k));
+      });
+      im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
+      im.frustumCulled = false; im.renderOrder = 2; scene.add(im); SC.pools = pools.length; SC.poolMesh = im;
+    }
+    // halos: one points cloud per kind
+    const halo = (pts, size, col, op) => {
+      if (!pts.length) return null;
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pts.flat(), 3));
+      const m = new T.PointsMaterial({ map: haloTex, size, sizeAttenuation: true, color: col, transparent: true, opacity: op, depthWrite: false, blending: T.AdditiveBlending });
+      const p = new T.Points(g, m); p.frustumCulled = false; p.renderOrder = 5; scene.add(p); return p;
+    };
+    halo(lamps.map((l) => [l.x, 10.55, l.z]), 4.5, new T.Color(1, 0.86, 0.62), 0.55 * k);
+    halo(flood.map((f) => { const q = P(f.s, f.side * 22); return [q.x, 24, q.z]; }), 14, new T.Color(0.85, 0.9, 1), 0.4 * k);
+    const red = halo(SC.tops || [], 9, new T.Color(1, 0.12, 0.08), 0.9);
+    if (red) red.onBeforeRender = () => { const t = performance.now() / 1000; red.material.opacity = (t % 1.6) < 0.5 ? 0.95 : 0.12; };
+  };
+
   const baseBuild = V.build;
   V.build = function (race) {
     const out = baseBuild.apply(this, arguments);
     try { SC.build(V.scene, race); } catch (e) { SC.towers = 0; SC.lamps = 0; }
+    try { SC.buildLights(V.scene, race); } catch (e) { SC.pools = 0; }
     return out;
   };
 })(window.PW);
