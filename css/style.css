@@ -1409,6 +1409,8 @@ body.game.drive .trap-board { top: 200px; }
 .tt-chip.cold { background: #4aa8ff; }
 .tt-chip.ok { background: #3ddc84; }
 .tt-chip.hot { background: #ff8a2a; animation: ttHot 0.8s ease-in-out infinite alternate; }
+.bk-chip.hot { background: #ff8a2a; animation: none; }
+.bk-chip.fade { background: #ff3b2a; color: #fff; animation: ttHot 0.5s ease-in-out infinite alternate; }
 @keyframes ttHot { to { background: #ff4a2a; } }
 
 /* pit limiter prompt: a big button you can tap, with the time left to the speed line */

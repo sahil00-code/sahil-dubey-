@@ -171,7 +171,7 @@
     // lock-ups: more brake than the tyres can hold (a wet track, cold tyres, braking while
     // turning in) locks the fronts. Braking falls to sliding friction and the tyre flat-spots.
     // Full assists act like ABS, and Medium's automatic braking never locks.
-    let brkF = brk * 42 * (su.brake || 1) * (off ? 0.55 : 1);
+    let brkF = brk * 42 * (su.brake || 1) * (off ? 0.55 : 1) * (D.brakeFx ? D.brakeFx(race, c) : 1); // brakes.js: hot brakes fade
     H.lock = false;
     if (brk > 0.05 && v > 15 && (D.assist === 'off' || (D.assist === 'medium' && I.brk > 0.5)) && !race.formation && !off) { // Medium: only your own brake pedal locks them
       const brakeGrip = grip * (1 + 0.9 * Math.min(1, v / 70)) * 1.45;
@@ -182,6 +182,7 @@
       }
     }
     c.locked = H.lock; H.flat = c.flat || 0;
+    c.brkF = brkF; // braking effort (m/s²), heats the brakes
     // longitudinal
     let acc = thr * (16 * su.acc * ers * (1 - v / vmax) + 1) * kf * kf - brkF - (1 - thr) * (0.0006 * v * v + 0.4);
     if (off) acc -= 3 + v * 0.07;

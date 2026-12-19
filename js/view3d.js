@@ -1564,7 +1564,8 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         m.fw.rotation.x = dm ? (dm.fwL - dm.fwR) * 0.35 : 0; m.fw.position.y = -fwMax * 0.07;
         m.rw.rotation.x = dm ? dm.rw * 0.16 : 0; m.rw.rotation.z = dm ? -dm.rw * 0.1 : 0;
       }
-      m.heat = PW.clamp(m.heat + (m.brk > 0.5 && v > 30 ? dtReal * 2.2 : -dtReal * 0.6), 0, 1);
+      m.heat = c.manual && c.bt != null ? PW.clamp((c.bt - 450) / 600, 0, 1) // your discs glow with their real temperature (brakes.js)
+        : PW.clamp(m.heat + (m.brk > 0.5 && v > 30 ? dtReal * 2.2 : -dtReal * 0.6), 0, 1);
       for (const d of m.discs) d.emissiveIntensity = m.heat * (hdr ? 4 : 1);
       const blink = (w > 0.25 || c.state === 'pit' || race.flag !== 'green') && Math.floor(ts / 160) % 2;
       m.lightM.color.setRGB(blink ? (hdr ? 20 : 1) : 0.15, blink ? (hdr ? 0.4 : 0.05) : 0, 0);
