@@ -66,11 +66,13 @@ float cfWeave() { vec3 n = abs(normalize(vCfNrm)); n /= (n.x + n.y + n.z); vec3 
   // per-role materials (paint comes from the livery painter)
   let MAT = null;
   const mats = () => MAT || (MAT = {
-    carbon: weave(new T.MeshPhysicalMaterial({ color: 0x0c0d10, metalness: 0, roughness: 0.55, clearcoat: 0.3, clearcoatRoughness: 0.12, envMapIntensity: 0.22 })), // lacquered carbon fibre
+    // lacquered carbon fibre. The colour is given in sRGB and converted: as a raw linear value the
+    // near-black came out mid-grey, so the halo, floor and bargeboards looked like pale plastic
+    carbon: weave(new T.MeshPhysicalMaterial({ color: new T.Color(0x16181c).convertSRGBToLinear(), metalness: 0, roughness: 0.42, clearcoat: 0.55, clearcoatRoughness: 0.09, envMapIntensity: 0.4 })),
     metal: new T.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.85, roughness: 0.25 }),
     glass: new T.MeshPhysicalMaterial({ color: 0x2a4f66, metalness: 0.1, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.7 }),
     lamp: new T.MeshBasicMaterial({ color: 0xffffff }),
-    tyre: new T.MeshStandardMaterial({ color: 0x131315, map: tyreTex(), roughness: 0.93, envMapIntensity: 0.15 }), // black rubber hardly reflects the sky
+    tyre: new T.MeshStandardMaterial({ color: new T.Color(0x3a3a3e).convertSRGBToLinear(), map: tyreTex(), roughness: 0.9, envMapIntensity: 0.18 }), // black rubber hardly reflects the sky (sRGB colour, converted like the carbon)
     rim: new T.MeshStandardMaterial({ color: 0x08090b, metalness: 0.1, roughness: 0.55, envMapIntensity: 0.2 }), // carbon wheel covers
     side: Object.fromEntries(Object.entries(PW.COMPOUNDS).map(([k, c]) => [k, new T.MeshStandardMaterial({ color: c.color, roughness: 0.6 })])),
   });
@@ -228,7 +230,7 @@ float cfWeave() { vec3 n = abs(normalize(vCfNrm)); n /= (n.x + n.y + n.z); vec3 
     // real paint: a deep, glossy clear coat that mirrors the sky; whites kept below blow-out
     paint.color.setScalar(0.72); paint.clearcoatRoughness = 0.035; paint.envMapIntensity = paint.clearcoat > 0 ? 0.85 : 0.35; if (paint.clearcoat > 0) paint.clearcoat = 1;
     const lightM = new T.MeshBasicMaterial({ color: 0x220000 });
-    const role = (r) => (r === 'paint' ? paint : r === 'light' ? lightM : X[r] || X.carbon);
+    const role = (r) => (r === 'paint' ? paint : r === 'light' ? lightM : r === 'metal' ? X.carbon : X[r] || X.carbon); // suspension arms are carbon too, not polished steel
     const wingRole = (r) => (r === 'metal' ? X.carbon : role(r)); // the wing elements are bare carbon, not steel
 
     const root = new T.Group(), body = new T.Group(), detail = new T.Group();

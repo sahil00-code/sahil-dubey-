@@ -284,6 +284,7 @@ Challenges skip practice, qualifying and the formation lap. The weather and the 
 - **Helmet cam (Driver mode):** the new default driving view sits at the driver's helmet, just above the halo. The halo frames the cockpit, with both front tyres and the road ahead in view, and the dashboard moves to the bottom-right corner. Chase, cockpit, T-cam and TV are still on the 🎥 button and under Options → Video → Driving camera.
 - **Dashed braking guide:** with assists on, the racing line is drawn as bright dashes: green where you're on the power, yellow as the braking point comes up, red while you should be braking. They read clearly at night.
 - **Darker nights:** night races now have a near-black sky full of stars, so the floodlights, signs and city lights stand out. The moon's glow is smaller and the colour grade keeps blacks black instead of tinting them blue.
+- **True carbon fibre:** the halo surround, floor, bargeboards, wing undersides and suspension arms are now glossy black carbon with a visible weave up close, instead of pale grey. The tyres are a deeper black.
 - **Chequered flag:** when the leader takes the flag, a marshal on the pit wall at the line waves the chequered flag until the race is over.
 - **Tyre marks:** your car leaves black streaks on the tarmac when it slides or spins and brown ruts when it runs onto the grass. They stay for the rest of the race.
 
