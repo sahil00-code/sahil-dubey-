@@ -4,7 +4,7 @@
   const DEFAULTS = {
     assist: 'medium', aiLevel: 'normal', autoReplay: true, oracleAuto: true, quali: 'lap', penalties: true, tyreTemp: true, dirtyAir: true, damage: 'full', era: '2026', practice: false, formation: false, mirror: true, tiltSens: 22,
     control: 'auto', steer: 100, accel: 50, brake: 50,
-    quality: 'high', carModel: 'real', menuBg: '3d', driveCam: 'chase', fov: 56, motionBlur: true, lensRain: true, shake: true, racingLine: true, sparks: true, cinematic: true, sunRays: true, sharpen: true,
+    quality: 'high', carModel: 'real', menuBg: '3d', driveCam: 'helmet', fov: 56, motionBlur: true, lensRain: true, shake: true, racingLine: true, sparks: true, cinematic: true, sunRays: true, sharpen: true,
     master: 80, engine: 80, fx: 80, music: 60, voice: 90, comm: 85, engineerVoice: true, driverRadio: true, commentary: true, muted: false,
     units: 'kmh', hudScale: 100, minimap: true, tower: true, radioBubbles: true,
   };
@@ -14,6 +14,9 @@
     const q = localStorage.getItem('pitwall.quality'), saved = JSON.parse(localStorage.getItem(KEY) || '{}');
     if (q) S.data.quality = q; else if (!saved.quality && PW.View3D && PW.View3D.defaultQuality) S.data.quality = PW.View3D.defaultQuality();
   } catch (e) { /* ignore */ }
+
+  // the helmet cam became the default driving view: switch everyone to it once (they can change back)
+  if (!S.data.helmetCamV1) { S.data.helmetCamV1 = true; S.data.driveCam = 'helmet'; try { localStorage.setItem(KEY, JSON.stringify(S.data)); } catch (e) { /* storage blocked */ } }
 
   S.get = (k) => S.data[k];
   S.set = function (k, v) {
@@ -74,7 +77,7 @@
     ],
     video: [
       seg('quality', 'Graphics quality', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], 'Low for phones; Medium for laptops with built-in graphics; Ultra adds detail, sharper shadows and depth of field. Drops a level by itself if the game can\'t keep up.'),
-      seg('driveCam', 'Driving camera', [['chase', 'Chase'], ['cockpit', 'Cockpit'], ['onboard', 'T-cam'], ['tv', 'TV']], 'The camera you drive with. The 🎥 button in a race changes it, and your choice is remembered.'),
+      seg('driveCam', 'Driving camera', [['helmet', 'Helmet'], ['chase', 'Chase'], ['cockpit', 'Cockpit'], ['onboard', 'T-cam'], ['tv', 'TV']], 'The camera you drive with. The 🎥 button in a race changes it, and your choice is remembered.'),
       seg('carModel', 'Car model', [['real', 'Detailed 3D model'], ['simple', 'Simple (faster)']], 'The detailed model is a real 3D car (by Abu Saif, CC BY 4.0). Simple uses the lighter built-in cars, good for older phones. Applies from the next race.'),
       seg('menuBg', 'Main menu background', [['3d', 'Live 3D garage'], ['art', 'Key art']], 'Key art shows a cinematic picture behind the menu and is lighter on phones.'),
       sl('fov', 'Chase camera field of view', 40, 80, 'Wider shows more of the track; narrower feels closer to the car.', '°'),

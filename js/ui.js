@@ -601,6 +601,7 @@
       PW.View3D.mode = c;
       if (PW.View3D.spot !== undefined) PW.View3D.spot = null;
       document.querySelectorAll('#camTabs button').forEach((b) => b.classList.toggle('on', b.dataset.c === c));
+      document.body.classList.toggle('cam-helmet', c === 'helmet'); // the dashboard moves aside so it doesn't cover the helmet
     },
 
     render3d(dt, simDt, ts, rp) {
@@ -653,7 +654,7 @@
         this.prevCamDist = d;
         const vr = dt > 0 ? PW.clamp((d - prev) / dt, -200, 200) : 0;
         let vol, dop = 1;
-        if (res.cam === 'onboard' || res.cam === 'cockpit') vol = 1;
+        if (res.cam === 'onboard' || res.cam === 'cockpit' || res.cam === 'helmet') vol = 1;
         else if (res.cam === 'chase') vol = 0.8;
         else if (res.cam === 'grid') vol = 0.7;
         else { vol = PW.clamp(45 / Math.max(1, d), 0.05, 0.9); dop = PW.clamp(340 / (340 + vr), 0.75, 1.3); }
@@ -661,11 +662,11 @@
         if (this.speed > 8) vol *= 0.35;
         let rpm = this.startSeq ? 9000 + Math.sin(ts / 90) * 1500 + this.startSeq.lit * 300 : tel.rpm;
         if (rp) { rpm *= 0.5 + 0.5 * rp.speed; dop *= 0.6 + 0.4 * rp.speed; } // slow-mo drops the pitch
-        const wind = PW.clamp(tel.kmh / 320, 0, 1) * (res.cam === 'onboard' || res.cam === 'cockpit' ? 1 : 0.3) + race.wx.rain * 0.7;
+        const wind = PW.clamp(tel.kmh / 320, 0, 1) * (res.cam === 'onboard' || res.cam === 'cockpit' || res.cam === 'helmet' ? 1 : 0.3) + race.wx.rain * 0.7;
         // throttle, tyre squeal and kerb rumble for the car on screen
         const fc = res.focus, fm = fc && PW.View3D.cars && PW.View3D.cars.get(fc.id), mine = fc && fc.manual && !rp;
         const thrA = this.startSeq ? 1 : mine ? PW.Drive.input.thr : fm ? (fm.thr != null ? fm.thr : 1) : 1;
-        const lat = fm ? Math.abs(fm.lat || 0) : 0, kerbA = tel.kmh > 40 && lat > 6.9 && lat < 9.5 && (res.cam === 'chase' || res.cam === 'cockpit' || res.cam === 'onboard') ? 1 : 0;
+        const lat = fm ? Math.abs(fm.lat || 0) : 0, kerbA = tel.kmh > 40 && lat > 6.9 && lat < 9.5 && (res.cam === 'chase' || res.cam === 'cockpit' || res.cam === 'onboard' || res.cam === 'helmet') ? 1 : 0;
         PW.Audio.extra(thrA, mine ? PW.Drive.hud.slide || 0 : 0, kerbA, this.paused ? 0 : vol);
         PW.Audio.update(rpm, vol, dop, this.paused ? 0 : wind);
       }
@@ -812,7 +813,7 @@
         else if ((e.key === 'r' || e.key === 'R') && this.cfg && this.cfg.drive) { PW.Drive.recover(this.race, this.race.player); PW.TimeTrial.invalidate('Car recovered'); }
         else if (e.key === 'm' || e.key === 'M') $('soundBtn').click();
         else if ((e.key === 'c' || e.key === 'C') && PW.View3D.ok) {
-          const cams = ['director', 'tv', 'chase', 'cockpit', 'onboard', 'heli'];
+          const cams = ['director', 'tv', 'chase', 'helmet', 'cockpit', 'onboard', 'heli'];
           this.setCam(cams[(cams.indexOf(PW.View3D.mode) + 1) % cams.length]);
         }
       });

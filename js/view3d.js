@@ -13,7 +13,7 @@
     day:    { top: 0x2a64b8, hor: 0xc9ddef, ground: 0x46523f, sun: 0xfff1dc, sunI: 2.6, hemi: 0.55, sunDir: [0.45, 0.72, 0.3], fog: 0xbfd2e3, exposure: 0.82, tint: [1, 1, 1], night: 0, sunSize: 0.0005, cloud: 0xffffff },
     golden: { top: 0x27386e, hor: 0xffa35a, ground: 0x45362c, sun: 0xffa45c, sunI: 2.3, hemi: 0.42, sunDir: [-0.85, 0.17, 0.35], fog: 0xd8935f, exposure: 0.9, tint: [1.05, 0.98, 0.9], night: 0, sunSize: 0.0012, cloud: 0xffc8a0 },
     dusk: null, // twilight: built from golden + night and blended through the race (see atmos.js)
-    night:  { top: 0x02040b, hor: 0x0e1832, ground: 0x05070a, sun: 0xc9d6ff, sunI: 0.55, hemi: 0.5, sunDir: [0.25, 0.85, -0.35], fog: 0x070b16, exposure: 1.1, tint: [0.96, 0.99, 1.06], night: 1, sunSize: 0.0003, cloud: 0x2a3550 },
+    night:  { top: 0x010206, hor: 0x060a16, ground: 0x05070a, sun: 0xc9d6ff, sunI: 0.55, hemi: 0.5, sunDir: [0.25, 0.85, -0.35], fog: 0x070b16, exposure: 1.1, tint: [0.96, 0.99, 1.06], night: 1, sunSize: 0.0003, cloud: 0x151b2a },
   };
   TOD.dusk = TOD.golden;
   const THEME = {
@@ -433,40 +433,29 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
     // ---- driver aids (driver mode) ----
     if (race.cfg.drive) {
       if (race.cfg.assist !== 'off' && (!PW.Settings || PW.Settings.get('racingLine'))) {
+        // a dashed braking guide on the racing line: green where you're on the power, yellow as the
+        // braking point comes up, red while you should be braking. Bright enough to read at night.
         const pos = [], cols = [], idx = [];
-        const cB = new T.Color(0xff2a1f), cY = new T.Color(0xffd23f), cG = new T.Color(0x2fd161);
+        const lin = (h) => new T.Color(h).convertSRGBToLinear(); // the output pass re-encodes to sRGB
+        const cB = lin(0xff2a1f), cY = lin(0xffc81f), cG = lin(0x22e05a);
+        const L = tr.L, DASH = 3.4, GAP = 3.6, HW = 0.42;
+        const dvAt = (s) => { const k = Math.floor(PW.mod(s, L) / tr.ds) % tr.K; return tr.v[(k + 12) % tr.K] - tr.v[k]; };
         let n = 0;
-        for (let i = 0; i <= tr.K; i += 2) {
-          const k = i % tr.K, s = k * tr.ds, ll = lineLat(tr, s);
-          const A = P(s, ll - 0.4), B = P(s, ll + 0.4), dv = tr.v[(k + 12) % tr.K] - tr.v[k];
-          const c = dv < -1.5 ? cB : dv < -0.3 ? cY : cG;
-          pos.push(A.x, 0.065, A.z, B.x, 0.065, B.z); cols.push(c.r, c.g, c.b, c.r, c.g, c.b);
-          if (n > 0) { const j = 2 * n; idx.push(j - 2, j - 1, j, j - 1, j + 1, j); }
+        for (let s = 0; s < L - DASH; s += DASH + GAP) {
+          const dv = dvAt(s + DASH / 2), c = (dv < -1.5 ? cB : dv < -0.3 ? cY : cG), k = 1; // full-strength colour (over 1 would clip to a pale tint)
+          for (const q of [s, s + DASH / 2, s + DASH]) {
+            const ll = lineLat(tr, q), A = P(q, ll - HW), B = P(q, ll + HW), y = E(q, ll) + 0.07;
+            pos.push(A.x, y, A.z, B.x, y, B.z); cols.push(c.r * k, c.g * k, c.b * k, c.r * k, c.g * k, c.b * k);
+          }
+          const j = n * 6; idx.push(j, j + 1, j + 2, j + 1, j + 3, j + 2, j + 2, j + 3, j + 4, j + 3, j + 5, j + 4);
           n++;
         }
         const g2 = new T.BufferGeometry();
         g2.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g2.setAttribute('color', new T.Float32BufferAttribute(cols, 3)); g2.setIndex(idx);
-        const lm = new T.Mesh(g2, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.5, side: T.DoubleSide, depthWrite: false }));
-        lm.renderOrder = 3; scene.add(lm);
+        const lm = new T.Mesh(g2, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.92, side: T.DoubleSide, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+        lm.renderOrder = 3; lm.frustumCulled = false; scene.add(lm);
       }
-      const bt = {};
-      const btex = (n) => bt[n] || (bt[n] = Gx.tex(64, 96, (g) => {
-        g.fillStyle = '#f4f4f4'; g.fillRect(0, 0, 64, 96); g.fillStyle = '#111'; g.fillRect(4, 4, 56, 88);
-        g.fillStyle = '#fff'; g.font = '900 30px Arial'; g.textAlign = 'center'; g.fillText(String(n), 32, 60);
-      }, { repeat: false }));
-      const postG = new T.BoxGeometry(0.08, 1.4, 0.08), postM = new T.MeshStandardMaterial({ color: 0x777777 });
-      for (const cn of tr.corners) {
-        if (cn.minV > 0.8 * tr.vmax) continue;
-        let i = cn.i, guard = 0;
-        while (tr.v[(i - 1 + tr.K) % tr.K] > tr.v[i] + 0.01 && guard++ < 400) i = (i - 1 + tr.K) % tr.K;
-        const bp = i * tr.ds;
-        [[150, -100], [100, -50], [50, 0]].forEach(([n, off]) => {
-          const q = P(bp + off, -Math.sign(cn.dir || 1) * 11);
-          const bm = new T.Mesh(new T.PlaneGeometry(1.1, 1.6), new T.MeshStandardMaterial({ map: btex(n), side: T.DoubleSide, roughness: 0.6 }));
-          bm.position.set(q.x, 1.9, q.z); bm.rotation.y = -q.h - Math.PI / 2; scene.add(bm);
-          const pm = new T.Mesh(postG, postM); pm.position.set(q.x, 0.7, q.z); scene.add(pm);
-        });
-      }
+      // braking marker boards for every race are built in trackfx.js
     }
 
     // ---- start line, grid, gantry with working lights ----
@@ -1777,6 +1766,15 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         V.camPos.copy(m.root.localToWorld(tmpV2.set(0.2 + surge, 0.86 - Math.abs(surge) * 0.4, PW.clamp(-g * 1.4, -0.09, 0.09))));
         V.camRoll = PW.clamp(-g * 0.35, -0.05, 0.05);
         V.camLook.copy(m.root.localToWorld(tmpV2.set(10, 0.45 + (Math.random() - 0.5) * vib * 20, 0)));
+      } else if (cam === 'helmet') {
+        // from the driver's helmet, just above the halo: the halo frames the cockpit, with both front tyres and the road ahead
+        const H = V.helmetCam || { x: 0.0, y: 1.19, lx: 10, ly: -0.1, fov: 80 };
+        V.camera.fov = H.fov + Math.min(1, kmh / 330) * 5;
+        const g = (focus.speed || 0) * (m.steer || 0) * 0.02, vib = Math.min(1, kmh / 300) * 0.003;
+        const surge = PW.clamp(-(m.acc || 0) * 0.0012, -0.03, 0.04);
+        V.camPos.copy(m.root.localToWorld(tmpV2.set(H.x + surge, H.y + (Math.random() - 0.5) * vib, PW.clamp(-g * 0.8, -0.05, 0.05))));
+        V.camRoll = PW.clamp(-g * 0.25, -0.04, 0.04);
+        V.camLook.copy(m.root.localToWorld(tmpV2.set(H.lx, H.ly + (Math.random() - 0.5) * vib * 10, 0)));
       } else if (cam === 'onboard') {
         V.camera.fov = 72;
         const sh = Math.min(1, kmh / 300) * 0.02;
@@ -1826,7 +1824,7 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     V.activeCam = cam;
     V.camera.position.copy(V.camPos);
     V.camera.lookAt(V.camLook);
-    if (V.camRoll && (cam === 'chase' || cam === 'cockpit')) V.camera.rotateZ(V.camRoll); // lean with the car
+    if (V.camRoll && (cam === 'chase' || cam === 'cockpit' || cam === 'helmet')) V.camera.rotateZ(V.camRoll); // lean with the car
     V.camRoll = 0;
     if (V.shake && !V.photo && !paused && !rp) V.shake(V.camera, cam, focus, dtReal); // kerbs, grass, contact (feel.js)
     if (V.photo) V.camera.rotateZ(V.photo.roll);
@@ -1835,7 +1833,7 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     V.skyMat.uniforms.cloudT.value += pDt; // the clouds drift
     PW.Atmos.flareDraw(V, rain, V.photo && V.photo.noFlare);
 
-    const tight = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' || cam === 'grid';
+    const tight = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' || cam === 'helmet' || cam === 'grid';
     const scam = V.sun.shadow.camera, ext = tight ? 40 : 70;
     if (scam.right !== ext) { scam.left = scam.bottom = -ext; scam.right = scam.top = ext; scam.updateProjectionMatrix(); }
     V.sun.position.copy(V.camLook).addScaledVector(V.sunDir, 200);
@@ -1854,7 +1852,7 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       }
       V.rainGeo.attributes.position.needsUpdate = true;
     }
-    if (V.lens) V.lens.update(pDt, rain, focus ? focus.speed || 0 : 0, (!PW.Settings || PW.Settings.get('lensRain')) && (cam === 'cockpit' || cam === 'onboard' || cam === 'chase'));
+    if (V.lens) V.lens.update(pDt, rain, focus ? focus.speed || 0 : 0, (!PW.Settings || PW.Settings.get('lensRain')) && (cam === 'cockpit' || cam === 'onboard' || cam === 'helmet' || cam === 'chase'));
 
     const kmhF = focus ? (focus.speed || 0) * 3.6 : 0;
     if (V.post && V.photo) {
@@ -1882,7 +1880,7 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           sunUv.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5);
         }
       }
-      const fast = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' ? PW.clamp((kmhF - 220) / 120, 0, 1) : 0;
+      const fast = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' || cam === 'helmet' ? PW.clamp((kmhF - 220) / 120, 0, 1) : 0;
       V.postFx = { grade: SG('cinematic') !== false ? 1 : 0, warm: V.todName === 'golden' || V.todName === 'dusk' ? 1 : 0, sun: sunUv, rays, rayCol: tmpC2.set(V.sun.color).lerp(tmpC4.setRGB(1, 1, 1), 0.25), sharp: SG('sharpen') !== false ? (V.quality === 'ultra' ? 0.55 : 0.4) : 0, ca: 0.0012 + fast * 0.006 };
       // heat haze over the far tarmac: on dry, sunny days, mostly at the desert venues
       V.postFx.heat = 0;
@@ -1893,7 +1891,7 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           if (hp.z < 1 && Math.abs(hp.y) < 1.2) { V.postFx.heat = V.heatBase * (V.quality === 'ultra' ? 1.15 : 1); V.postFx.heatY = hp.y * 0.5 + 0.5; }
         }
       }
-      const blur = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' ? PW.clamp((kmhF - 190) / 140, 0, 1) * (V.quality === 'ultra' ? 0.55 : 0.3) * (!PW.Settings || PW.Settings.get('motionBlur') ? 1 : 0) : 0;
+      const blur = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' || cam === 'helmet' ? PW.clamp((kmhF - 190) / 140, 0, 1) * (V.quality === 'ultra' ? 0.55 : 0.3) * (!PW.Settings || PW.Settings.get('motionBlur') ? 1 : 0) : 0;
       V.post.render(V.scene, V.camera, {
         exposure: V.tod.exposure * (1 - rain * 0.15), bloom: V.todName === 'night' ? 0.9 : V.todName === 'golden' ? 0.28 : 0.3, threshold: V.todName === 'night' ? 0.9 : V.todName === 'golden' ? 2.4 : 2.3,
         vignette: cam === 'cockpit' ? 0.55 : 0.32, grain: V.quality === 'ultra' ? 0.03 : 0.015, blur,
@@ -1904,7 +1902,7 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       V.renderer.toneMappingExposure = V.tod.exposure;
       V.renderer.render(V.scene, V.camera);
     }
-    if (!rp && !V.photo && focus && focus.manual && (cam === 'chase' || cam === 'cockpit' || cam === 'onboard') && !V.Q.cheap && V.quality !== 'low' && PW.Settings && PW.Settings.get('mirror') !== false) V.renderMirror(focus);
+    if (!rp && !V.photo && focus && focus.manual && (cam === 'chase' || cam === 'cockpit' || cam === 'onboard' || cam === 'helmet') && !V.Q.cheap && V.quality !== 'low' && PW.Settings && PW.Settings.get('mirror') !== false) V.renderMirror(focus);
     else if (V.mirEl && V.mirEl.style.display !== 'none') { V.mirEl.style.display = 'none'; document.body.classList.remove('mirror-on'); }
     const fm = focus ? V.cars.get(focus.id) : null;
     if (fm && cam === 'cockpit') V.wheel.update(V.telemetry(focus, fm), { drs: fm.drs, pos: 'P' + race.positionOf(focus), lap: `L${Math.min(race.laps, focus.lap + 1)}/${race.laps}` }, ts);

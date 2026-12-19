@@ -281,6 +281,9 @@ Challenges skip practice, qualifying and the formation lap. The weather and the 
 - **Wind in the trees:** tree canopies sway gently, each on its own rhythm and more at the top. They move harder when it rains.
 - **Dirty air (Driver mode):** the slipstream helps on the straights, but the wake hurts in the corners. Within about 30 m of another car, on its line through a medium or fast corner, you lose up to 7% of your grip and the tyres run hotter. Drop back a little or move off its line to get clean air back. A DIRTY AIR tag shows by the gaps, and the engineer warns you the first time. Options → Gameplay → Dirty air turns it off.
 - **Braking boards:** white 300, 200 and 100 m marker boards with striped edges stand on both sides of the approach to every big stop, counting down to the corner. They're lit at dusk and at night.
+- **Helmet cam (Driver mode):** the new default driving view sits at the driver's helmet, just above the halo. The halo frames the cockpit, with both front tyres and the road ahead in view, and the dashboard moves to the bottom-right corner. Chase, cockpit, T-cam and TV are still on the 🎥 button and under Options → Video → Driving camera.
+- **Dashed braking guide:** with assists on, the racing line is drawn as bright dashes: green where you're on the power, yellow as the braking point comes up, red while you should be braking. They read clearly at night.
+- **Darker nights:** night races now have a near-black sky full of stars, so the floodlights, signs and city lights stand out. The moon's glow is smaller and the colour grade keeps blacks black instead of tinting them blue.
 - **Chequered flag:** when the leader takes the flag, a marshal on the pit wall at the line waves the chequered flag until the race is over.
 - **Tyre marks:** your car leaves black streaks on the tarmac when it slides or spins and brown ruts when it runs onto the grass. They stay for the rest of the race.
 
@@ -320,7 +323,7 @@ When the race ends, the results screen offers **★ Watch highlights**. As each 
 ## Cinematic broadcast mode
 
 - **3D circuit (Three.js):** run-off, kerbs, barriers with advertising, grandstands with crowds, pit garages, trees and hills, in day, golden hour or night lighting.
-- **TV director:** cuts automatically between battles, overtakes and your car. You can also pick a trackside zoom camera, chase cam, cockpit view with a live steering-wheel display, onboard T-cam or helicopter (`C`), and click any driver in the timing tower to follow them.
+- **TV director:** cuts automatically between battles, overtakes and your car. You can also pick a trackside zoom camera, chase cam, helmet cam, cockpit view with a live steering-wheel display, onboard T-cam or helicopter (`C`), and click any driver in the timing tower to follow them.
 - **Driving feel:** staggered grid, racing lines through corners, cars pulling out to overtake, DRS flaps that open, wheels that spin, tyre-colour sidewalls, body roll and pitch, and rain spray behind cars on a darkened, shiny wet track.
 - **Race start:** five red lights, then "lights out and away we go".
 - **HUD and TV graphics:** speed, gear, RPM LEDs, throttle/brake, DRS, lower-third banners, team radio bubbles and a minimap.

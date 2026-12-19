@@ -318,8 +318,8 @@
   };
 
   // ================================================================ game-style race controls (Driver mode)
-  const CAMS = ['chase', 'cockpit', 'onboard', 'tv', 'heli', 'director'];
-  const CAMN = { chase: 'Chase cam', cockpit: 'Cockpit', onboard: 'T-cam', tv: 'TV camera', heli: 'Helicopter', director: 'TV director' };
+  const CAMS = ['helmet', 'chase', 'cockpit', 'onboard', 'tv', 'heli', 'director'];
+  const CAMN = { helmet: 'Helmet cam', chase: 'Chase cam', cockpit: 'Cockpit', onboard: 'T-cam', tv: 'TV camera', heli: 'Helicopter', director: 'TV director' };
   UI.cycleCam = function () {
     if (!PW.View3D.ok || !PW.View3D.scene) return;
     const next = CAMS[(CAMS.indexOf(PW.View3D.mode) + 1) % CAMS.length];

@@ -73,7 +73,7 @@
   if (V) V.shake = function (camera, cam, focus, dt) {
     if (PW.Settings && PW.Settings.get('shake') === false) return;
     if (!focus || !focus.manual || focus.state !== 'run' || !(dt > 0)) return;
-    const k = cam === 'cockpit' || cam === 'onboard' ? 1 : cam === 'chase' ? 0.6 : 0;
+    const k = cam === 'cockpit' || cam === 'onboard' ? 1 : cam === 'helmet' ? 0.8 : cam === 'chase' ? 0.6 : 0;
     if (!k) return;
     const H = PW.Drive.hud, v = focus.speed || 0, a = Math.abs(focus.dlat || 0);
     const kerb = a > 7.1 && a < 8.9 && v > 8, grass = a >= 8.9 && v > 5;

@@ -168,10 +168,10 @@
           vec3 d = normalize(vDir); float e = d.y;
           vec3 sd3 = normalize(sunDir);
           vec3 col = mix(hor, top, pow(clamp(e, 0.0, 1.0), 0.42));
-          col = mix(col, hor * 1.08 + vec3(0.02), exp(-max(e, 0.0) * 22.0) * 0.45); // pale haze band on the horizon
+          col = mix(col, hor * 1.08 + vec3(0.02 * (1.0 - night)), exp(-max(e, 0.0) * 22.0) * 0.45); // pale haze band on the horizon
           col = mix(col, ground, smoothstep(0.0, -0.12, e));
           float sd = max(dot(d, sd3), 0.0);
-          col += sunCol * (pow(sd, 6.0) * 0.22 + pow(sd, 48.0) * 0.6 * disc) * (1.0 - overcast * 0.8);
+          col += sunCol * (pow(sd, 6.0) * mix(0.22, 0.03, night) + pow(sd, 48.0) * mix(0.6, 0.25, night) * disc) * (1.0 - overcast * 0.8); // the moon's glow is small: night skies stay dark
           col += sunCol * smoothstep(1.0 - sunSize * 2.0, 1.0 - sunSize, sd) * 18.0 * (1.0 - overcast) * disc;
           if (night > 0.0) {
             vec3 p = floor(d * 420.0);
@@ -289,7 +289,7 @@
             if (rays > 0.001) c += texture2D(tRay, uv).rgb * rayCol * rays;
             c = aces(c * exposure);
             if (grade > 0.001) { // cinematic grade: cool teal shadows, warm highlights, crushed blacks, gentle S-curve
-              float g0 = dot(c, vec3(0.2126, 0.7152, 0.0722)), sh = (1.0 - g0) * (1.0 - g0), hi = g0 * g0;
+              float g0 = dot(c, vec3(0.2126, 0.7152, 0.0722)), sh = (1.0 - g0) * (1.0 - g0) * smoothstep(0.0, 0.1, g0), hi = g0 * g0; // the teal fades out towards black, so a night sky stays black
               c += (vec3(-0.035, 0.005, 0.045) * sh + vec3(0.05 + warm * 0.06, 0.018 + warm * 0.02, -0.04 - warm * 0.03) * hi) * grade;
               c = mix(c, smoothstep(vec3(0.035), vec3(1.0), c), 0.45 * grade);
               c = max(c, 0.0);

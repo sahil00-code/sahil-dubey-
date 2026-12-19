@@ -352,7 +352,7 @@
     if (!SN.bus) return;
     SN.syncMusic();
     const race = UI.race, on = live(race) && !UI.paused && !UI.photo && !(race && race.over && race.chequered && UI.resultsShown);
-    const cam = SN.cam || 'chase', inside = cam === 'cockpit' || cam === 'onboard';
+    const cam = SN.cam || 'chase', inside = cam === 'cockpit' || cam === 'onboard' || cam === 'helmet';
     const rain = on && race.wx ? race.wx.rain : 0;
     SN.level('crowd_loop', SN.amb, on ? (inside ? 0.25 : 0.55) * SN.duck : 0, 0.6);
     SN.level('rain_loop', SN.amb, on ? PW.clamp(rain * 1.4, 0, 1) * (inside ? 0.6 : 1) : 0, 0.8);
