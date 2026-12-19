@@ -35,13 +35,13 @@
 
   DA.update = function (race, dt) {
     const c = race.player; if (!c || !c.manual) return;
-    if (!DA.active(race)) { c.dirty = 0; return; }
+    if (!DA.active(race)) { c.wake = 0; return; }
     const want = DA.target(race, c);
-    c.dirty = (c.dirty || 0) + (want - (c.dirty || 0)) * Math.min(1, dt * (want > (c.dirty || 0) ? 6 : 3));
-    if (c.dirty < 0.002) c.dirty = 0;
+    c.wake = (c.wake || 0) + (want - (c.wake || 0)) * Math.min(1, dt * (want > (c.wake || 0) ? 6 : 3));
+    if (c.wake < 0.002) c.wake = 0;
     // the front tyres slide and heat up (tyretemp.js eases the temperature back down)
-    if (c.tt != null && c.dirty > 0.05) c.tt += c.dirty * DA.HEAT * dt; // about +10°C if you sit in the wake for good
-    c.dirtyCost = (c.dirtyCost || 0) + c.dirty * dt;
+    if (c.tt != null && c.wake > 0.05) c.tt += c.wake * DA.HEAT * dt; // about +10°C if you sit in the wake for good
+    c.dirtyCost = (c.dirtyCost || 0) + c.wake * dt;
     if (!c.dirtyCall && c.dirtyCost > 2.5 && race.say && !race.chequered) {
       c.dirtyCall = true;
       race.say('You\'re losing the front in the dirty air. Back off a touch through the fast corners, or get out of their wake.', 'player', c);
@@ -50,7 +50,7 @@
 
   // grip: chain onto marbles and tyre temperature
   const prev = D.gripFx;
-  D.gripFx = function (race, c, s, lat) { return (prev ? prev(race, c, s, lat) : 1) * (c.manual ? 1 - DA.LOSS * (c.dirty || 0) : 1); };
+  D.gripFx = function (race, c, s, lat) { return (prev ? prev(race, c, s, lat) : 1) * (c.manual ? 1 - DA.LOSS * (c.wake || 0) : 1); };
 
   let shown = false, holdT = 0;
   const show = (on) => { if (on === shown) return; shown = on; document.body.classList.toggle('dirty-air', on); };
@@ -61,7 +61,7 @@
     const r = this.race;
     const live = r && this.cfg && this.cfg.drive && !this.paused && !this.startSeq && !(PW.Replay && PW.Replay.active) && !this.photo && !r.over;
     if (live) { try { DA.update(r, Math.min(dt, 0.1)); } catch (e) { /* never break the frame loop */ } }
-    const d = live && r.player ? r.player.dirty || 0 : 0;
+    const d = live && r.player ? r.player.wake || 0 : 0;
     if (d > 0.18) holdT = 0.4; else holdT -= dt;
     show(!!live && holdT > 0);
   };

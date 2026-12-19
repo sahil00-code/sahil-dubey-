@@ -918,7 +918,7 @@
         banner.textContent = { sc: 'SAFETY CAR', vsc: 'VIRTUAL SAFETY CAR', chequered: '🏁 CHEQUERED FLAG' }[fl];
       }
       const r = race.wx.rain;
-      $('hdrWeather').textContent = `${r < 0.05 ? (race.wx.w > 0.1 ? '⛅' : '☀') : r < 0.5 ? '🌦' : '⛈'} ${rainWord(r)} · track ${Math.round(race.wx.w * 100)}% wet`;
+      $('hdrWeather').textContent = `${r < 0.05 ? (race.wx.w > 0.1 ? '⛅' : '☀') : r < 0.5 ? '🌦' : '⛈'} ${rainWord(r)} · track ${Math.round(race.wx.w * 100)}% wet${PW.TrackEvo ? PW.TrackEvo.label(race) : ''}`;
       $('hdrClock').textContent = fmtClock(race.t);
       const fast = race.fastest;
       $('trackMeta').innerHTML = `<b>${esc(race.def.name)}</b><br>${(race.track.L / 1000).toFixed(3)} km · ${race.track.corners.length} turns${fast ? `<br>Fastest lap <span class="purple">${fast.car.code} ${PW.fmtLap(fast.t)}</span>` : ''}`;
@@ -1235,7 +1235,7 @@
         if (cur + i + 1 > race.laps) { g.fillStyle = 'rgba(7,9,13,0.7)'; g.fillRect(i * bw, 0, bw, h - 14); }
         if (i % 5 === 0) { g.fillStyle = '#5d6778'; g.font = '10px JetBrains Mono, monospace'; g.fillText(i === 0 ? 'now' : '+' + i, i * bw + 2, h - 2); }
       }
-      $('wxNow').textContent = `${rainWord(race.wx.rain)} · track ${Math.round(race.wx.w * 100)}% wet`;
+      $('wxNow').textContent = `${rainWord(race.wx.rain)} · track ${Math.round(race.wx.w * 100)}% wet${PW.TrackEvo ? PW.TrackEvo.label(race) : ''}`;
       const upcoming = fc.filter((f) => !f.now && f.start > cur);
       const now = fc.find((f) => f.now);
       let html = '';

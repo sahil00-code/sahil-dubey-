@@ -2,7 +2,7 @@
 (function (PW) {
   const KEY = 'pitwall.settings.v1', PKEY = 'pitwall.profile.v1';
   const DEFAULTS = {
-    assist: 'medium', aiLevel: 'normal', autoReplay: true, oracleAuto: true, quali: 'lap', penalties: true, tyreTemp: true, dirtyAir: true, damage: 'full', era: '2026', practice: false, formation: false, mirror: true, tiltSens: 22,
+    assist: 'medium', aiLevel: 'normal', autoReplay: true, oracleAuto: true, quali: 'lap', penalties: true, tyreTemp: true, dirtyAir: true, trackEvo: true, damage: 'full', era: '2026', practice: false, formation: false, mirror: true, tiltSens: 22,
     control: 'auto', steer: 100, accel: 50, brake: 50,
     quality: 'high', carModel: 'real', menuBg: '3d', driveCam: 'helmet', fov: 56, motionBlur: true, lensRain: true, shake: true, racingLine: true, sparks: true, cinematic: true, sunRays: true, sharpen: true,
     master: 80, engine: 80, fx: 80, music: 60, voice: 90, comm: 85, engineerVoice: true, driverRadio: true, commentary: true, muted: false,
@@ -64,6 +64,7 @@
       tog('penalties', 'Penalties', 'Track-limits warnings, 5-second penalties and jump-start penalties.'),
       tog('tyreTemp', 'Tyre temperature', 'Driver mode: cold tyres grip less until you bring them up to temperature, and overheated ones slide and wear faster.'),
       tog('dirtyAir', 'Dirty air', 'Driver mode: close behind another car through a fast corner you lose front grip and your tyres heat up.'),
+      tog('trackEvo', 'Track evolution', 'Grip builds as the field rubbers in the racing line: street circuits start green and dusty, and rain washes the rubber away.'),
       tog('autoReplay', 'Auto replays', 'Replay big overtakes and slow stops automatically in Strategist mode.'),
       tog('oracleAuto', 'Strategy Oracle every lap', 'Simulate the race futures automatically at the end of each lap.'),
     ],

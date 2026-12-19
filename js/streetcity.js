@@ -5,6 +5,8 @@
 //    tower has believable windows at any size. At dusk and at night a share of the windows
 //    is lit (whole office floors, scattered flats), lobbies glow, and the tallest towers
 //    wear a light band on the crown.
+//  * Palms: on the tropical and desert street circuits, palms stand between the catch fence
+//    and the grandstands, dark silhouettes against the lit towers at night.
 //  * Street lights: tall lamp posts line both sides of the track every 36 m, each with an
 //    arm reaching over the barrier and a lamp that glows at night.
 (function (PW) {
@@ -54,6 +56,41 @@ float scH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); 
   nightE += vec3(0.5, 0.85, 1.0) * 2.2 * step(vTs.y - 2.2, fv) * step(fv, vTs.y - 0.6) * step(90.0, vTs.y) * (1.0 - roof); // crown band`)
       .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance = nightE * uLit;');
   };
+
+  // one palm: a gently curved ringed trunk and a crown of drooping fronds, vertex-coloured so a
+  // whole row is a single instanced draw
+  let palmGeo = null;
+  const lin = (h) => new T.Color(h).convertSRGBToLinear();
+  const makePalm = () => {
+    const pos = [], colr = [], H = 9, bend = 0.018;
+    const push = (x, y, z, c) => { pos.push(x, y, z); colr.push(c.r, c.g, c.b); };
+    const bark = lin(0x7a6248), barkD = lin(0x51412f), seg = 7, rings = 9;
+    const at = (y) => bend * y * y; // trunk centre leans along +x
+    for (let j = 0; j < rings; j++) for (let i = 0; i < seg; i++) {
+      const y0 = (j / rings) * H, y1 = ((j + 1) / rings) * H, r0 = 0.32 - 0.12 * (j / rings), r1 = 0.32 - 0.12 * ((j + 1) / rings);
+      const a0 = (i / seg) * Math.PI * 2, a1 = ((i + 1) / seg) * Math.PI * 2, c0 = j % 2 ? bark : barkD;
+      const P = (a, y, r) => [at(y) + Math.cos(a) * r, y, Math.sin(a) * r];
+      const A = P(a0, y0, r0), B = P(a1, y0, r0), C = P(a1, y1, r1), D = P(a0, y1, r1);
+      push(...A, c0); push(...C, bark); push(...B, c0); push(...A, c0); push(...D, bark); push(...C, bark);
+    }
+    const top = [at(H), H, 0], green = lin(0x3f7a2c), greenD = lin(0x24481c), N = 9, S = 6, Lf = 4.4;
+    for (let f = 0; f < N; f++) {
+      const ang = (f / N) * Math.PI * 2 + (f % 2) * 0.2, dx = Math.cos(ang), dz = Math.sin(ang), px = -dz, pz = dx;
+      const lift = f % 3 === 0 ? 0.9 : 0.45; // some fronds stand up, most droop
+      let x = top[0], y = top[1], z = top[2]; const pts = [[x, y, z, 0]];
+      for (let k = 1; k <= S; k++) { const t = k / S, el = lift - 1.9 * t; x += dx * Math.cos(el) * Lf / S; z += dz * Math.cos(el) * Lf / S; y += Math.sin(el) * Lf / S; pts.push([x, y, z, t]); }
+      for (let k = 0; k < S; k++) {
+        const [x0, y0, z0, t0] = pts[k], [x1, y1, z1, t1] = pts[k + 1], w0 = 0.75 * Math.sin(Math.PI * Math.min(0.95, t0 + 0.08)), w1 = 0.75 * Math.sin(Math.PI * Math.min(0.95, t1 + 0.08));
+        const c0 = t0 < 0.3 ? greenD : green;
+        const a = [x0 - px * w0, y0 - 0.12 * w0, z0 - pz * w0], b = [x0 + px * w0, y0 - 0.12 * w0, z0 + pz * w0], c = [x1 + px * w1, y1 - 0.12 * w1, z1 + pz * w1], d = [x1 - px * w1, y1 - 0.12 * w1, z1 - pz * w1];
+        push(...a, c0); push(...b, c0); push(...c, green); push(...a, c0); push(...c, green); push(...d, green);
+      }
+    }
+    const g = new T.BufferGeometry();
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('color', new T.Float32BufferAttribute(colr, 3));
+    g.computeVertexNormals(); return g;
+  };
+  const PALMS = { singapore: 1, miami: 1, jeddah: 1, monaco: 1, porto: 1, vegas: 1, baku: 1 };
 
   SC.build = function (scene, race) {
     SC.towers = 0; SC.lamps = 0;
@@ -127,6 +164,25 @@ float scH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); 
     }
     [poleI, armI, lampI].forEach((im) => { im.count = k; im.frustumCulled = false; im.instanceMatrix.needsUpdate = true; scene.add(im); });
     SC.lamps = k;
+
+    // ---- palms between the catch fence and the grandstands ----
+    SC.palms = 0;
+    if (!PALMS[race.def.id]) return;
+    palmGeo = palmGeo || makePalm();
+    const PM = cheap ? 160 : 380, palms = new T.InstancedMesh(palmGeo, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, side: T.DoubleSide, envMapIntensity: 0.4 }), PM);
+    let pc = 0;
+    const pstep = cheap ? 34 : 22;
+    for (let s = 6; s < L && pc < PM; s += pstep) for (const side of [-1, 1]) {
+      if (pc >= PM || inPit(s, side) || E(s) > 0.4 || rnd() < 0.15) continue;
+      const lat = side * (22.5 + rnd() * 5), q = P(s + rnd() * 8, lat);
+      if (nearTrack(q.x, q.z, 19)) continue;
+      if (stands.some((st) => Math.hypot(st.x - q.x, st.z - q.z) < st.r + 4)) continue;
+      const sc = 0.8 + rnd() * 0.45;
+      m4.compose(v3.set(q.x, 0, q.z), qn.setFromAxisAngle(up, rnd() * Math.PI * 2), s3.set(sc, sc * (0.85 + rnd() * 0.35), sc));
+      palms.setMatrixAt(pc++, m4);
+    }
+    palms.count = pc; palms.frustumCulled = false; palms.castShadow = !cheap; palms.instanceMatrix.needsUpdate = true; scene.add(palms);
+    SC.palms = pc;
   };
 
   const baseBuild = V.build;
