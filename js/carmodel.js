@@ -61,6 +61,37 @@
       .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (uNearCut > 0.0 && distance(vNcW, cameraPosition) < uNearCut) discard;');
   };
   M.withNearCut = (m) => { const prev = m.onBeforeCompile; m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); nearCut(sh); }; return m; };
+  // Tyre wear you can see: a fresh set has a slight sheen; as it wears the tread goes grey and
+  // matt, grains into fine ridges across the tread, and picks up dark lumps of rubber. One
+  // material per car, so each car shows its own tyres' wear (uWear, 0 new … 1 worn out).
+  M.wearTyre = (m) => {
+    const uWear = { value: 0 };
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uWear = uWear;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTyP; varying vec3 vTyN;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vTyP = position; vTyN = normal;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+varying vec3 vTyP; varying vec3 vTyN; uniform float uWear;
+float tyH(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }`)
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  float tread = 1.0 - smoothstep(0.35, 0.75, abs(vTyN.z));
+  float ang = atan(vTyP.y, vTyP.x);
+  // graining: short ridges across the tread, staggered row by row and of uneven strength
+  float row = floor(vTyP.z * 55.0), ga = ang * 300.0 + tyH(vec2(row, 3.0)) * 17.0;
+  float gh = tyH(vec2(floor(ga), row));
+  float grain = smoothstep(0.62, 0.95, gh) * (0.4 + 0.6 * tyH(vec2(row, floor(ga * 0.25)))) * smoothstep(0.15, 0.6, uWear);
+  // pick-up: irregular lumps of rubber, two sizes blended so they don't sit on a grid
+  float l1 = tyH(floor(vec2(ang * 34.0 + 0.5 * sin(vTyP.z * 40.0), vTyP.z * 15.0)) + 7.0);
+  float l2 = tyH(floor(vec2(ang * 71.0, vTyP.z * 29.0 + 0.5 * sin(ang * 9.0))) + 3.0);
+  float lump = max(step(0.9, l1), step(0.94, l2) * 0.8) * smoothstep(0.35, 0.9, uWear);
+  vec3 tc = diffuseColor.rgb + vec3(0.022) * uWear + vec3(0.02) * grain;
+  diffuseColor.rgb = mix(diffuseColor.rgb, mix(tc, vec3(0.01), lump * 0.9), tread);
+  roughnessFactor = mix(roughnessFactor - 0.22 * (1.0 - smoothstep(0.0, 0.12, uWear)), 1.0, tread * min(1.0, uWear * 1.3));`);
+    };
+    m.customProgramCacheKey = () => 'pw-tyre-wear';
+    m.userData.uWear = uWear;
+    return m;
+  };
   const weave = (m) => {
     M.withNearCut(m);
     const cutOnly = m.onBeforeCompile;
@@ -289,13 +320,14 @@ float cfWeave() { vec3 n = abs(normalize(vCfNrm)); n /= (n.x + n.y + n.z); vec3 
 
     // perfectly round procedural wheels at the model's hubs (the scanned tyres were faceted)
     const G = P.geoms('2024'), wheels = [], discs = [];
+    const tyreM = M.wearTyre(X.tyre.clone()); // this car's own tyres, so they show its own wear
     for (const key of ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR']) {
       const h = M.hubs[key]; if (!h) continue;
       const rear = key[6] === 'R', z = h.z;
       const pivot = new T.Group(); pivot.position.set(h.x, h.y, z); root.add(pivot);
       const w = new T.Group(); pivot.add(w);
       const fine = new T.Group(); w.add(fine);
-      const tyre = new T.Mesh(rear ? G.tyreR : G.tyreF, X.tyre); tyre.castShadow = true; w.add(tyre);
+      const tyre = new T.Mesh(rear ? G.tyreR : G.tyreF, tyreM); tyre.castShadow = true; w.add(tyre);
       const hw = (rear ? 0.42 : 0.35) / 2 + 0.002, rings = [];
       [1, -1].forEach((sd) => { const rg = new T.Mesh(G.ring, S.tyre.M); rg.position.z = sd * hw; if (sd < 0) rg.rotation.y = Math.PI; fine.add(rg); rings.push(rg); });
       const rim = new T.Mesh(G.rim, X.rim); rim.scale.z = rear ? 1.3 : 1.1; fine.add(rim);
@@ -307,7 +339,7 @@ float cfWeave() { vec3 n = abs(normalize(vCfNrm)); n /= (n.x + n.y + n.z); vec3 
       wheels.push({ pivot, w, tyre, rings, fine, front: !rear });
     }
     return {
-      root, body, detail, flap, fflap: null, era: '2026', fw, rw, aero: 0, wheels, discs, lightM, tyreKey: 'M', helm, visor, sw, drv, real: true,
+      root, body, detail, flap, fflap: null, era: '2026', fw, rw, aero: 0, wheels, discs, lightM, tyreKey: 'M', helm, visor, sw, drv, real: true, tyreWear: tyreM.userData.uWear,
       setCompound(c) { if (this.tyreKey !== c && S.tyre[c]) { this.tyreKey = c; for (const wh of wheels) wh.rings.forEach((r) => (r.material = S.tyre[c])); } },
     };
   };

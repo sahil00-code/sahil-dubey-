@@ -55,7 +55,7 @@
     const load = loadAt(v, tr.kap[i], dv);
     c.ttLoad += (load - c.ttLoad) * Math.min(1, dt / 9); // what the tyres have been doing over the last few seconds
     const w = (race.wx && race.wx.w) || 0;
-    const target = TT.AMB + 23 + 65 * (c.ttLoad / TT.ref(tr)) - 50 * w;
+    const target = TT.AMB + 23 + 65 * (c.ttLoad / TT.ref(tr)) - 50 * w + (PW.TrackTemp ? PW.TrackTemp.tyreFx(race) : 0); // a hot track runs hot tyres
     c.tt += (target - c.tt) * Math.min(1, dt / 16);
     const [, hi] = TT.window(c);
     if (c.tt > hi && c.wear != null) { c.wear = Math.min(100, c.wear + (c.tt - hi) * 0.004 * dt); c.ttWear = c.wear; }

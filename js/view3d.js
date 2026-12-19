@@ -1567,6 +1567,7 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       m.heat = c.manual && c.bt != null ? PW.clamp((c.bt - 450) / 600, 0, 1) // your discs glow with their real temperature (brakes.js)
         : PW.clamp(m.heat + (m.brk > 0.5 && v > 30 ? dtReal * 2.2 : -dtReal * 0.6), 0, 1);
       for (const d of m.discs) d.emissiveIntensity = m.heat * (hdr ? 4 : 1);
+      if (m.tyreWear) m.tyreWear.value = PW.clamp((c.wear || 0) / 85, 0, 1); // carmodel.js: grained, matt, rubber pick-up
       const blink = (w > 0.25 || c.state === 'pit' || race.flag !== 'green') && Math.floor(ts / 160) % 2;
       m.lightM.color.setRGB(blink ? (hdr ? 20 : 1) : 0.15, blink ? (hdr ? 0.4 : 0.05) : 0, 0);
       const dCam = camP.distanceTo(m.root.position);
