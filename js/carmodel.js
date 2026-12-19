@@ -49,8 +49,23 @@
   // Carbon fibre: the model's carbon parts have no UVs, so the 2x2 twill weave is generated in the
   // shader and projected from three sides (triplanar). It shows in both colour and gloss, and fades
   // out with distance so it never shimmers.
+  // Helmet-cam cutaway: bodywork within NEAR_CUT metres of the camera is not drawn, so a camera
+  // sitting just behind the driver's head sees past the roll hoop to the helmet and the halo.
+  // 0 (off) for every other camera.
+  const NEAR_CUT = (M.nearCut = { value: 0 });
+  const nearCut = (sh) => {
+    sh.uniforms.uNearCut = NEAR_CUT;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vNcW;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n  vNcW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vNcW; uniform float uNearCut;')
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n  if (uNearCut > 0.0 && distance(vNcW, cameraPosition) < uNearCut) discard;');
+  };
+  M.withNearCut = (m) => { const prev = m.onBeforeCompile; m.onBeforeCompile = function (sh, r) { if (prev) prev.call(this, sh, r); nearCut(sh); }; return m; };
   const weave = (m) => {
-    m.onBeforeCompile = (sh) => {
+    M.withNearCut(m);
+    const cutOnly = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      cutOnly(sh, r);
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCfPos; varying vec3 vCfNrm;')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vCfPos = position; vCfNrm = normal;');
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
@@ -219,6 +234,21 @@ float cfWeave() { vec3 n = abs(normalize(vCfNrm)); n /= (n.x + n.y + n.z); vec3 
     t.wrapS = T.RepeatWrapping; t.wrapT = T.ClampToEdgeWrapping; t.anisotropy = 4; return t;
   })());
 
+  let HALO_G = null;
+  const haloGeo = () => HALO_G || (HALO_G = (() => {
+    const V3 = (x, y, z) => new T.Vector3(x, y, z);
+    const hoop = new T.TubeGeometry(new T.CatmullRomCurve3([
+      V3(-0.16, 0.87, 0.3), V3(-0.02, 0.98, 0.33), V3(0.2, 1.03, 0.31), V3(0.42, 1.05, 0.2), V3(0.55, 1.055, 0),
+      V3(0.42, 1.05, -0.2), V3(0.2, 1.03, -0.31), V3(-0.02, 0.98, -0.33), V3(-0.16, 0.87, -0.3)]), 64, 0.03, 10);
+    const pillar = new T.TubeGeometry(new T.CatmullRomCurve3([V3(0.53, 1.055, 0), V3(0.66, 1.0, 0), V3(0.76, 0.92, 0), V3(0.8, 0.86, 0)]), 16, 0.028, 8);
+    const g = new T.BufferGeometry(), parts = [hoop, pillar];
+    const pos = [], nrm = [], idx = []; let off = 0;
+    for (const q of parts) { const qi = q.index.array; pos.push(...q.attributes.position.array); nrm.push(...q.attributes.normal.array); for (let i = 0; i < qi.length; i++) idx.push(qi[i] + off); off += q.attributes.position.count; }
+    g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nrm, 3)); g.setIndex(idx);
+    g.computeVertexNormals(); g.userData.shared = true;
+    return g;
+  })());
+
   const baseMake = C3.make;
   C3.make = function (car, idx) {
     const era = car.era || (PW.Era ? PW.Era.get() : '2026');
@@ -226,7 +256,7 @@ float cfWeave() { vec3 n = abs(normalize(vCfNrm)); n /= (n.x + n.y + n.z); vec3 
     const P = C3.parts, S = P.shared(), X = mats();
     const team = car.livery ? P.customTeam(car.team, car.livery) : car.team;
     const num = car.num != null ? car.num : PW.NUMBERS[idx % PW.NUMBERS.length];
-    const paint = PW.Gfx.grime(P.liveryMat(team, num).clone()); // clone() drops the shader patch, so add it again
+    const paint = M.withNearCut(PW.Gfx.grime(P.liveryMat(team, num).clone())); // clone() drops the shader patch, so add it again
     // real paint: a deep, glossy clear coat that mirrors the sky; whites kept below blow-out
     paint.color.setScalar(0.72); paint.clearcoatRoughness = 0.035; paint.envMapIntensity = paint.clearcoat > 0 ? 0.85 : 0.35; if (paint.clearcoat > 0) paint.clearcoat = 1;
     const lightM = new T.MeshBasicMaterial({ color: 0x220000 });
@@ -244,6 +274,9 @@ float cfWeave() { vec3 n = abs(normalize(vCfNrm)); n /= (n.x + n.y + n.z); vec3 
     const flap = new T.Group(); rw.add(flap); // the model's flap is part of the wing: kept for the aero/DRS animation hooks
     // driver's helmet in the cockpit
     const helm = new T.Mesh(P.geoms('2026').helmet, P.helmetMat(team, car.id % 2 === 0)); helm.position.set(0.12, 0.8, 0); helm.rotation.y = Math.PI; helm.castShadow = true; body.add(helm);
+    // the halo: this model has none over the driver's head, so a carbon hoop and centre pillar are added,
+    // sized so the hoop clears the helmet and the mounts land on the cockpit sides behind the driver
+    const halo = new T.Mesh(haloGeo(), X.carbon); halo.castShadow = true; body.add(halo);
     const visor = new T.Mesh(P.geoms('2026').visor, S.visor); visor.position.copy(helm.position); detail.add(visor);
     // the driver's body and steering wheel ride on the helmet, so they hide with it in the onboard view
     const D = driverGeo(), XX = xmats(), drv = new T.Group(); drv.rotation.y = Math.PI; drv.position.set(0.12, -0.8, 0); helm.add(drv);

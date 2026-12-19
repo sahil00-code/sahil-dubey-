@@ -1767,8 +1767,8 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         V.camRoll = PW.clamp(-g * 0.35, -0.05, 0.05);
         V.camLook.copy(m.root.localToWorld(tmpV2.set(10, 0.45 + (Math.random() - 0.5) * vib * 20, 0)));
       } else if (cam === 'helmet') {
-        // from the driver's helmet, just above the halo: the halo frames the cockpit, with both front tyres and the road ahead
-        const H = V.helmetCam || { x: 0.0, y: 1.19, lx: 10, ly: -0.1, fov: 80 };
+        // just behind the driver's head: the helmet low in the frame under the halo, both front tyres and the road ahead
+        const H = V.helmetCam || { x: -0.4, y: 1.21, lx: 8, ly: 0.55, fov: 76, cut: 0.4 };
         V.camera.fov = H.fov + Math.min(1, kmh / 330) * 5;
         const g = (focus.speed || 0) * (m.steer || 0) * 0.02, vib = Math.min(1, kmh / 300) * 0.003;
         const surge = PW.clamp(-(m.acc || 0) * 0.0012, -0.03, 0.04);
@@ -1833,6 +1833,8 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     V.skyMat.uniforms.cloudT.value += pDt; // the clouds drift
     PW.Atmos.flareDraw(V, rain, V.photo && V.photo.noFlare);
 
+    // helmet cam: cut away the bodywork right round the camera (the roll hoop behind the driver's head)
+    if (PW.CarModel && PW.CarModel.nearCut) PW.CarModel.nearCut.value = cam === 'helmet' && !V.photo ? ((V.helmetCam && V.helmetCam.cut) || 0.4) : 0;
     const tight = cam === 'chase' || cam === 'cockpit' || cam === 'onboard' || cam === 'helmet' || cam === 'grid';
     const scam = V.sun.shadow.camera, ext = tight ? 40 : 70;
     if (scam.right !== ext) { scam.left = scam.bottom = -ext; scam.right = scam.top = ext; scam.updateProjectionMatrix(); }
