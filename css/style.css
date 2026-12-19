@@ -1347,6 +1347,9 @@ body.photo-on .pit-go { display: none; }
 /* sector times under the gaps (Driver mode races) */
 .sec-board { display: none; align-self: flex-start; gap: 3px; flex-wrap: wrap; max-width: 300px; font: 700 11.5px/1 var(--mono, ui-monospace, monospace); }
 body.sec-on .sec-board { display: flex; }
+.race-delta { display: none; align-self: flex-start; margin-top: 3px; padding: 3px 8px; background: rgba(12, 12, 16, 0.72); font: 800 15px/1 var(--mono, ui-monospace, monospace); letter-spacing: 0.5px; }
+body.sec-on .race-delta.on { display: inline-block; }
+.race-delta.ahead { color: #3ddc84; border-bottom: 2px solid #2fd161; } .race-delta.behind { color: #ff5a5a; border-bottom: 2px solid #ff3b2a; }
 .sec-board span { padding: 3px 6px; background: rgba(12, 12, 16, 0.72); color: #c3cbd8; border-bottom: 2px solid #3a3e45; }
 .sec-board span em { font-style: normal; color: #8d93a0; margin-right: 4px; font-size: 9.5px; }
 .sec-board .p { border-bottom-color: #b06bff; color: #e6d4ff; } .sec-board .g { border-bottom-color: #2fd161; color: #c9f5d8; } .sec-board .y { border-bottom-color: #ffd23f; color: #fff1c2; }
