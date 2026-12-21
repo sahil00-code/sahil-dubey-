@@ -329,7 +329,14 @@
       for (let i = 0; i < 6; i++) { const x = Gx.rnd() * w; g.strokeStyle = `rgba(10,10,10,${0.12 + Gx.rnd() * 0.2})`; g.lineWidth = 3 + Gx.rnd() * 4; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + 30, h * 0.3, x - 30, h * 0.7, x + (Gx.rnd() - 0.5) * 60, h); g.stroke(); }
     });
     const paintM = new T.MeshStandardMaterial({ map: stripeT, roughness: 0.7, side: T.DoubleSide });
-    const turfM = new T.MeshStandardMaterial({ color: new T.Color(0x2b6e3e).convertSRGBToLinear(), normalMap: gr.normal, roughness: 0.9, envMapIntensity: 0.4, side: T.DoubleSide }); // astroturf, a deeper green than the grass
+    const turfT = Gx.tex(256, 256, (g, w, h) => { // synthetic turf: tufted fibre rows, sun-faded patches and rubber from cars running wide
+      g.fillStyle = '#2d7040'; g.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 4) { g.fillStyle = `rgba(${y % 8 ? '20,60,32' : '70,130,80'},0.18)`; g.fillRect(0, y, w, 2); }
+      for (let i = 0; i < 7000; i++) { const l = Gx.rnd(); g.fillStyle = l < 0.45 ? `rgba(18,54,28,${0.25 + Gx.rnd() * 0.3})` : l < 0.9 ? `rgba(86,150,96,${0.2 + Gx.rnd() * 0.3})` : `rgba(160,200,150,${0.15 + Gx.rnd() * 0.2})`; g.fillRect(Gx.rnd() * w, Gx.rnd() * h, 1, 1 + Gx.rnd() * 2); }
+      for (let i = 0; i < 5; i++) { const x = Gx.rnd() * w, y = Gx.rnd() * h, r = 20 + Gx.rnd() * 40, gr2 = g.createRadialGradient(x, y, 0, x, y, r); gr2.addColorStop(0, 'rgba(150,170,110,0.16)'); gr2.addColorStop(1, 'rgba(150,170,110,0)'); g.fillStyle = gr2; g.fillRect(x - r, y - r, r * 2, r * 2); }
+      for (let i = 0; i < 3; i++) { const x = Gx.rnd() * w; g.strokeStyle = `rgba(14,16,12,${0.1 + Gx.rnd() * 0.15})`; g.lineWidth = 3 + Gx.rnd() * 3; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + 24, h * 0.3, x - 24, h * 0.7, x + (Gx.rnd() - 0.5) * 50, h); g.stroke(); }
+    });
+    const turfM = new T.MeshStandardMaterial({ map: turfT, normalMap: gr.normal, roughness: 0.9, envMapIntensity: 0.4, side: T.DoubleSide }); // astroturf, a deeper green than the grass
     // mown verges: bands across the track direction, like a freshly cut circuit
     const mowT = Gx.tex(128, 64, (g, w, h) => {
       const a = new T.Color(TH.grass[0]), b = new T.Color(TH.grass[1]);
