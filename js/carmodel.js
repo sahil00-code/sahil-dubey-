@@ -109,6 +109,17 @@ float cfWeave() { vec3 n = abs(normalize(vCfNrm)); n /= (n.x + n.y + n.z); vec3 
     return m;
   };
 
+  // richer paint: the livery colours were coming out pale and chalky under the sun, so push
+  // their saturation up a little before lighting (whites and blacks are left alone)
+  const vivid = (m) => {
+    const prev = m.onBeforeCompile, prevKey = m.customProgramCacheKey ? m.customProgramCacheKey.bind(m) : () => '';
+    m.onBeforeCompile = function (sh, r) {
+      if (prev) prev.call(this, sh, r);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n  { float pwL = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)); diffuseColor.rgb = max(mix(vec3(pwL), diffuseColor.rgb, 1.28), 0.0); }');
+    };
+    m.customProgramCacheKey = () => prevKey() + '|pw-vivid';
+    return m;
+  };
   // per-role materials (paint comes from the livery painter)
   let MAT = null;
   const mats = () => MAT || (MAT = {
@@ -118,8 +129,8 @@ float cfWeave() { vec3 n = abs(normalize(vCfNrm)); n /= (n.x + n.y + n.z); vec3 
     metal: new T.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.85, roughness: 0.25 }),
     glass: new T.MeshPhysicalMaterial({ color: 0x2a4f66, metalness: 0.1, roughness: 0.05, clearcoat: 1, transparent: true, opacity: 0.7 }),
     lamp: new T.MeshBasicMaterial({ color: 0xffffff }),
-    tyre: new T.MeshStandardMaterial({ color: new T.Color(0x3a3a3e).convertSRGBToLinear(), map: tyreTex(), roughness: 0.9, envMapIntensity: 0.18 }), // black rubber hardly reflects the sky (sRGB colour, converted like the carbon)
-    rim: new T.MeshStandardMaterial({ color: 0x08090b, metalness: 0.1, roughness: 0.55, envMapIntensity: 0.2 }), // carbon wheel covers
+    tyre: new T.MeshStandardMaterial({ color: new T.Color(0x2a2a2d).convertSRGBToLinear(), map: tyreTex(), roughness: 0.8, envMapIntensity: 0.3 }), // black rubber hardly reflects the sky (sRGB colour, converted like the carbon)
+    rim: new T.MeshStandardMaterial({ color: 0x0a0b0e, metalness: 0.2, roughness: 0.32, envMapIntensity: 0.6 }), // carbon wheel covers
     side: Object.fromEntries(Object.entries(PW.COMPOUNDS).map(([k, c]) => [k, new T.MeshStandardMaterial({ color: c.color, roughness: 0.6 })])),
   });
 
@@ -289,7 +300,7 @@ float cfWeave() { vec3 n = abs(normalize(vCfNrm)); n /= (n.x + n.y + n.z); vec3 
     const num = car.num != null ? car.num : PW.NUMBERS[idx % PW.NUMBERS.length];
     const paint = M.withNearCut(PW.Gfx.grime(P.liveryMat(team, num).clone())); // clone() drops the shader patch, so add it again
     // real paint: a deep, glossy clear coat that mirrors the sky; whites kept below blow-out
-    paint.color.setScalar(0.72); paint.clearcoatRoughness = 0.035; paint.envMapIntensity = paint.clearcoat > 0 ? 0.85 : 0.35; if (paint.clearcoat > 0) paint.clearcoat = 1;
+    paint.color.setScalar(0.84); vivid(paint); paint.clearcoatRoughness = 0.03; paint.envMapIntensity = paint.clearcoat > 0 ? 0.85 : 0.35; if (paint.clearcoat > 0) paint.clearcoat = 1;
     const lightM = new T.MeshBasicMaterial({ color: 0x220000 });
     const role = (r) => (r === 'paint' ? paint : r === 'light' ? lightM : r === 'metal' ? X.carbon : X[r] || X.carbon); // suspension arms are carbon too, not polished steel
     const wingRole = (r) => (r === 'metal' ? X.carbon : role(r)); // the wing elements are bare carbon, not steel

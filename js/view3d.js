@@ -1906,7 +1906,7 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       V.post.render(V.scene, V.camera, {
         exposure: V.tod.exposure * (1 - rain * 0.15), bloom: V.todName === 'night' ? 0.9 : V.todName === 'golden' ? 0.28 : 0.3, threshold: V.todName === 'night' ? 0.9 : V.todName === 'golden' ? 2.4 : 2.3,
         vignette: cam === 'cockpit' ? 0.55 : 0.32, grain: V.quality === 'ultra' ? 0.03 : 0.015, blur,
-        sat: 1.1 - rain * 0.25, contrast: 1.06, tint: tmpC.setRGB(...V.tod.tint), ...V.postFx,
+        sat: 1.18 - rain * 0.28, contrast: 1.1, tint: tmpC.setRGB(...V.tod.tint), ...V.postFx,
       });
     } else {
       V.renderer.setRenderTarget(null);
