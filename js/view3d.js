@@ -10,7 +10,7 @@
   if (!T) return;
 
   const TOD = {
-    day:    { top: 0x2a64b8, hor: 0xc9ddef, ground: 0x46523f, sun: 0xfff1dc, sunI: 2.6, hemi: 0.55, sunDir: [0.45, 0.72, 0.3], fog: 0xbfd2e3, exposure: 0.82, tint: [1, 1, 1], night: 0, sunSize: 0.0005, cloud: 0xffffff },
+    day:    { top: 0x1c5ccc, hor: 0xaccdee, ground: 0x46523f, sun: 0xfff1dc, sunI: 2.6, hemi: 0.55, sunDir: [0.45, 0.72, 0.3], fog: 0xb3cde8, exposure: 0.82, tint: [1, 1, 1], night: 0, sunSize: 0.0005, cloud: 0xffffff },
     golden: { top: 0x27386e, hor: 0xffa35a, ground: 0x45362c, sun: 0xffa45c, sunI: 2.3, hemi: 0.42, sunDir: [-0.85, 0.17, 0.35], fog: 0xd8935f, exposure: 0.9, tint: [1.05, 0.98, 0.9], night: 0, sunSize: 0.0012, cloud: 0xffc8a0 },
     dusk: null, // twilight: built from golden + night and blended through the race (see atmos.js)
     night:  { top: 0x010206, hor: 0x060a16, ground: 0x05070a, sun: 0xc9d6ff, sunI: 0.55, hemi: 0.5, sunDir: [0.25, 0.85, -0.35], fog: 0x070b16, exposure: 1.1, tint: [0.96, 0.99, 1.06], night: 1, sunSize: 0.0003, cloud: 0x151b2a },
@@ -245,9 +245,9 @@
   float gc = texture2D(macroMap, gw2 / 11.0).r * 0.6 + texture2D(macroMap, gw2 / 3.1 + 0.37).r * 0.4;
   diffuseColor.rgb *= 0.74 + 0.5 * gc;
   float gmw = gMow * (step(0.5, fract(dot(gw2, mowDir) / 22.0)) * 2.0 - 1.0);
-  diffuseColor.rgb *= 1.0 + 0.11 * gmw;
+  diffuseColor.rgb *= 1.0 + 0.15 * gmw;
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.06, 1.04, 0.92), max(0.0, gmw) * 0.6);
-  diffuseColor.rgb *= vec3(0.82, 0.92, 0.86);`;
+  diffuseColor.rgb *= ${arid ? 'vec3(0.82, 0.92, 0.86)' : 'vec3(0.78, 0.95, 0.74)'};`; // desert sand keeps its own colour
     // the circuit's mown lawns: a soft mask round the track, where the grass carries broad mowing stripes
     const nearT = Gx.tex(512, 512, (g, w, h) => {
       const px = (x) => (x / gw + 0.5) * w, pz = (z) => (z / gh + 0.5) * h;
@@ -365,7 +365,7 @@
     });
 
     // ---- racing surface ----
-    V.trackMat = new T.MeshStandardMaterial({ map: asph.map, normalMap: asph.normal, roughnessMap: asph.rough, normalScale: new T.Vector2(0.7, 0.7), roughness: 1, side: T.DoubleSide });
+    V.trackMat = new T.MeshStandardMaterial({ map: asph.map, normalMap: asph.normal, roughnessMap: asph.rough, normalScale: new T.Vector2(0.55, 0.55), color: 0x8a8d92, roughness: 1, side: T.DoubleSide }); // a darker, cleaner charcoal tarmac
     // Real tarmac is never one flat grey. The shader works in metres along and across the road (the
     // ribbon's uv): broad lighter and darker stretches, the odd strip of fresh black repair, tar-sealed
     // cracks, and dusty, slightly paler edges where the cars don't run.
