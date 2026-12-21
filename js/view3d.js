@@ -645,8 +645,8 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
     // wall, an advertising wall at the front with a railing, and a cantilevered roof hung from tall back
     // columns by tie rods, with a sponsor fascia along its front edge.
     const seatT = Gx.tex(1024, 512, (g, w, h) => {
-      const rows = 16, rh = h / rows, plain = ['#1d1f24', '#2b3140', '#f0f0ee', '#d8d8d4', '#3c4658', '#5b6472', '#242a36', '#7d8696', '#a33a32', '#334d73'], teamC = PW.TEAMS.map((t) => t.color);
-      const skin = ['#f1c9a5', '#e0ac85', '#b9805a', '#8a5a3c', '#5e3c28'], seats = ['#2a5594', '#2a5594', '#7f8894', '#a51f2b'];
+      const rows = 16, rh = h / rows, plain = ['#1d1f24', '#2b3140', '#cfcfca', '#3c4658', '#4a5260', '#242a36', '#5e6878', '#6b3530', '#2d4466', '#3a3f47', '#1d1f24', '#454b55'], teamC = PW.TEAMS.map((t) => t.color);
+      const skin = ['#f1c9a5', '#e0ac85', '#b9805a', '#8a5a3c', '#5e3c28'], seats = ['#2a5594', '#2a5594', '#2f4a78', '#2a5594'];
       const blockFan = Array.from({ length: w / 128 + 1 }, () => (rnd() < 0.5 ? teamC[(rnd() * teamC.length) | 0] : null)); // fans of a team sit together
       for (let r = 0; r < rows; r++) {
         const y0 = r * rh, block = seats[r % 4 === 3 ? 2 : (r / 4 | 0) % 2 ? 0 : 3];
@@ -656,7 +656,7 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
         for (let x = 2; x < w; x += 9) {
           if (x % 128 < 14) continue; // aisle
           if (rnd() > 0.86) continue; // an empty seat
-          const fan = blockFan[(x / 128) | 0], sc = fan && rnd() < 0.55 ? fan : plain[(rnd() * plain.length) | 0], up = rnd() < 0.05;
+          const fan = blockFan[(x / 128) | 0], sc = fan && rnd() < 0.72 ? fan : plain[(rnd() * plain.length) | 0], up = rnd() < 0.05;
           g.fillStyle = sc; g.fillRect(x, y0 + rh * 0.3, 7, rh * 0.5);
           if (up) { g.fillRect(x - 1, y0 + rh * 0.02, 2, rh * 0.35); g.fillRect(x + 6, y0 + rh * 0.02, 2, rh * 0.35); }
           g.fillStyle = skin[(rnd() * skin.length) | 0]; g.beginPath(); g.arc(x + 3.5, y0 + rh * 0.2, 3.2, 0, 7); g.fill();
