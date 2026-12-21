@@ -918,7 +918,7 @@
         banner.textContent = { sc: 'SAFETY CAR', vsc: 'VIRTUAL SAFETY CAR', chequered: '🏁 CHEQUERED FLAG' }[fl];
       }
       const r = race.wx.rain;
-      $('hdrWeather').textContent = `${r < 0.05 ? (race.wx.w > 0.1 ? '⛅' : '☀') : r < 0.5 ? '🌦' : '⛈'} ${rainWord(r)} · track ${Math.round(race.wx.w * 100)}% wet${PW.TrackTemp ? PW.TrackTemp.label(race) : ''}${PW.TrackEvo ? PW.TrackEvo.label(race) : ''}`;
+      $('hdrWeather').textContent = `${r < 0.05 ? (race.wx.w > 0.1 ? '⛅' : '☀') : r < 0.5 ? '🌦' : '⛈'} ${rainWord(r)} · track ${Math.round(race.wx.w * 100)}% wet${PW.TrackTemp ? PW.TrackTemp.label(race) : ''}${PW.Wind && PW.Wind.label ? PW.Wind.label(race) : ''}${PW.TrackEvo ? PW.TrackEvo.label(race) : ''}`;
       $('hdrClock').textContent = fmtClock(race.t);
       const fast = race.fastest;
       $('trackMeta').innerHTML = `<b>${esc(race.def.name)}</b><br>${(race.track.L / 1000).toFixed(3)} km · ${race.track.corners.length} turns${fast ? `<br>Fastest lap <span class="purple">${fast.car.code} ${PW.fmtLap(fast.t)}</span>` : ''}`;

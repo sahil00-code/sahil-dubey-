@@ -1432,3 +1432,7 @@ body.on-flat .flat-tag { display: block; }
 
 /* helmet cam: the dashboard moves to the bottom-right corner so the driver's helmet stays in view */
 body.game.cam-helmet .hud, body.cam-helmet .hud { left: auto !important; right: 10px !important; bottom: 8px !important; top: auto !important; transform: none !important; transform-origin: right bottom !important; scale: calc(var(--hud-scale, 1) * 0.7); }
+.wd-chip { background: #c9d2dc; }
+.wd-chip i { display: inline-block; font-style: normal; font-weight: 900; margin-right: 3px; transition: transform 0.3s; }
+.wd-chip.tail { background: #ffc94a; }
+.wd-chip.head { background: #7cc4ff; }

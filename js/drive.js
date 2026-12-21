@@ -136,7 +136,7 @@
     H.boost = !classic && I.boost && c.soc > 0.02 && green; // 2024: no manual boost
     H.clip = !classic && c.soc <= 0.02;
     const ers = H.clip ? 0.8 : H.boost ? (H.ovt ? 1.22 : 1.14) : 1; // electrical share of the power
-    const vmax = 92 * kf * su.vmax * DG.vmax * (classic ? 0.985 : 1) * (H.drs ? (classic ? 1.035 : 1.03) : 1) * (H.tow ? 1.02 : 1) * (H.clip ? 0.95 : H.boost ? (H.ovt ? 1.04 : 1.025) : 1);
+    const vmax = 92 * kf * su.vmax * DG.vmax * (classic ? 0.985 : 1) * (H.drs ? (classic ? 1.035 : 1.03) : 1) * (H.tow ? 1.02 : 1) * (H.clip ? 0.95 : H.boost ? (H.ovt ? 1.04 : 1.025) : 1) * (D.vmaxFx ? D.vmaxFx(race, c, s0) : 1); // wind.js: head/tailwind
 
     // assists
     const assistCost = D.assist === 'full' ? 0.965 : D.assist === 'medium' ? 0.985 : 1; // assists are safe, not fast
