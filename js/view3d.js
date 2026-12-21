@@ -11,7 +11,7 @@
 
   const TOD = {
     day:    { top: 0x1c5ccc, hor: 0xaccdee, ground: 0x46523f, sun: 0xfff1dc, sunI: 2.6, hemi: 0.55, sunDir: [0.45, 0.72, 0.3], fog: 0xb3cde8, exposure: 0.82, tint: [1, 1, 1], night: 0, sunSize: 0.0005, cloud: 0xffffff },
-    golden: { top: 0x27386e, hor: 0xffa35a, ground: 0x45362c, sun: 0xffa45c, sunI: 2.3, hemi: 0.42, sunDir: [-0.85, 0.17, 0.35], fog: 0xd8935f, exposure: 0.9, tint: [1.05, 0.98, 0.9], night: 0, sunSize: 0.0012, cloud: 0xffc8a0 },
+    golden: { top: 0x27386e, hor: 0xffa35a, ground: 0x45362c, sun: 0xffa45c, sunI: 2.5, hemi: 0.72, sunDir: [-0.85, 0.17, 0.35], fog: 0xd8935f, exposure: 1.0, tint: [1.05, 0.98, 0.9], night: 0, sunSize: 0.0012, cloud: 0xffc8a0 },
     dusk: null, // twilight: built from golden + night and blended through the race (see atmos.js)
     night:  { top: 0x010206, hor: 0x060a16, ground: 0x05070a, sun: 0xc9d6ff, sunI: 0.55, hemi: 0.5, sunDir: [0.25, 0.85, -0.35], fog: 0x070b16, exposure: 1.1, tint: [0.96, 0.99, 1.06], night: 1, sunSize: 0.0003, cloud: 0x151b2a },
   };
@@ -365,7 +365,8 @@
     });
 
     // ---- racing surface ----
-    V.trackMat = new T.MeshStandardMaterial({ map: asph.map, normalMap: asph.normal, roughnessMap: asph.rough, normalScale: new T.Vector2(0.55, 0.55), color: 0x8a8d92, roughness: 1, side: T.DoubleSide }); // a darker, cleaner charcoal tarmac
+    V.trackMat = new T.MeshStandardMaterial({ map: asph.map, normalMap: asph.normal, roughnessMap: asph.rough, normalScale: new T.Vector2(0.55, 0.55), roughness: 1, side: T.DoubleSide });
+    V.trackBase = tod === 'golden' || tod === 'dusk' ? 1.45 : tod === 'night' ? 1 : 0.88; // clean charcoal by day; lifted under a low sun so shaded road isn't black
     // Real tarmac is never one flat grey. The shader works in metres along and across the road (the
     // ribbon's uv): broad lighter and darker stretches, the odd strip of fresh black repair, tar-sealed
     // cracks, and dusty, slightly paler edges where the cars don't run.
@@ -1325,7 +1326,9 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const side = Math.abs(k) > 1 / 400 ? -Math.sign(k) : (i % 2 ? 1 : -1);
       // floodlight towers stand every 220 m on each side at 22 m out: sit midway between two of them so
       // a tower never fills the frame right in front of the lens
-      const off = side < 0 ? 0 : 110, sc = PW.mod(Math.round((s - off - 110) / 220) * 220 + off + 110, Lm);
+      const off = side < 0 ? 0 : 110; let sc = PW.mod(Math.round((s - off - 110) / 220) * 220 + off + 110, Lm);
+      // and never right behind an orange marshal post (every 380 m from 200 m, alternating sides): it would fill half the shot
+      for (let k = 0, sm = 200; sm < Lm && k < 64; sm += 380, k++) if ((k % 2 ? 1 : -1) === side && Math.abs(PW.mod(sc - sm + Lm / 2, Lm) - Lm / 2) < 32) { sc = PW.mod(sc + 48, Lm); break; }
       const q = P(sc, side * (19.5 + rnd() * 5)); // between the catch fence and the grandstands (which start ~32 m out)
       V.spots.push({ s: sc, x: q.x, y: 5.5 + rnd() * 8 + E(sc), z: q.z });
     }
@@ -1663,9 +1666,9 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     // wet tarmac: darker and glassy, mirroring the sky and lights (puddles fill the texture)
     V.trackMat.roughness = 1 - w * 0.82;
     V.trackMat.metalness = w * 0.35;
-    V.trackMat.color.setScalar(1 - w * 0.55);
-    V.trackMat.envMapIntensity = 0.75 + w * 1.85; // dry tarmac barely mirrors the (blue) sky
-    V.trackMat.normalScale.setScalar(0.7 * (1 - w * 0.8));
+    V.trackMat.color.setScalar((V.trackBase || 1) * (1 - w * 0.55));
+    V.trackMat.envMapIntensity = (V.todName === 'golden' || V.todName === 'dusk' ? 0.4 : 0.75) + w * 1.85; // dry tarmac barely mirrors the (blue) sky; with a low sun the shaded road would turn navy
+    V.trackMat.normalScale.setScalar(0.55 * (1 - w * 0.8));
     V.updateGlints(race, w, rp);
     if (V.water) { V.water.offset.x += pDt * 0.004; V.water.offset.y += pDt * 0.002; }
     if (V.rotors) for (const r of V.rotors) r.m.rotation.z += pDt * r.w;
