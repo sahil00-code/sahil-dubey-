@@ -1522,6 +1522,7 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       else {
         target = PW.Drive ? PW.Drive.lineLat(tr, s) : 0;
         if (c.passTarget >= 0) target = m.passSide = target > 0.5 ? -3.2 : 3.2;
+        if (V.latFx && !R) target = V.latFx(race, c, s, target, m); // defend.js: a car covering the inside
         if (c.lap === 0 && race.t < 14) target = (c.grid % 2 ? 2.6 : -2.6) * Math.max(0, 1 - race.t / 9) + target * Math.min(1, race.t / 9);
       }
       const manual = (c.manual || c.remote) && c.state === 'run';
