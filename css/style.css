@@ -1436,3 +1436,6 @@ body.game.cam-helmet .hud, body.cam-helmet .hud { left: auto !important; right: 
 .wd-chip i { display: inline-block; font-style: normal; font-weight: 900; margin-right: 3px; transition: transform 0.3s; }
 .wd-chip.tail { background: #ffc94a; }
 .wd-chip.head { background: #7cc4ff; }
+.fu-chip.tight { background: #ffd23f; }
+.fu-chip.short { background: #ff8a2a; }
+.fu-chip.lift { background: #3ddc84; animation: ttHot 0.4s ease-in-out infinite alternate; }
