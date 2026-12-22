@@ -2,7 +2,7 @@
 (function (PW) {
   const KEY = 'pitwall.settings.v1', PKEY = 'pitwall.profile.v1';
   const DEFAULTS = {
-    assist: 'medium', aiLevel: 'normal', autoReplay: true, oracleAuto: true, quali: 'lap', penalties: true, tyreTemp: true, dirtyAir: true, trackEvo: true, brakeTemp: true, engineTemp: true, wind: true, teamOrders: true, aiDefend: true, fuelUse: true, damage: 'full', era: '2026', practice: false, formation: false, mirror: true, tiltSens: 22,
+    assist: 'medium', aiLevel: 'normal', autoReplay: true, oracleAuto: true, quali: 'lap', penalties: true, tyreTemp: true, dirtyAir: true, trackEvo: true, brakeTemp: true, engineTemp: true, graining: true, wind: true, teamOrders: true, aiDefend: true, fuelUse: true, damage: 'full', era: '2026', practice: false, formation: false, mirror: true, tiltSens: 22,
     control: 'auto', steer: 100, accel: 50, brake: 50,
     quality: 'high', carModel: 'real', menuBg: '3d', driveCam: 'helmet', fov: 56, motionBlur: true, lensRain: true, shake: true, racingLine: true, sparks: true, cinematic: true, sunRays: true, sharpen: true,
     master: 80, engine: 80, fx: 80, music: 60, voice: 90, comm: 85, engineerVoice: true, driverRadio: true, commentary: true, muted: false,
@@ -70,6 +70,7 @@
       tog('wind', 'Wind', 'Driver mode: a tailwind adds top speed but you brake later and slide more; a headwind costs speed but helps braking and grip.'),
       tog('brakeTemp', 'Brake temperature', 'Driver mode: stop after stop, or braking in another car\'s wake, overheats the brakes and they fade until they cool.'),
       tog('engineTemp', 'Engine temperature', 'Driver mode: sitting close behind another car starves the radiators of clean air. Run too hot and the engine cuts power until it cools.'),
+      tog('graining', 'Tyre graining', 'Driver mode: sliding on tyres that are still cold tears the rubber. You lose some front grip until it wears off in a lap or two.'),
       tog('trackEvo', 'Track evolution', 'Grip builds as the field rubbers in the racing line: street circuits start green and dusty, and rain washes the rubber away.'),
       tog('autoReplay', 'Auto replays', 'Replay big overtakes and slow stops automatically in Strategist mode.'),
       tog('oracleAuto', 'Strategy Oracle every lap', 'Simulate the race futures automatically at the end of each lap.'),
