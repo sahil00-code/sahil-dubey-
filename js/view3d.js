@@ -320,7 +320,10 @@
 
     // ---- run-off: paved strip everywhere, gravel / painted areas at corners ----
     const asph = Gx.asphalt();
-    const paveM = new T.MeshStandardMaterial({ map: asph.map, normalMap: asph.normal, roughnessMap: asph.rough, color: 0x83868b, roughness: 1, envMapIntensity: 0.35, side: T.DoubleSide });
+    const paveM = new T.MeshStandardMaterial({ map: asph.map, normalMap: asph.normal, roughnessMap: asph.rough, color: 0x87868a, roughness: 1, envMapIntensity: 0.35, side: T.DoubleSide });
+    // the sky dome's light is deep blue: in shade, and seen at a low angle, dark asphalt turned navy. Keep only a hint of the blue.
+    V.neutralShade = (sh) => sh.fragmentShader.replace('#include <aomap_fragment>', '{ float tL = dot(reflectedLight.indirectDiffuse, vec3(0.3, 0.59, 0.11)); reflectedLight.indirectDiffuse = mix(vec3(tL) * vec3(1.03, 1.0, 0.95), reflectedLight.indirectDiffuse, 0.3);\n  float tS = dot(reflectedLight.indirectSpecular, vec3(0.3, 0.59, 0.11)); reflectedLight.indirectSpecular = mix(vec3(tS), reflectedLight.indirectSpecular, 0.5); }\n#include <aomap_fragment>');
+    paveM.onBeforeCompile = (sh) => { sh.fragmentShader = V.neutralShade(sh); };
     ribbon(0, Lm, 6, 8.6, 10.4, 0.03, 0.03, paveM, 14); ribbon(0, Lm, 6, -10.4, -8.6, 0.03, 0.03, paveM, 14);
     const gravelM = new T.MeshStandardMaterial({ map: Gx.gravel(), roughness: 1, side: T.DoubleSide, envMapIntensity: 0.4 });
     const stripeT = Gx.tex(256, 256, (g, w, h) => { // painted run-off, weathered, dusty and streaked with rubber from cars running wide
@@ -366,7 +369,8 @@
 
     // ---- racing surface ----
     V.trackMat = new T.MeshStandardMaterial({ map: asph.map, normalMap: asph.normal, roughnessMap: asph.rough, normalScale: new T.Vector2(0.55, 0.55), roughness: 1, side: T.DoubleSide });
-    V.trackBase = tod === 'golden' || tod === 'dusk' ? 1.45 : tod === 'night' ? 1 : 0.88; // clean charcoal by day; lifted under a low sun so shaded road isn't black
+    V.trackBase = tod === 'golden' || tod === 'dusk' ? 1.45 : tod === 'night' ? 1 : 1.02; // clean charcoal by day; lifted under a low sun so shaded road isn't black
+    V.trackTint = tod === 'day' ? [1.08, 1.0, 0.84] : [1, 1, 1]; // the blue skylight and the grade's saturation turned dark tarmac navy: warm it back to grey
     // Real tarmac is never one flat grey. The shader works in metres along and across the road (the
     // ribbon's uv): broad lighter and darker stretches, the odd strip of fresh black repair, tar-sealed
     // cracks, and dusty, slightly paler edges where the cars don't run.
@@ -384,9 +388,10 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
   float tCrack = 1.0 - smoothstep(0.0, 0.006, abs(texture2D(trkMacro, tp / vec2(11.0, 8.0) + 0.61).r - 0.55));
   tCrack *= step(0.66, texture2D(trkMacro, tp / vec2(90.0, 37.0) + 0.21).r) * (1.0 - tPatch);
   float tEdge = smoothstep(4.6, 7.0, abs(tp.y));
-  diffuseColor.rgb *= (0.8 + 0.34 * tMac + 0.14 * (tMac2 - 0.5)) * mix(1.0, 0.56, tPatch) * mix(1.0, 0.62, tCrack);
+  diffuseColor.rgb *= (0.8 + 0.34 * tMac + 0.14 * (tMac2 - 0.5)) * mix(1.0, 0.78, tPatch) * mix(1.0, 0.62, tCrack);
   diffuseColor.rgb *= mix(vec3(1.02, 1.0, 0.96), vec3(1.2, 1.15, 1.05), tEdge * 0.75);`)
         .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor *= mix(1.0, 0.8, max(tPatch, tCrack));');
+      sh.fragmentShader = V.neutralShade(sh);
     };
     ribbon(0, Lm, 3, -7.2, 7.2, 0.05, 0.05, V.trackMat, 14);
     // banked bends: an embankment from the outside barrier back down to the ground
@@ -1667,8 +1672,8 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     // wet tarmac: darker and glassy, mirroring the sky and lights (puddles fill the texture)
     V.trackMat.roughness = 1 - w * 0.62; // a film of water, not a mirror: under a grey sky a glassy road read as white concrete
     V.trackMat.metalness = w * 0.12;
-    V.trackMat.color.setScalar((V.trackBase || 1) * (1 - w * 0.62)); // water darkens tarmac a lot
-    V.trackMat.envMapIntensity = (V.todName === 'golden' || V.todName === 'dusk' ? 0.4 : 0.75) + w * 0.4; // dry tarmac barely mirrors the (blue) sky; with a low sun the shaded road would turn navy
+    { const k = (V.trackBase || 1) * (1 - w * 0.62), tt = V.trackTint || [1, 1, 1], d = 1 - w; V.trackMat.color.setRGB(k * (1 + (tt[0] - 1) * d), k * (1 + (tt[1] - 1) * d), k * (1 + (tt[2] - 1) * d)); } // water darkens tarmac a lot; dry, it is warm grey
+    V.trackMat.envMapIntensity = (V.todName === 'golden' || V.todName === 'dusk' ? 0.4 : V.todName === 'night' ? 0.75 : 0.32) + w * 0.4; // dry tarmac barely mirrors the (blue) sky; with a low sun the shaded road would turn navy
     V.trackMat.normalScale.setScalar(0.55 * (1 - w * 0.8));
     V.updateGlints(race, w, rp);
     if (V.water) { V.water.offset.x += pDt * 0.004; V.water.offset.y += pDt * 0.002; }

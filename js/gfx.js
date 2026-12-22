@@ -288,10 +288,10 @@
             c += (texture2D(tB1, uv).rgb * 0.55 + texture2D(tB2, uv).rgb * 0.9) * bloom;
             if (rays > 0.001) c += texture2D(tRay, uv).rgb * rayCol * rays;
             c = aces(c * exposure);
-            if (grade > 0.001) { // cinematic grade: cool teal shadows, warm highlights, crushed blacks, gentle S-curve
+            if (grade > 0.001) { // cinematic grade: a hint of cool in the shade, warm highlights, firm blacks, gentle S-curve (strong teal turned dark asphalt navy)
               float g0 = dot(c, vec3(0.2126, 0.7152, 0.0722)), sh = (1.0 - g0) * (1.0 - g0) * smoothstep(0.0, 0.1, g0), hi = g0 * g0; // the teal fades out towards black, so a night sky stays black
-              c += (vec3(-0.035, 0.005, 0.045) * sh + vec3(0.05 + warm * 0.06, 0.018 + warm * 0.02, -0.04 - warm * 0.03) * hi) * grade;
-              c = mix(c, smoothstep(vec3(0.035), vec3(1.0), c), 0.45 * grade);
+              c += (vec3(-0.01, 0.002, 0.014) * sh + vec3(0.05 + warm * 0.06, 0.018 + warm * 0.02, -0.04 - warm * 0.03) * hi) * grade;
+              c = mix(c, smoothstep(vec3(0.02), vec3(1.0), c), 0.3 * grade);
               c = max(c, 0.0);
             }
             float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
