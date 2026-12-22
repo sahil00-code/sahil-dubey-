@@ -1665,10 +1665,10 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     V.sun.intensity = V.tod.sunI * (1 - rain * 0.7);
     V.hemi.intensity = V.tod.hemi * (1 + rain * 0.3);
     // wet tarmac: darker and glassy, mirroring the sky and lights (puddles fill the texture)
-    V.trackMat.roughness = 1 - w * 0.82;
-    V.trackMat.metalness = w * 0.35;
-    V.trackMat.color.setScalar((V.trackBase || 1) * (1 - w * 0.55));
-    V.trackMat.envMapIntensity = (V.todName === 'golden' || V.todName === 'dusk' ? 0.4 : 0.75) + w * 1.85; // dry tarmac barely mirrors the (blue) sky; with a low sun the shaded road would turn navy
+    V.trackMat.roughness = 1 - w * 0.62; // a film of water, not a mirror: under a grey sky a glassy road read as white concrete
+    V.trackMat.metalness = w * 0.12;
+    V.trackMat.color.setScalar((V.trackBase || 1) * (1 - w * 0.62)); // water darkens tarmac a lot
+    V.trackMat.envMapIntensity = (V.todName === 'golden' || V.todName === 'dusk' ? 0.4 : 0.75) + w * 0.4; // dry tarmac barely mirrors the (blue) sky; with a low sun the shaded road would turn navy
     V.trackMat.normalScale.setScalar(0.55 * (1 - w * 0.8));
     V.updateGlints(race, w, rp);
     if (V.water) { V.water.offset.x += pDt * 0.004; V.water.offset.y += pDt * 0.002; }
