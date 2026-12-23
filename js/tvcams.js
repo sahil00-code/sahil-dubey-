@@ -12,7 +12,7 @@
 
   // tall, solid things only: see-through fences, the ground, the sky and the terrain don't block a shot
   TV.collect = function () {
-    const boxes = [], spheres = [], cars = new Set();
+    const boxes = [], spheres = [], fence = [], cars = new Set();
     if (V.cars) for (const m of V.cars.values()) if (m.root) cars.add(m.root);
     const under = (o) => { for (let q = o; q; q = q.parent) if (cars.has(q)) return true; return false; };
     const bb = new T.Box3(), sz = new T.Vector3(), mtx = new T.Matrix4(), c = new T.Vector3(), sc = new T.Vector3(), qq = new T.Quaternion();
@@ -20,6 +20,12 @@
     V.scene.traverse((o) => {
       if (!o.isMesh || !o.visible || !o.geometry || !o.geometry.attributes.position) return;
       const m = [].concat(o.material)[0];
+      if (m && m.transparent && m.alphaTest > 0 && !o.isInstancedMesh && !under(o)) { // a see-through catch fence: right in front of the lens it fills the shot
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        bb.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld); bb.getSize(sz);
+        if (sz.y > 1 && sz.y < 6) { const pa = o.geometry.attributes.position; for (let i = 0; i < pa.count; i++) { c.fromBufferAttribute(pa, i).applyMatrix4(o.matrixWorld); fence.push({ x: c.x, y: c.y, z: c.z }); } }
+        return;
+      }
       if (!m || m.transparent || m.isShaderMaterial || m.isPointsMaterial || under(o)) return;
       const g = o.geometry;
       if (!g.boundingBox) g.computeBoundingBox();
@@ -44,11 +50,14 @@
     const key = (i, j) => i * 73856093 ^ j * 19349663;
     for (const b of boxes) for (let i = Math.floor(b.a.x / C); i <= Math.floor(b.b.x / C); i++) for (let j = Math.floor(b.a.z / C); j <= Math.floor(b.b.z / C); j++) put(key(i, j), b);
     for (const s of spheres) for (let i = Math.floor((s.x - s.r) / C); i <= Math.floor((s.x + s.r) / C); i++) for (let j = Math.floor((s.z - s.r) / C); j <= Math.floor((s.z + s.r) / C); j++) put(key(i, j), s);
+    const fg = new Map(); // fence points, 10 m cells; keep the highest point per cell spot
+    for (const f of fence) { const k = key(Math.floor(f.x / 10), Math.floor(f.z / 10)); let l = fg.get(k); if (!l) fg.set(k, (l = [])); l.push(f); }
+    TV.fence = fg; TV.nFence = fence.length;
     TV.grid = grid; TV.key = key; TV.nBoxes = boxes.length; TV.nSpheres = spheres.length;
   };
 
   let stamp = 0;
-  // is the segment from A to B blocked? (the last few metres at the car end are ignored: kerbs, barriers)
+    // is the segment from A to B blocked? (the last few metres at the car end are ignored: kerbs, barriers)
   TV.blocked = function (ax, ay, az, bx, by, bz) {
     const dx = bx - ax, dy = by - ay, dz = bz - az, len = Math.hypot(dx, dy, dz), C = TV.CELL, t1 = 1 - Math.min(0.5, 6 / len);
     const n = Math.ceil(len / (C * 0.5)); stamp++;
@@ -97,22 +106,33 @@
     for (const sp of V.spots) {
       const s0 = sp.s, h0 = sp.y - V.E(s0), q0 = V.P(s0, 0);
       const side0 = Math.sign((sp.x - q0.x) * q0.nx + (sp.z - q0.z) * q0.nz) || 1;
-      const sc0 = TV.score(sp.x, sp.y, sp.z, sp.s); before.push(sc0);
+      const sc0 = TV.score(sp.x, sp.y, sp.z, sp.s) - (TV.nearFence(sp.x, sp.y, sp.z) ? 0.5 : 0); before.push(sc0);
       if (sc0 >= 0.9) { after.push(sc0); continue; }
       let best = { sc: sc0 + 0.06, x: sp.x, y: sp.y, z: sp.z, s: sp.s }; // a move has to be clearly better
       for (const ds of [0, -25, 25, -50, 50, -80]) for (const side of [side0, -side0]) for (const lat of [20, 24, 29]) for (const hh of [h0, 9, 13, 17]) {
         const s = PW.mod(s0 + ds, L), q = V.P(s, side * lat), y = V.E(s, side * lat) + hh;
-        if (TV.inside(q.x, y, q.z)) continue;
+        if (TV.inside(q.x, y, q.z) || TV.nearFence(q.x, y, q.z)) continue;
         const pen = (ds ? 0.015 : 0) + (side !== side0 ? 0.03 : 0) + (hh > 14 ? 0.02 : 0); // stay close to the original if it's nearly as good
         const sc = TV.score(q.x, y, q.z, s) - pen;
         if (sc > best.sc) best = { sc, x: q.x, y, z: q.z, s };
         if (best.sc > 0.97) break;
       }
       Object.assign(sp, { x: best.x, y: best.y, z: best.z, s: best.s });
-      after.push(TV.score(sp.x, sp.y, sp.z, sp.s));
+      after.push(TV.score(sp.x, sp.y, sp.z, sp.s) - (TV.nearFence(sp.x, sp.y, sp.z) ? 0.5 : 0));
     }
     const avg = (a) => a.reduce((p, v) => p + v, 0) / Math.max(1, a.length);
     TV.stats = { before: avg(before), after: avg(after), worstBefore: Math.min(...before), worstAfter: Math.min(...after), n: V.spots.length };
+  };
+
+  // a camera close behind a catch fence films through the mesh, unless it's well above it
+  TV.nearFence = function (x, y, z) {
+    if (!TV.fence) return false;
+    const i0 = Math.floor(x / 10), j0 = Math.floor(z / 10);
+    for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++) {
+      const l = TV.fence.get(TV.key(i, j)); if (!l) continue;
+      for (const f of l) if (Math.hypot(f.x - x, f.z - z) < 7 && y < f.y + 1.5) return true;
+    }
+    return false;
   };
 
   TV.inside = function (x, y, z) {

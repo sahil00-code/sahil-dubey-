@@ -1781,7 +1781,8 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         const g = (focus.speed || 0) * (m.steer || 0) * 0.02, vib = Math.min(1, kmh / 300) * 0.004;
         // the driver's head is pushed by g-forces: sideways in corners, forward under braking, back on throttle
         const surge = PW.clamp(-(m.acc || 0) * 0.0018, -0.035, 0.05);
-        V.camPos.copy(m.root.localToWorld(tmpV2.set(0.2 + surge, 0.86 - Math.abs(surge) * 0.4, PW.clamp(-g * 1.4, -0.09, 0.09))));
+        const K = V.cockpitCam || { x: 0.12, y: 0.99 }; // eyes level with the cockpit rim: lower, its white sides filled half the screen
+        V.camPos.copy(m.root.localToWorld(tmpV2.set(K.x + surge, K.y - Math.abs(surge) * 0.4, PW.clamp(-g * 1.4, -0.09, 0.09))));
         V.camRoll = PW.clamp(-g * 0.35, -0.05, 0.05);
         V.camLook.copy(m.root.localToWorld(tmpV2.set(10, 0.45 + (Math.random() - 0.5) * vib * 20, 0)));
       } else if (cam === 'helmet') {
