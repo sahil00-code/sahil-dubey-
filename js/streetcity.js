@@ -41,10 +41,24 @@ float scH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); 
   vec2 cel = vec2(fu / 3.2, fv / 3.8), wid = floor(cel), wf = fract(cel);
   float win = step(0.06, wf.x) * step(wf.x, 0.94) * step(0.14, wf.y) * step(wf.y, 0.92);
   float style = floor(vSeed * 3.0);            // 0 blue glass, 1 silver glass, 2 dark glass
+#ifdef PW_CLEAN
+  // clean look: bright painted walls (cream, sand, coral, mint, pale grey, white) with light sky-blue glass
+  float hue = floor(vSeed * 6.0);
+  vec3 bandC = hue < 0.5 ? vec3(0.9, 0.82, 0.66) : hue < 1.5 ? vec3(0.86, 0.62, 0.36) : hue < 2.5 ? vec3(0.88, 0.48, 0.38)
+             : hue < 3.5 ? vec3(0.42, 0.74, 0.7) : hue < 4.5 ? vec3(0.72, 0.76, 0.82) : vec3(0.94, 0.93, 0.9);
+  vec3 glassC = style < 0.5 ? vec3(0.2, 0.36, 0.55) : style < 1.5 ? vec3(0.3, 0.45, 0.6) : vec3(0.16, 0.28, 0.44);
+  win *= step(0.2, wf.x) * step(wf.x, 0.8) + step(1.5, style); // punched windows on most, ribbon glazing on a few
+  win = min(win, 1.0);
+#else
   vec3 glassC = style < 0.5 ? vec3(0.16, 0.27, 0.4) : style < 1.5 ? vec3(0.42, 0.47, 0.52) : vec3(0.1, 0.12, 0.15);
   vec3 bandC = vec3(0.55, 0.57, 0.6);
+#endif
   vec3 dayC = mix(bandC, glassC * (0.85 + 0.3 * scH(wid + vSeed)), win);
+#ifdef PW_CLEAN
+  diffuseColor.rgb *= mix(mix(dayC, mix(bandC, glassC, 0.35), smoothstep(140.0, 420.0, length(vViewPosition))), vec3(0.72, 0.73, 0.75), roof);
+#else
   diffuseColor.rgb *= mix(mix(dayC, glassC * 0.9 + bandC * 0.1, smoothstep(140.0, 420.0, length(vViewPosition))), vec3(0.2, 0.21, 0.23), roof);
+#endif
   // night: whole office floors on or off, plus scattered windows
   float floorOn = step(0.58, scH(vec2(wid.y, vSeed * 91.0)));
   float one = scH(wid * 1.37 + vSeed * 17.0);
@@ -116,9 +130,12 @@ float scH(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); 
 
     // ---- towers ----
     const uLit = { value: lit ? (V.todName === 'night' ? 1.0 : 0.6) : 0 };
-    const mat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22, metalness: 0.5, envMapIntensity: 0.75, emissive: 0xffffff });
-    mat.onBeforeCompile = towerShader(uLit);
-    mat.customProgramCacheKey = () => 'pw-street-tower';
+    const clean = !PW.Settings || PW.Settings.get('cleanLook') !== false;
+    const mat = clean ? new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, metalness: 0.05, envMapIntensity: 0.35, emissive: 0xffffff })
+      : new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.22, metalness: 0.5, envMapIntensity: 0.75, emissive: 0xffffff });
+    const tsh = towerShader(uLit);
+    mat.onBeforeCompile = clean ? (sh) => { tsh(sh); sh.fragmentShader = '#define PW_CLEAN\n' + sh.fragmentShader; } : tsh;
+    mat.customProgramCacheKey = () => 'pw-street-tower' + clean;
     const MAX = cheap ? 70 : 150, towers = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), mat, MAX + 40);
     towers.count = 0; towers.frustumCulled = false; towers.castShadow = false; towers.receiveShadow = false;
     const placed = [], step = cheap ? 60 : 38; let lastCrown = 0;

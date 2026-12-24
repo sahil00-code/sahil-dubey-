@@ -1037,7 +1037,10 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         m.onBeforeCompile = bShader;
         const im = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), m, 200); im.count = 0; return im;
       });
-      city[0].material.metalness = 0.5; city[0].material.roughness = 0.15; // the glass towers mirror the sky
+      if (V.cleanShapes) { // clean look: matt, pale facades rather than dark mirrors
+        city.forEach((im) => { im.material.envMapIntensity = 0.35; im.material.metalness = 0.05; im.material.color.setScalar(1.15); });
+        city[0].material.roughness = 0.35;
+      } else { city[0].material.metalness = 0.5; city[0].material.roughness = 0.15; } // the glass towers mirror the sky
       const plant = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshStandardMaterial({ color: 0x7d838a, roughness: 0.7, metalness: 0.3 }), 300); plant.count = 0;
       const putB = (im, x, y, z, sx, sy, sz, c) => { m4.compose(v3.set(x, y, z), qn.identity(), s3.set(sx, sy, sz)); im.setMatrixAt(im.count, m4); im.setColorAt(im.count, c); im.count++; };
       let made = 0;
