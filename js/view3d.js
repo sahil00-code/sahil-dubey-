@@ -1202,6 +1202,22 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           }
         }
         fl.count = ft.count = fn; scene.add(fl, ft); if (fl2) { fl2.count = fn; scene.add(fl2); }
+        // clean look: a soft shadow on the grass under every tree, pushed away from the sun, so the trees
+        // stand on the ground instead of floating over it (their real shadows are skipped for speed)
+        if (CLEAN && !night) {
+          const sd = V.sunDir || new T.Vector3(0.45, 0.72, 0.3), sl = Math.max(0.25, sd.y), ox = -sd.x / sl, oz = -sd.z / sl, ol = Math.min(1.6, Math.hypot(ox, oz));
+          const ux = ol > 0 ? ox / Math.hypot(ox, oz) * ol : 0, uz = ol > 0 ? oz / Math.hypot(ox, oz) * ol : 0;
+          const srcs = [[tl, n, 4.6], [fl, fn, 4.4]], N = n + fn;
+          const shM = new T.MeshBasicMaterial({ map: Gx.soft('rgba(10,30,5,0.58)', 'rgba(10,30,5,0)'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40, fog: true }); // lifted 0.4 m: far out, the depth buffer can't tell a few cm from the grass
+          const shI = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), shM, Math.max(1, N)); let si = 0;
+          const pv = new T.Vector3(), sq = new T.Quaternion(), ss = new T.Vector3();
+          for (const [im, cnt, r] of srcs) for (let i = 0; i < cnt; i++) {
+            im.getMatrixAt(i, m4); m4.decompose(pv, sq, ss);
+            const R = r * ss.x * 2, lift = pv.y * 0.35; // taller trees throw their shadow further
+            m4.compose(v3.set(pv.x + ux * lift, 0.4, pv.z + uz * lift), qn.identity(), s3.set(R * (1 + ol * 0.25), 1, R)); shI.setMatrixAt(si++, m4);
+          }
+          shI.count = si; shI.renderOrder = -1; shI.frustumCulled = false; scene.add(shI);
+        }
         // poplars and cypresses: tall, narrow trees in rows along field edges and in the woods
         if (!pine) {
           const PN = lowQ ? 200 : 500, pg = (CLEAN ? new T.IcosahedronGeometry(1, 1) : lumpy(new T.IcosahedronGeometry(1, 1), 0.12)).scale(2.1, 9, 2.1);

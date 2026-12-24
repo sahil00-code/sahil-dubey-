@@ -110,14 +110,14 @@
     const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, envMapIntensity: 0.35, flatShading: !!V.cleanShapes }); // clean look: faceted crowns
     const trees = new T.InstancedMesh(pine ? geoPine : geoRound, mat, pts.length || 1);
     const shade = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
-      new T.MeshBasicMaterial({ map: PW.Gfx.soft('rgba(0,0,0,0.42)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), pts.length || 1);
+      new T.MeshBasicMaterial({ map: PW.Gfx.soft(V.cleanShapes ? 'rgba(10,30,5,0.58)' : 'rgba(0,0,0,0.42)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40 }), pts.length || 1); // 0.4 m up: lower, the mown verges and lawn layers hid it
     const leaf = TH.leaf.filter((c) => { col.set(c); return col.g >= col.r * 0.9 || TH.trees === 'cherry'; });
     pts.forEach(([x, z, n], i) => {
       const sc = (0.75 + rnd() * 0.55) * (0.9 + (n - 0.5) * 0.8), hs = sc * (0.85 + rnd() * 0.35);
       m4.compose(v3.set(x, 0, z), qn.setFromAxisAngle(up, rnd() * 6.283), s3.set(sc, hs, sc)); trees.setMatrixAt(i, m4);
       const c = col.set(leaf[(rnd() * leaf.length) | 0] || 0x3f7a33); c.lerp(c.clone().convertSRGBToLinear(), 0.7).offsetHSL((rnd() - 0.5) * 0.03, 0, (rnd() - 0.5) * 0.06);
       trees.setColorAt(i, c);
-      const r = (pine ? 7.5 : 9.5) * sc; m4.compose(v3.set(x + 0.8, 0.06, z + 0.6), qn.identity(), s3.set(r, 1, r)); shade.setMatrixAt(i, m4);
+      const r = (pine ? 7.5 : 9.5) * sc; m4.compose(v3.set(x + 0.8, 0.4, z + 0.6), qn.identity(), s3.set(r, 1, r)); shade.setMatrixAt(i, m4);
     });
     trees.count = shade.count = pts.length;
     trees.instanceMatrix.needsUpdate = true; if (trees.instanceColor) trees.instanceColor.needsUpdate = true; shade.instanceMatrix.needsUpdate = true;
