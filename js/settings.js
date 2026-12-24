@@ -4,7 +4,7 @@
   const DEFAULTS = {
     assist: 'medium', aiLevel: 'normal', autoReplay: true, oracleAuto: true, quali: 'lap', penalties: true, tyreTemp: true, dirtyAir: true, trackEvo: true, brakeTemp: true, engineTemp: true, graining: true, wind: true, teamOrders: true, aiDefend: true, fuelUse: true, damage: 'full', era: '2026', practice: false, formation: false, mirror: true, tiltSens: 22,
     control: 'auto', steer: 100, accel: 50, brake: 50,
-    quality: 'high', carModel: 'real', menuBg: '3d', driveCam: 'helmet', fov: 56, motionBlur: true, lensRain: true, shake: true, racingLine: true, sparks: true, cinematic: true, sunRays: true, sharpen: true,
+    quality: 'high', carModel: 'real', menuBg: '3d', driveCam: 'helmet', fov: 56, motionBlur: true, lensRain: true, shake: true, racingLine: true, sparks: true, cinematic: true, cleanLook: true, sunRays: true, sharpen: true,
     master: 80, engine: 80, fx: 80, music: 60, voice: 90, comm: 85, engineerVoice: true, driverRadio: true, commentary: true, muted: false,
     units: 'kmh', hudScale: 100, minimap: true, tower: true, radioBubbles: true,
   };
@@ -90,6 +90,7 @@
       seg('menuBg', 'Main menu background', [['3d', 'Live 3D garage'], ['art', 'Key art']], 'Key art shows a cinematic picture behind the menu and is lighter on phones.'),
       sl('fov', 'Chase camera field of view', 40, 80, 'Wider shows more of the track; narrower feels closer to the car.', '°'),
       tog('motionBlur', 'Speed blur', 'Radial blur on the onboard and chase cameras at high speed.'),
+      tog('cleanLook', 'Clean bright look', 'Bright sun, soft neutral shade, clean solid colours and a crisp picture with no film grain. Off brings back the older, grittier film look.'),
       tog('cinematic', 'Cinematic colour grade', 'Film-style colours: teal shadows, warm highlights, deep blacks and richer sunsets.'),
       tog('sparks', 'Spark showers', 'Sparks from the cars\' skid blocks on the straights, over kerbs and under braking.'),
       tog('sunRays', 'Sun rays', 'Light shafts streaming from the sun through trees and grandstands (High and Ultra).'),
