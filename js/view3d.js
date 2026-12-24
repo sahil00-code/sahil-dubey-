@@ -1835,8 +1835,9 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         V.camLook.copy(p).addScaledVector(fw, 30).setY(p.y + 0.9 + (Math.random() - 0.5) * sh * 4);
       } else if (cam === 'heli') {
         V.heliA += dtReal * 0.12;
+        if (PW.TvCams && PW.TvCams.heliFix) PW.TvCams.heliFix(p, dtReal); // swings round or climbs when a tower or a roof is in the way
         V.camera.fov += (34 - V.camera.fov) * ease(2);
-        V.camPos.lerp(tmpV2.set(p.x + Math.cos(V.heliA) * 85, 60, p.z + Math.sin(V.heliA) * 85), ease(2.5));
+        V.camPos.lerp(tmpV2.set(p.x + Math.cos(V.heliA) * 85, p.y + (V.heliH || 60), p.z + Math.sin(V.heliA) * 85), ease(2.5));
         V.camLook.lerp(p.clone().setY(p.y + 1), ease(6));
       } else if (cam === 'pitcam') {
         // fixed broadcast camera at the front corner of the team's box

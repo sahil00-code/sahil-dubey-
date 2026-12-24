@@ -30,6 +30,15 @@
       const g = o.geometry;
       if (!g.boundingBox) g.computeBoundingBox();
       if (!g.boundingSphere) g.computeBoundingSphere();
+      if (o.isInstancedMesh && g.type === 'BoxGeometry') { // city towers and other blocks: each instance as its own box
+        for (let i = 0; i < o.count; i++) {
+          o.getMatrixAt(i, mtx); mtx.premultiply(o.matrixWorld);
+          bb.copy(g.boundingBox).applyMatrix4(mtx); bb.getSize(sz);
+          if (sz.y < 1.4 || bb.max.y < 1.6 || sz.x > 150 || sz.z > 150) continue;
+          boxes.push({ a: bb.min.clone(), b: bb.max.clone() });
+        }
+        return;
+      }
       if (o.isInstancedMesh) {
         const bs = g.boundingSphere;
         for (let i = 0; i < o.count; i++) {
@@ -142,6 +151,48 @@
       else if (x > o.a.x - 1 && x < o.b.x + 1 && y > o.a.y - 1 && y < o.b.y + 1 && z > o.a.z - 1 && z < o.b.z + 1) return true;
     }
     return false;
+  };
+
+  // the helicopter circles the car 85 m out at 60 m. When a tower, a grandstand roof or a tree is between
+  // it and the car, it swings round to the nearest clear angle, climbing if it has to; once the way is
+  // clear at the normal height again it drops back down
+  let heliT = 0;
+  TV.heliFix = function (p, dt) {
+    if (!TV.grid) return;
+    if (V.heliH == null) V.heliH = 60;
+    const tgt = V.heliTgt;
+    if (tgt) {
+      const d = Math.atan2(Math.sin(tgt.a - V.heliA), Math.cos(tgt.a - V.heliA)), st = Math.sign(d) * Math.min(Math.abs(d), dt * 0.6);
+      V.heliA += st; V.heliH += (tgt.h - V.heliH) * Math.min(1, dt * 0.9);
+      if (Math.abs(d) < 0.01 && Math.abs(tgt.h - V.heliH) < 0.5) V.heliTgt = null;
+    }
+    if ((heliT -= dt) > 0) return; heliT = 0.2;
+    const clear = (a, h) => { // the car and the ground just ahead of and behind it
+      const cx = p.x + Math.cos(a) * 85, cy = p.y + h, cz = p.z + Math.sin(a) * 85;
+      return !TV.blocked(cx, cy, cz, p.x, p.y + 0.5, p.z) && !TV.blocked(cx, cy, cz, p.x - Math.sin(a) * 14, p.y + 0.5, p.z + Math.cos(a) * 14)
+        && !TV.blocked(cx, cy, cz, p.x + Math.sin(a) * 14, p.y + 0.5, p.z - Math.cos(a) * 14)
+        && nearOk(cx, cy, cz, p.x + Math.cos(a) * 40, p.y + 0.5, p.z + Math.sin(a) * 40); // the lower part of the frame, between car and helicopter
+    };
+    const covered = (x, z) => { // under a roof or inside a building footprint
+      const l = TV.grid.get(TV.key(Math.floor(x / TV.CELL), Math.floor(z / TV.CELL))); if (!l) return false;
+      for (const o of l) if (!o.r && x > o.a.x && x < o.b.x && z > o.a.z && z < o.b.z) return true;
+      return false;
+    };
+    const nearOk = (cx, cy, cz, gx, gy, gz) => covered(gx, gz) || !TV.blocked(cx, cy, cz, gx, gy, gz); // ground under a stand can't be seen from anywhere
+    const a0 = tgt ? tgt.a : V.heliA, h0 = tgt ? tgt.h : V.heliH;
+    if (clear(a0, h0)) { if (!tgt && h0 > 60.5 && clear(a0, 60)) V.heliTgt = { a: a0, h: 60 }; return; }
+    // look ahead too: aim for an angle that stays clear for a while, not one about to close up
+    for (const h of [60, 90, 125]) for (let k = 1; k <= 10; k++) for (const sg of [1, -1]) {
+      const a = a0 + sg * k * 0.18;
+      if (clear(a, h)) { V.heliTgt = { a, h }; return; }
+    }
+    const carOnly = (a, h) => !TV.blocked(p.x + Math.cos(a) * 85, p.y + h, p.z + Math.sin(a) * 85, p.x, p.y + 0.5, p.z);
+    if (carOnly(a0, h0)) return; // the full check is fussy among palms and lamp posts: the car in view will do
+    for (const h of [60, 90, 125]) for (let k = 1; k <= 10; k++) for (const sg of [1, -1]) {
+      const a = a0 + sg * k * 0.18;
+      if (carOnly(a, h)) { V.heliTgt = { a, h }; return; }
+    }
+    V.heliTgt = { a: a0, h: 160 }; // nothing clear nearby: straight up over the rooftops
   };
 
   const baseBuild = V.build;
