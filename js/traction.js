@@ -49,11 +49,30 @@
     return thr * (1 - TR.LOSS * c.spin);
   };
 
+  // wet starts: the AI fight wheelspin off the line too. On a wet grid every AI launch is a
+  // little slower and some drivers bog down badly, so a good getaway can gain places
+  TR.wetStart = function (race) {
+    const w = (race.wx && race.wx.w) || 0;
+    race.wetStartDone = true;
+    if (!TR.on() || w < 0.15 || race.cfg.mode !== 'drive') return 0;
+    const rnd = Math.random; // not the race's own generator, so nothing else in the race shifts
+    let bog = 0;
+    for (const c of race.cars) {
+      if (c === race.player || c.launch == null) continue;
+      const k = rnd();
+      c.launch *= 1 + w * (0.08 + 0.55 * k * k * k); // most a touch slower, a few much slower
+      if (k > 0.8) bog++;
+    }
+    TR.bogged = bog;
+    return bog;
+  };
+
   // WHEELSPIN tag by the gaps (on while the rears are spinning)
   const baseFrame = UI.frame;
   UI.frame = function (dt) {
     const out = baseFrame.apply(this, arguments);
     const race = this.race, H = D.hud || {};
+    if (race && !race.wetStartDone && race.t < 1) TR.wetStart(race);
     let el = document.getElementById('hudSpin');
     if (!el) {
       const at = document.getElementById('hudET') || document.getElementById('hudTT');

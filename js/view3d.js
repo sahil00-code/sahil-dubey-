@@ -1657,6 +1657,13 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           const [x, z] = toW(1.8, rnd() < 0.5 ? 0.84 : -0.84);
           V.smoke.emit(x, ey + 0.3, z, -cy * 6, 0.8, -sy * 6, 1.2, 0.6, 3.5, 0.45, 0.9, 0.9, 0.92, 0.96, -0.4);
         }
+        if (c.manual && manual && (c.spin || 0) > 0.2 && rnd() < 0.35 + 0.6 * c.spin) { // wheelspin (traction.js): smoke off both rear tyres
+          const w2 = (race.wx && race.wx.w) || 0, k = c.spin * (1 - 0.6 * w2); // in the wet it's spray, not smoke
+          for (const side of [0.82, -0.82]) {
+            const [x, z] = toW(-1.75, side);
+            V.smoke.emit(x, ey + 0.35, z, -cy * (3 + v * 0.15) + (rnd() - 0.5) * 2, 0.6 + rnd() * 0.8, -sy * (3 + v * 0.15) + (rnd() - 0.5) * 2, 1.0 + rnd() * 0.5, 0.9, 3.8, 0.25 + 0.3 * k, 0.9, 0.9, 0.92, 0.96, -0.3);
+          }
+        }
         if ((manual && PW.Drive.hud.off) || (c.state === 'dnf' && race.t - c.dnfT < 3)) { // dust
           for (let i = 0; i < 2; i++) { const [x, z] = toW(-1.6, (rnd() - 0.5) * 1.6); V.smoke.emit(x, ey + 0.3, z, (rnd() - 0.5) * 4, 1 + rnd() * 2, (rnd() - 0.5) * 4, 1.5, 1, 3, 0.4, 0.62, 0.52, 0.38, 0.95, 0); }
         }
