@@ -14,13 +14,13 @@
   const CL = (PW.CleanStyle = {
     cfg: {
       sun: 1.12, hemi: 1.25, goldenHemi: 1.0, hemiCol: 0xe6ecef, hemiGround: 0x6f7a55, env: 0.45, nrm: 0.55,
-      sat: 1.14, contrast: 1.1, vig: 0.16, exp: 0.98, goldenGrade: 0.35, rays: 0.6, tarmac: 0.85,
+      sat: 1.14, contrast: 1.1, vig: 0.16, exp: 0.98, goldenGrade: 0.35, rays: 0.6, tarmac: 0.85, goldenFill: 0xb4c6e0, goldenTint: 0.5,
     },
   });
   CL.on = () => !(PW.Settings && PW.Settings.get('cleanLook') === false);
 
   // ---- the picture ----
-  const baseRender = Gx.Post.prototype.render;
+  const baseRender = Gx.Post.prototype.render, WHITE = new T.Color(1, 1, 1);
   Gx.Post.prototype.render = function (scene, camera, p) {
     if (p && CL.on()) {
       const c = CL.cfg, gold = V.todName === 'golden' || V.todName === 'dusk';
@@ -31,6 +31,7 @@
         sat: (p.sat == null ? 1 : p.sat) * c.sat,
         contrast: c.contrast,
         exposure: (p.exposure == null ? 1 : p.exposure) * (V.todName === 'night' ? 1 : c.exp),
+        tint: gold && p.tint ? p.tint.clone().lerp(WHITE, c.goldenTint) : p.tint, // half the amber wash: the low sun is warm enough
       });
     }
     return baseRender.call(this, scene, camera, p);
@@ -41,7 +42,7 @@
     const c = CL.cfg, tn = V.todName, lit = tn === 'day' || tn === 'golden';
     if (lit && V.tod) {
       V.tod = Object.assign({}, V.tod, { sunI: V.tod.sunI * (tn === 'golden' ? 1 : c.sun), hemi: V.tod.hemi * (tn === 'golden' ? c.goldenHemi : c.hemi) }); // a low sun already floods the scene: no extra fill
-      if (V.hemi) { V.hemi.color.set(tn === 'golden' ? 0xf0e2d0 : c.hemiCol); V.hemi.groundColor.set(c.hemiGround); }
+      if (V.hemi) { V.hemi.color.set(tn === 'golden' ? c.goldenFill : c.hemiCol); V.hemi.groundColor.set(c.hemiGround); } // golden hour: warm sun, cool blue shade, so the grass stays green
       if (tn === 'day' && V.trackBase) V.trackBase *= c.tarmac; // darker asphalt against the bright grass
     }
     const cars = new Set(); if (V.cars) for (const m of V.cars.values()) if (m.root) cars.add(m.root);

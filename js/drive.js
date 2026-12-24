@@ -183,6 +183,9 @@
     }
     c.locked = H.lock; H.flat = c.flat || 0;
     c.brkF = brkF; // braking effort (m/s²), heats the brakes
+    // traction.js: too much throttle for the rear tyres spins them up
+    H.spin = 0;
+    if (D.tractionFx && thr > 0.05) thr = D.tractionFx(race, c, thr, thr * (16 * su.acc * ers * (1 - v / vmax) + 1) * kf * kf, aLat, grip, v, dt, off);
     c.thrEff = thr; // throttle actually applied after the assists (fuel.js)
     // longitudinal
     let acc = thr * (16 * su.acc * ers * (1 - v / vmax) + 1) * kf * kf - brkF - (1 - thr) * (0.0006 * v * v + 0.4);
