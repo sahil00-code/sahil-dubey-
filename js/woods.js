@@ -107,7 +107,7 @@
 
     if (pts.length > MAX) { const keep = MAX / pts.length; pts = pts.filter(() => rnd() < keep); } // thin evenly round the lap
     geoRound = geoRound || roundTree(); geoPine = geoPine || pineTree();
-    const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, envMapIntensity: 0.35 });
+    const mat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, envMapIntensity: 0.35, flatShading: !!V.cleanShapes }); // clean look: faceted crowns
     const trees = new T.InstancedMesh(pine ? geoPine : geoRound, mat, pts.length || 1);
     const shade = new T.InstancedMesh(new T.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
       new T.MeshBasicMaterial({ map: PW.Gfx.soft('rgba(0,0,0,0.42)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 }), pts.length || 1);

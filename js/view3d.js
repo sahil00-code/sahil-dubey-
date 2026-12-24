@@ -426,8 +426,10 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
     // kerbs: painted blocks, scuffed and smeared with rubber where the cars ride them, with the ribs moulded in
     const kerbT = Gx.tex(256, 64, (g, w, h) => {
       g.fillStyle = '#c8141a'; g.fillRect(0, 0, w / 2, h); g.fillStyle = '#ecebe6'; g.fillRect(w / 2, 0, w / 2, h);
-      for (let i = 0; i < 1400; i++) { const a = Gx.rnd() * 0.22; g.fillStyle = `rgba(30,26,22,${a})`; g.fillRect(Gx.rnd() * w, Gx.rnd() * h, 1 + Gx.rnd() * 3, 1 + Gx.rnd() * 2); }
-      for (let i = 0; i < 26; i++) { const y = Gx.rnd() * h; g.strokeStyle = `rgba(12,12,12,${0.15 + Gx.rnd() * 0.3})`; g.lineWidth = 2 + Gx.rnd() * 5; g.beginPath(); g.moveTo(Gx.rnd() * w, y); g.lineTo(Gx.rnd() * w, y + (Gx.rnd() - 0.5) * 14); g.stroke(); }
+      const cleanK = !PW.Settings || PW.Settings.get('cleanLook') !== false; // clean look: bright paint, light scuffs only
+      if (cleanK) { g.fillStyle = '#e0141c'; g.fillRect(0, 0, w / 2, h); g.fillStyle = '#f7f7f4'; g.fillRect(w / 2, 0, w / 2, h); }
+      for (let i = 0; i < (cleanK ? 260 : 1400); i++) { const a = Gx.rnd() * (cleanK ? 0.1 : 0.22); g.fillStyle = `rgba(30,26,22,${a})`; g.fillRect(Gx.rnd() * w, Gx.rnd() * h, 1 + Gx.rnd() * 3, 1 + Gx.rnd() * 2); }
+      for (let i = 0; i < (cleanK ? 5 : 26); i++) { const y = Gx.rnd() * h; g.strokeStyle = `rgba(12,12,12,${0.15 + Gx.rnd() * 0.3})`; g.lineWidth = 2 + Gx.rnd() * 5; g.beginPath(); g.moveTo(Gx.rnd() * w, y); g.lineTo(Gx.rnd() * w, y + (Gx.rnd() - 0.5) * 14); g.stroke(); }
       const e = g.createLinearGradient(0, 0, 0, h); e.addColorStop(0, 'rgba(40,36,30,0.35)'); e.addColorStop(0.15, 'rgba(0,0,0,0)'); e.addColorStop(0.85, 'rgba(0,0,0,0)'); e.addColorStop(1, 'rgba(40,36,30,0.35)'); g.fillStyle = e; g.fillRect(0, 0, w, h);
     });
     const kerbN = Gx.tex(64, 8, (g, w, h) => { for (let x = 0; x < w; x++) { const d = Math.sin((x / w) * Math.PI * 8); g.fillStyle = `rgb(${128 + d * 90 | 0},128,255)`; g.fillRect(x, 0, 1, h); } }, { srgb: false });
@@ -587,7 +589,7 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
     const backF = new T.MeshStandardMaterial({ color: 0xa6abb2, roughness: 0.9 });
     const backB = new T.MeshStandardMaterial({ color: 0xa6abb2, roughness: 0.9, side: T.BackSide });
     const fenceT = Gx.tex(64, 64, (g) => {
-      g.clearRect(0, 0, 64, 64); g.strokeStyle = 'rgba(200,205,210,0.95)'; g.lineWidth = 2;
+      g.clearRect(0, 0, 64, 64); g.strokeStyle = 'rgba(200,205,210,0.95)'; g.lineWidth = !PW.Settings || PW.Settings.get('cleanLook') !== false ? 1.1 : 2; // clean look: a fine mesh that fades out at range instead of a grey wall
       g.beginPath(); g.moveTo(0, 0); g.lineTo(64, 64); g.moveTo(64, 0); g.lineTo(0, 64); g.stroke();
     });
     const fenceM = new T.MeshStandardMaterial({ map: fenceT, transparent: true, alphaTest: 0.35, side: T.DoubleSide, metalness: 0.6, roughness: 0.4 });
@@ -639,6 +641,7 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
     tw.count = tn; scene.add(tw); // knee-high: not worth a second pass for shadows
 
     // ---- grandstands ----
+    const CLEAN_S = !PW.Settings || PW.Settings.get('cleanLook') !== false; // clean look: bright seat blocks, pale concrete, no grime
     const crowdT = Gx.tex(512, 256, (g, w, h) => {
       g.fillStyle = '#20242c'; g.fillRect(0, 0, w, h);
       const cs = ['#e10600', '#ffd23f', '#f2f2f2', '#19d3c5', '#ff7a1a', '#3b6bff', '#b06bff', '#2ecc71'];
@@ -652,13 +655,13 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
     // columns by tie rods, with a sponsor fascia along its front edge.
     const seatT = Gx.tex(1024, 512, (g, w, h) => {
       const rows = 16, rh = h / rows, plain = ['#1d1f24', '#2b3140', '#cfcfca', '#3c4658', '#4a5260', '#242a36', '#5e6878', '#6b3530', '#2d4466', '#3a3f47', '#1d1f24', '#454b55'], teamC = PW.TEAMS.map((t) => t.color);
-      const skin = ['#f1c9a5', '#e0ac85', '#b9805a', '#8a5a3c', '#5e3c28'], seats = ['#2a5594', '#2a5594', '#2f4a78', '#2a5594'];
+      const skin = ['#f1c9a5', '#e0ac85', '#b9805a', '#8a5a3c', '#5e3c28'], seats = CLEAN_S ? ['#2f74e0', '#2f74e0', '#f1f2f4', '#e23a3a'] : ['#2a5594', '#2a5594', '#2f4a78', '#2a5594'];
       const blockFan = Array.from({ length: w / 128 + 1 }, () => (rnd() < 0.5 ? teamC[(rnd() * teamC.length) | 0] : null)); // fans of a team sit together
       for (let r = 0; r < rows; r++) {
         const y0 = r * rh, block = seats[r % 4 === 3 ? 2 : (r / 4 | 0) % 2 ? 0 : 3];
-        g.fillStyle = '#5d6168'; g.fillRect(0, y0, w, rh); // concrete tread
+        g.fillStyle = CLEAN_S ? '#9a9ea6' : '#5d6168'; g.fillRect(0, y0, w, rh); // concrete tread
         g.fillStyle = block; g.fillRect(0, y0 + rh * 0.35, w, rh * 0.45); // seat backs
-        g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, y0 + rh * 0.8, w, rh * 0.2); // shadow of the row in front
+        g.fillStyle = CLEAN_S ? 'rgba(0,0,0,0.18)' : 'rgba(0,0,0,0.35)'; g.fillRect(0, y0 + rh * 0.8, w, rh * 0.2); // shadow of the row in front
         for (let x = 2; x < w; x += 9) {
           if (x % 128 < 14) continue; // aisle
           if (rnd() > 0.86) continue; // an empty seat
@@ -671,13 +674,14 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       }
       for (let x = 0; x < w; x += 128) { g.fillStyle = '#8d9198'; g.fillRect(x, 0, 14, h); g.fillStyle = 'rgba(0,0,0,0.25)'; for (let y = 0; y < h; y += rh / 2) g.fillRect(x, y, 14, 2); g.fillStyle = '#c9ccd1'; g.fillRect(x, 0, 2, h); g.fillRect(x + 12, 0, 2, h); }
     });
-    { const g = seatT.canvas.getContext('2d'), sh = g.createLinearGradient(0, 0, 0, 512); sh.addColorStop(0, 'rgba(0,0,0,0.5)'); sh.addColorStop(0.55, 'rgba(0,0,0,0.12)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sh; g.fillRect(0, 0, 1024, 512); seatT.needsUpdate = true; } // the back rows sit in the roof's shade
+    { const g = seatT.canvas.getContext('2d'), sh = g.createLinearGradient(0, 0, 0, 512); sh.addColorStop(0, CLEAN_S ? 'rgba(0,0,0,0.22)' : 'rgba(0,0,0,0.5)'); sh.addColorStop(0.55, CLEAN_S ? 'rgba(0,0,0,0.04)' : 'rgba(0,0,0,0.12)'); sh.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sh; g.fillRect(0, 0, 1024, 512); seatT.needsUpdate = true; } // the back rows sit in the roof's shade
     seatT.anisotropy = 8;
     const seatM = new T.MeshStandardMaterial({ map: seatT, roughness: 0.9, envMapIntensity: 0.4, side: T.DoubleSide });
     const panelT = Gx.tex(256, 256, (g, w, h) => { // precast concrete panels with joints and rain streaks
       g.fillStyle = '#b9bcc0'; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 3000; i++) { const v = 150 + rnd() * 60 | 0; g.fillStyle = `rgba(${v},${v},${v - 4},0.25)`; g.fillRect(rnd() * w, rnd() * h, 2, 2); }
-      for (let i = 0; i < 40; i++) { const x = rnd() * w; g.fillStyle = 'rgba(70,72,74,0.12)'; g.fillRect(x, 0, 2 + rnd() * 4, 40 + rnd() * 160); }
+      if (CLEAN_S) { g.fillStyle = '#d4d7db'; g.fillRect(0, 0, w, h); }
+      for (let i = 0; i < (CLEAN_S ? 0 : 40); i++) { const x = rnd() * w; g.fillStyle = 'rgba(70,72,74,0.12)'; g.fillRect(x, 0, 2 + rnd() * 4, 40 + rnd() * 160); }
       g.fillStyle = '#8b8f94'; g.fillRect(0, 0, w, 3); g.fillRect(0, h / 2, w, 3); g.fillRect(0, 0, 3, h); g.fillRect(w / 2, 0, 3, h);
     });
     const panelM = new T.MeshStandardMaterial({ map: panelT, roughness: 0.9, envMapIntensity: 0.4, side: T.DoubleSide });
@@ -800,8 +804,28 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       else { const nn = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).normalize(); nn[i * 3] = v.x; nn[i * 3 + 1] = v.y; nn[i * 3 + 2] = v.z; } g.setAttribute('normal', new T.BufferAttribute(nn, 3)); } // smooth, like a sphere
       return g;
     };
-    const leafG = pine ? lumpy(new T.ConeGeometry(3.6, 12, 12, 3), 0.08) : lumpy(new T.IcosahedronGeometry(4.2, 2), 0.16); // trees stand ≥ 90 m off the track: 180 faces is plenty
-    const leafM = new T.MeshStandardMaterial({ roughness: 0.9, flatShading: false, envMapIntensity: 0.5 });
+    // clean look: crisp, faceted crowns (a few low-poly balls bunched together, or stacked cones) with flat
+    // shading, so each facet catches the sun as one clean tone, in place of a smooth blob covered in noise
+    const CLEAN = V.cleanShapes = !PW.Settings || PW.Settings.get('cleanLook') !== false;
+    const bunch = (parts) => { // merge non-indexed pieces into one geometry
+      const gs = parts.map((g) => (g.index ? g.toNonIndexed() : g)), n = gs.reduce((a, g) => a + g.attributes.position.count, 0), P = new Float32Array(n * 3);
+      let o = 0; for (const g of gs) { P.set(g.attributes.position.array, o); o += g.attributes.position.array.length; }
+      const out = new T.BufferGeometry(); out.setAttribute('position', new T.BufferAttribute(P, 3)); out.computeVertexNormals(); return out;
+    };
+    const crown = (det, r) => bunch([
+      new T.IcosahedronGeometry(r, det).scale(1, 0.9, 1),
+      new T.IcosahedronGeometry(r * 0.72, det).translate(r * 0.62, -r * 0.28, r * 0.2),
+      new T.IcosahedronGeometry(r * 0.66, det).translate(-r * 0.5, -r * 0.34, -r * 0.35),
+      new T.IcosahedronGeometry(r * 0.58, det).translate(r * 0.05, r * 0.55, -r * 0.1),
+    ]);
+    const tiers = (r, h, seg) => bunch([ // a pine as three stacked cones, each overlapping the one below
+      new T.ConeGeometry(r, h * 0.55, seg).translate(0, -h * 0.22, 0),
+      new T.ConeGeometry(r * 0.78, h * 0.45, seg).translate(0, h * 0.08, 0),
+      new T.ConeGeometry(r * 0.52, h * 0.38, seg).translate(0, h * 0.33, 0),
+    ]);
+    const leafG = CLEAN ? (pine ? tiers(3.8, 12, 7) : crown(1, 3.5))
+      : pine ? lumpy(new T.ConeGeometry(3.6, 12, 12, 3), 0.08) : lumpy(new T.IcosahedronGeometry(4.2, 2), 0.16); // trees stand ≥ 90 m off the track: 180 faces is plenty
+    const leafM = new T.MeshStandardMaterial({ roughness: 0.9, flatShading: CLEAN, envMapIntensity: 0.5 });
     // canopies: clumps of leaves instead of a smooth blob. Noise on the crown's own position darkens the
     // gaps between clumps and bends the normals so each clump catches the sun; the underside sits in
     // shade.
@@ -821,6 +845,13 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
   float wAmt = uWind * max(0.0, position.y + 2.0) * 0.045;
   transformed.x += sin(wPh) * wAmt + sin(wPh * 2.7 + position.x) * wAmt * 0.3;
   transformed.z += cos(wPh * 0.8 + 1.1) * wAmt * 0.6;`);
+      if (CLEAN) { // a simple light-to-dark fall from crown to underside, nothing else
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vLeafP;')
+          .replace('#include <color_fragment>', `#include <color_fragment>
+  float under = smoothstep(-1.0, 0.9, normalize(vLeafP).y);
+  diffuseColor.rgb *= 0.62 + 0.5 * under;`);
+        return;
+      }
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
 varying vec3 vLeafP;
 float lfH(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
@@ -846,9 +877,9 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
   #endif`);
       if (V.Q && !V.Q.cheap && V.quality !== 'low') sh.fragmentShader = '#define LEAF_FULL\n' + sh.fragmentShader;
     };
-    leafM.onBeforeCompile = leafShade(0.95); leafM.customProgramCacheKey = () => 'leaf0.95' + V.quality;
+    leafM.onBeforeCompile = leafShade(0.95); leafM.customProgramCacheKey = () => 'leaf0.95' + V.quality + CLEAN;
     const tl = new T.InstancedMesh(leafG, leafM, treeN), tk = new T.InstancedMesh(new T.CylinderGeometry(0.35, 0.55, 4, 5, 1, true), new T.MeshStandardMaterial({ color: 0x4a3426, roughness: 1 }), treeN);
-    const tl2 = pine ? new T.InstancedMesh(new T.ConeGeometry(2.8, 8, 8), leafM, treeN) : null;
+    const tl2 = pine ? new T.InstancedMesh(CLEAN ? new T.ConeGeometry(2.2, 6, 7).translate(0, 1.5, 0) : new T.ConeGeometry(2.8, 8, 8), leafM, treeN) : null;
     tl.castShadow = false; // far from the track, so their shadows never reach it: skip the shadow pass
     let n = 0, tries = 0;
     while (n < treeN && tries < 40000) {
@@ -1143,7 +1174,7 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       // forests: dense, irregular woods of mixed sizes instead of single trees dotted about
       if (!desert) {
         const lowQ = V.quality === 'low', FN = lowQ ? 1100 : V.Q.cheap ? 1800 : 2600; // forest canopies are lighter meshes than the hero trees
-        const fG = pine ? leafG : lumpy(new T.IcosahedronGeometry(4.2, 1), 0.16); // distant forest: 80 faces a crown
+        const fG = pine ? leafG : CLEAN ? crown(0, 3.6) : lumpy(new T.IcosahedronGeometry(4.2, 1), 0.16); // distant forest: 80 faces a crown
         const fl = new T.InstancedMesh(fG, leafM, FN), ft = new T.InstancedMesh(tk.geometry, tk.material, FN);
         const fl2 = pine ? new T.InstancedMesh(tl2.geometry, leafM, FN) : null;
         let fn = 0;
@@ -1170,7 +1201,7 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
         fl.count = ft.count = fn; scene.add(fl, ft); if (fl2) { fl2.count = fn; scene.add(fl2); }
         // poplars and cypresses: tall, narrow trees in rows along field edges and in the woods
         if (!pine) {
-          const PN = lowQ ? 200 : 500, pg = lumpy(new T.IcosahedronGeometry(1, 1), 0.12).scale(2.1, 9, 2.1);
+          const PN = lowQ ? 200 : 500, pg = (CLEAN ? new T.IcosahedronGeometry(1, 1) : lumpy(new T.IcosahedronGeometry(1, 1), 0.12)).scale(2.1, 9, 2.1);
           const pop = new T.InstancedMesh(pg, leafM, PN); let pn = 0;
           for (let r0 = 0; r0 < 40 && pn < PN; r0++) {
             let x0 = (rnd() - 0.5) * (gw - 800), z0 = (rnd() - 0.5) * (gh - 800); const h0 = rnd() * Math.PI, n0 = 8 + ((rnd() * 14) | 0);
@@ -1185,9 +1216,9 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       }
       // undergrowth: low bushes and scrub just beyond the fences, so the trackside isn't a bare lawn
       {
-        const BN = V.quality === 'low' ? 400 : V.Q.cheap ? 650 : 900, bg = lumpy(new T.IcosahedronGeometry(1, 1), 0.2).scale(1.6, 0.9, 1.6);
-        const bm = new T.MeshStandardMaterial({ roughness: 0.95, envMapIntensity: 0.4 });
-        bm.onBeforeCompile = leafShade(2.2); bm.customProgramCacheKey = () => 'leaf2.2' + V.quality; // same shader text, different scale: keep the programs apart
+        const BN = V.quality === 'low' ? 400 : V.Q.cheap ? 650 : 900, bg = (CLEAN ? bunch([new T.IcosahedronGeometry(1, 0), new T.IcosahedronGeometry(0.7, 0).translate(0.8, -0.2, 0.3)]) : lumpy(new T.IcosahedronGeometry(1, 1), 0.2)).scale(1.6, 0.9, 1.6);
+        const bm = new T.MeshStandardMaterial({ roughness: 0.95, envMapIntensity: 0.4, flatShading: CLEAN });
+        bm.onBeforeCompile = leafShade(2.2); bm.customProgramCacheKey = () => 'leaf2.2' + V.quality + CLEAN; // same shader text, different scale: keep the programs apart
         const bush = new T.InstancedMesh(bg, bm, BN); let bn = 0;
         const bc = desert ? [0x7a7a4a, 0x8a8455, 0x6a6a42] : TH.leaf;
         for (let t = 0; t < 6000 && bn < BN; t++) {
@@ -1197,7 +1228,7 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
           for (let k = 0; k < n0 && bn < BN; k++) {
             const x = q.x + (rnd() - 0.5) * 9, z = q.z + (rnd() - 0.5) * 9, sc = 0.7 + rnd() * 1.4;
             m4.compose(v3.set(x, sc * 0.45, z), qn.setFromEuler(new T.Euler(0, rnd() * 6, 0)), s3.set(sc, sc * (0.7 + rnd() * 0.6), sc)); bush.setMatrixAt(bn, m4);
-            bush.setColorAt(bn, foliage(col.set(bc[(rnd() * bc.length) | 0]).offsetHSL(0, -0.1, -0.06 + rnd() * 0.06))); bn++;
+            bush.setColorAt(bn, foliage(col.set(bc[(rnd() * bc.length) | 0]).offsetHSL(0, CLEAN ? 0 : -0.1, -0.06 + rnd() * 0.06)).multiplyScalar(CLEAN ? 0.72 : 1)); bn++;
           }
         }
         bush.count = bn; scene.add(bush);
