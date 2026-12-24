@@ -161,7 +161,7 @@
     const w = (race.wx && race.wx.w) || 0;
     race.grimeWet = Math.min(0.55, (race.grimeWet || 0) + w * dt * 0.006);
     const prog = race.laps ? PW.clamp((race.leadDist || 0) / (L * race.laps), 0, 1) : 0;
-    G.uGrime.value = PW.clamp(prog * 0.5 + race.grimeWet, 0, 1);
+    G.uGrime.value = PW.clamp(prog * 0.5 + race.grimeWet, 0, 1) * (PW.Settings && PW.Settings.get('cleanLook') === false ? 1 : 0.3); // clean look: only a light film of dirt
     const c = race.cars.find((x) => x.id === V.focusId) || race.player;
     if (c && V.E) G.uGroundY.value = V.E(PW.mod(c.dist || 0, L), 0);
   };
