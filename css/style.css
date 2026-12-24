@@ -1444,3 +1444,11 @@ body.game.cam-helmet .hud, body.cam-helmet .hud { left: auto !important; right: 
 .fu-chip.tight { background: #ffd23f; }
 .fu-chip.short { background: #ff8a2a; }
 .fu-chip.lift { background: #3ddc84; animation: ttHot 0.4s ease-in-out infinite alternate; }
+
+/* marker over your car in the wide cameras (carmarker.js) */
+.car-marker { position: absolute; left: 0; top: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity 0.25s; display: flex; flex-direction: column; align-items: center; will-change: transform; }
+.car-marker b { font: 900 italic 13px/1 'Titillium Web', Arial, sans-serif; letter-spacing: 0.5px; color: #fff; background: var(--mk, #e10600); padding: 3px 7px 2px; border-radius: 3px; border: 2px solid #fff; box-shadow: 0 2px 6px rgba(0,0,0,0.35); white-space: nowrap; text-shadow: 0 1px 1px rgba(0,0,0,0.4); }
+.car-marker i { width: 0; height: 0; border-left: 7px solid transparent; border-right: 7px solid transparent; border-top: 9px solid #fff; margin-top: -1px; filter: drop-shadow(0 2px 2px rgba(0,0,0,0.3)); }
+body.photo-on .car-marker, .trackwrap.hide-ui .car-marker { display: none; }
+.car-marker.rival b { border-color: #ffd23f; font-size: 11.5px; padding: 2px 6px 1px; }
+.car-marker.rival i { border-top-color: #ffd23f; }
