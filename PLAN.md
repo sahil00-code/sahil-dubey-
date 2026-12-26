@@ -11,16 +11,16 @@ Updated 26 December 2026. Every decision is discussed with Sahil first. No video
 | 3 | Language | Hindi |
 | 4 | Style of Hindi | Everyday Hinglish |
 | 5 | Voice | ElevenLabs. One month of Starter (about $6), bought only after the first script is approved |
-| 6 | Visuals | Top-down track, side view for comparisons, text in English letters |
+| 6 | Visuals | 3D cars on a real-size track, seen from above for measuring, text in English letters |
 | 7 | Name | Speed to Scale |
 | 8 | Pace | 3 Shorts a week, no long videos in the first month |
 | 7b | Logo | S2S, version 2A, neon green and white on black (`brand/`) |
 
 ## Still to decide
 
-- 6 again: switch the main look from flat drawings to 3D (proposal: yes, see below)
-- 9: the first video's idea and script (proposal: Blink)
-- Colours in videos (proposal: green race car, white normal car)
+
+- 9: approve the Blink script (`shorts/s2s-01-blink/script.md`)
+
 - Which ElevenLabs voice
 
 ## Proposed production plan
