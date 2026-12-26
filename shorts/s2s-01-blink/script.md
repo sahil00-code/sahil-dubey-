@@ -1,4 +1,4 @@
-# S2S 01: Blink (draft 1, waiting for Sahil's approval)
+# S2S 01: Blink (script approved by Sahil, 26 December 2026)
 
 About 25 seconds. 3D, green F1 car and white Swift.
 

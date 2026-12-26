@@ -19,7 +19,7 @@ Updated 26 December 2026. Every decision is discussed with Sahil first. No video
 ## Still to decide
 
 
-- 9: approve the Blink script (`shorts/s2s-01-blink/script.md`)
+- 9: Blink script approved. Next: voice, then a rough version
 
 - Which ElevenLabs voice
 
