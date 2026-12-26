@@ -37,7 +37,7 @@ const cars=(dF,dS)=>{F.position.set(-1.75,0,-dF);S.position.set(1.75,0,-dS);roll
 // ---- scene C: driver's view into a right-hand corner ----
 const C=mk(),PC=[];const LS=420,RR=70;for(let l=-20;l<LS;l+=.75)PC.push({x:0,z:-l,nx:1,nz:0});for(let a=0;a<2;a+=.75/RR)PC.push({x:RR-RR*Math.cos(a),z:-LS-RR*Math.sin(a),nx:Math.cos(a),nz:Math.sin(a)});venue(C,PC,6);const kC=lights(C);C.fog.near=90;C.fog.far=430;{const k=document.createElement('canvas');k.width=256;k.height=128;const y=k.getContext('2d');y.fillStyle='#e01b24';y.fillRect(0,0,256,128);y.fillStyle='#fff';for(const o of[20,140]){y.beginPath();y.moveTo(o,14);y.lineTo(o+40,14);y.lineTo(o+90,64);y.lineTo(o+40,114);y.lineTo(o,114);y.lineTo(o+50,64);y.fill()}const t=new T.CanvasTexture(k);t.colorSpace=T.SRGBColorSpace;const m=new T.MeshBasicMaterial({map:t,side:2,fog:false});for(let i=0;i<9;i++){const a=.3+i*.09,q=RR+11.5,o=new T.Mesh(new T.PlaneGeometry(6,3),m);o.position.set(RR-q*Math.cos(a),2.6,-LS-q*Math.sin(a));o.lookAt(o.position.x*.2,2.6,-LS+60);C.add(o)}};const FC=f1('#86e000');FC.add(shade(3.1,7.4));C.add(FC);
 const cam=new T.PerspectiveCamera(46,W/H,.05,400);
-const look=(px,py,pz,tx,ty,tz,f=46,up)=>{cam.up.set(0,up?0:1,up?-1:0);cam.fov=f;cam.position.set(px,py,pz);cam.lookAt(tx,ty,tz);cam.updateProjectionMatrix();cam.updateMatrixWorld()};
+const look=(px,py,pz,tx,ty,tz,f=46,up)=>{cam.up.set(0,up?0:1,up?-1:0);cam.fov=f;cam.near=py>50?60:.12;cam.far=py>50?320:450;cam.position.set(px,py,pz);cam.lookAt(tx,ty,tz);cam.updateProjectionMatrix();cam.updateMatrixWorld()};
 const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),ez=x=>{x=cl(x);return x*x*(3-2*x)},mix=(a,b,k)=>a+(b-a)*k;
 const pj=(x,y,z)=>{const v=new T.Vector3(x,y,z).project(cam);return[(v.x+1)*540,(1-v.y)*960]};
 await document.fonts.load('italic 900 200px Inter');await document.fonts.load('700 40px Inter');
@@ -46,7 +46,7 @@ const tx=(parts,x,y,z,{al='center',it=1,wt=900,a=1,pop=1}={})=>{if(a<=0)return;c
 const popIn=u=>u<0?0:u<.16?mix(.6,1.08,u/.16):u<.24?mix(1.08,1,(u-.16)/.08):1;
 const CAP=[['Aankh jhapko.','Bas, F1 car 25 meter nikal gayi.'],['Ek blink, matlab lagbhag 0.3 second.','Ab dono cars ko saath mein dekho.'],['100 ki speed par Swift: 8 meter.'],['300 ki speed par F1 car:','poore 25 meter!'],['Yaani do city bus jitni doori.','Aur driver ne kuch dekha hi nahi.'],['Ab socho, race mein galat time par','blink ho jaaye toh?']],CUT=[[0,.3],[0,.55],[0],[0,.55],[0,.45],[0,.5]];
 const shots=[
-(u,L)=>{const pass=.72,d=(u-pass)*VF+27;cars(d,-60);S.visible=false;setTrail(tF,-1.75,-Math.min(25,Math.max(0,d)),0);tF.visible=d>0;aim(kA,-1.75,-Math.min(d,30));const sh=Math.exp(-Math.abs(u-pass-.02)*9)*.05,q=ez((u-pass-.25)/1.3);
+(u,L)=>{const pass=.72,d=(u-pass)*VF+27;cars(d,-60);S.visible=false;setTrail(tS,1.75,0,0);setTrail(tF,-1.75,-Math.min(25,Math.max(0,d)),0);tF.visible=d>0;aim(kA,-1.75,-Math.min(d,30));const sh=Math.exp(-Math.abs(u-pass-.02)*9)*.05,q=ez((u-pass-.25)/1.3);
 look(mix(.9,-.4,q)+Math.sin(u*90)*sh,mix(.75,7.5,q)+Math.cos(u*77)*sh,mix(-27.5,-37,q),mix(-1.3,-1.4,q),mix(.95,0,q),mix(-10,-15,q),mix(52,44,q));r.render(A,cam);
 return()=>{if(u<pass+.1)tx([['AANKH ',"#fff"],['JHAPKO',N]],540,330,128);else{const k=u-pass-.1;tx([['EK BLINK = ',"#fff"]],540,300,104);tx([['25 m',N]],540,520,240,{pop:popIn(k)})}}},
 (u,L)=>{cars(0,0);S.visible=true;setTrail(tF,-1.75,5.4,19);setTrail(tS,1.75,3.8,12);aim(kA,0,2);const a=mix(-.42,.46,ez(u/L));look(Math.sin(a)*13,mix(1.5,2.9,u/L),-Math.cos(a)*13+1.6,0,1.05,1.6,50);r.render(A,cam);
