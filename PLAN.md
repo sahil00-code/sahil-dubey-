@@ -1,6 +1,6 @@
 # Speed to Scale: channel plan
 
-Updated 26 December 2026. Every decision is discussed with Sahil first. No video is made before its idea and script are approved.
+Updated 26 December 2026. Sahil has asked Claude to check and approve the work as CEO. Sahil still decides anything about money, accounts and publishing.
 
 ## Agreed
 
@@ -19,7 +19,7 @@ Updated 26 December 2026. Every decision is discussed with Sahil first. No video
 ## Still to decide
 
 
-- 9: Blink script approved. Next: voice, then a rough version
+- 9: Blink script approved, rough version in progress. Final needs the ElevenLabs voice
 
 - Which ElevenLabs voice
 
