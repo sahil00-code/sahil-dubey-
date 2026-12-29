@@ -627,7 +627,8 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       });
     }
     posts.count = pn; scene.add(posts);
-    const tw = new T.InstancedMesh(new T.CylinderGeometry(0.33, 0.33, 0.26, 10), new T.MeshStandardMaterial({ roughness: 0.85 }), 6000);
+    const tw = new T.InstancedMesh(new T.CylinderGeometry(0.33, 0.33, 0.26, 8), // thousands of tyres in the walls: 8 sides is plenty
+      new T.MeshStandardMaterial({ roughness: 0.85 }), 6000);
     let tn = 0;
     for (const cn of tr.corners) {
       if (!cn.slow) continue;
@@ -823,7 +824,7 @@ float trkBox(float x, float a, float b) { return smoothstep(a - 0.06, a + 0.06, 
       new T.ConeGeometry(r * 0.78, h * 0.45, seg).translate(0, h * 0.08, 0),
       new T.ConeGeometry(r * 0.52, h * 0.38, seg).translate(0, h * 0.33, 0),
     ]);
-    const leafG = CLEAN ? (pine ? tiers(3.8, 12, 7) : crown(1, 3.5))
+    const leafG = CLEAN ? (pine ? tiers(3.8, 12, 7) : crown(V.quality === 'low' || V.Q.cheap ? 0 : 1, 3.5)) // Low and Medium: 80 faces a crown in place of 320 (1,400 trees)
       : pine ? lumpy(new T.ConeGeometry(3.6, 12, 12, 3), 0.08) : lumpy(new T.IcosahedronGeometry(4.2, 2), 0.16); // trees stand ≥ 90 m off the track: 180 faces is plenty
     const leafM = new T.MeshStandardMaterial({ roughness: 0.9, flatShading: CLEAN, envMapIntensity: 0.5 });
     // canopies: clumps of leaves instead of a smooth blob. Noise on the crown's own position darkens the
@@ -1933,6 +1934,7 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     }
     if (V.lens) V.lens.update(pDt, rain, focus ? focus.speed || 0 : 0, (!PW.Settings || PW.Settings.get('lensRain')) && (cam === 'cockpit' || cam === 'onboard' || cam === 'helmet' || cam === 'chase'));
 
+    if (PW.CarModel && PW.CarModel.zoomLods) PW.CarModel.zoomLods(V.camera, V.scene); // long lenses keep the detailed car models
     const kmhF = focus ? (focus.speed || 0) * 3.6 : 0;
     if (V.post && V.photo) {
       const P = V.photo;

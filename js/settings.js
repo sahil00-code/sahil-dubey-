@@ -85,7 +85,7 @@
       { type: 'mapping', label: 'Controller mapping' },
     ],
     video: [
-      seg('quality', 'Graphics quality', [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']], 'Low for phones; Medium for laptops with built-in graphics; Ultra adds detail, sharper shadows and depth of field. Drops a level by itself if the game can\'t keep up.'),
+      seg('quality', 'Graphics quality', [['low', 'Smooth'], ['medium', 'Balanced'], ['high', 'Sharp'], ['ultra', 'Ultra']], 'Smooth for phones and laptops that lag; Balanced for most laptops; Sharp for gaming laptops and PCs; Ultra adds sharper shadows and depth of field. Drops a level by itself if the game can\'t keep up. The frame rate shows on the graphics button during a race.'),
       seg('driveCam', 'Driving camera', [['helmet', 'Helmet'], ['chase', 'Chase'], ['cockpit', 'Cockpit'], ['onboard', 'T-cam'], ['tv', 'TV']], 'The camera you drive with. The 🎥 button in a race changes it, and your choice is remembered.'),
       seg('carModel', 'Car model', [['real', 'Detailed 3D model'], ['simple', 'Simple (faster)']], 'The detailed model is a real 3D car (by Abu Saif, CC BY 4.0). Simple uses the lighter built-in cars, good for older phones. Applies from the next race.'),
       seg('menuBg', 'Main menu background', [['3d', 'Live 3D garage'], ['art', 'Key art']], 'Key art shows a cinematic picture behind the menu and is lighter on phones.'),

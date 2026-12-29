@@ -3,13 +3,34 @@
 // licensed CC-BY-4.0, rescaled and simplified for the game (see models/convert.mjs).
 // The model is loaded once; every 2026-era car is then assembled from it with the
 // team's livery painted on, four spinning/steering wheels, wings that damage can
-// bend or break off, and two levels of detail. Until it loads (or if it can't), the
+// bend or break off, and three levels of detail. Until it loads (or if it can't), the
 // game keeps using the built-in procedural cars.
 (function (PW) {
   const T = window.THREE, C3 = PW.Car3D;
   const M = (PW.CarModel = { ready: false, failed: false, credit: '"2027 Formula 1 Car" by Abu Saif (Sketchfab), CC BY 4.0' });
   if (!T || !C3 || !C3.make) return;
-  const LOD_FAR = 32; // metres: beyond this distant cars use the lighter model
+  // metres from the camera where a car switches to the lighter models: full detail (about 140k
+  // triangles), the distant model (31k) and the far model (under 5k). Twenty full cars were most of
+  // a laptop's frame, so the lower quality settings switch sooner
+  // a zoomed-in TV camera shows a far car large: switch distances grow with the zoom (camera.fov),
+  // so a car filling the screen through a long lens keeps its full detail
+  const LODS = new Set(); let lodK = 1;
+  M.retune = function () { // a new quality setting: new switch distances for every car on track
+    const d = lodDist();
+    for (const l of LODS) l.userData.base = l.levels.map((lv, i) => d[i] != null ? d[i] : lv.distance);
+    lodK = -1; // forces zoomLods to rewrite them on the next frame
+  };
+  M.zoomLods = function (cam, scene) {
+    const k = Math.max(1, Math.min(12, Math.tan((28 * Math.PI) / 180) / Math.tan(((cam.fov || 56) * Math.PI) / 360)));
+    if (lodK > 0 && Math.abs(k - lodK) < 0.02 * lodK) return;
+    lodK = k;
+    for (const l of LODS) {
+      let top = l; while (top.parent) top = top.parent;
+      if (top !== scene) { if (!l.parent || !top.isScene) LODS.delete(l); continue; } // car gone with an old race
+      l.levels.forEach((lv, i) => { lv.distance = l.userData.base[i] * k; });
+    }
+  };
+  const lodDist = () => { const V = PW.View3D || {}, q = V.quality; return q === 'low' ? [0, 14, 34] : V.Q && V.Q.cheap ? [0, 20, 50] : q === 'ultra' ? [0, 40, 120] : [0, 30, 80]; };
 
   M.wanted = () => !PW.Settings || PW.Settings.get('carModel') !== 'simple';
   M.load = function () {
@@ -18,7 +39,7 @@
     M.loading = new Promise((res) => {
       const done = (gltf) => {
         const g = (M.groups = {});
-        for (const o of gltf.scene.children) { const m = (o.name || '').match(/^(.*)_lod([01])$/); if (m) (g[m[1]] = g[m[1]] || [])[+m[2]] = o; }
+        for (const o of gltf.scene.children) { const m = (o.name || '').match(/^(.*)_lod([012])$/); if (m) (g[m[1]] = g[m[1]] || [])[+m[2]] = o; }
         // the painter puts the mirrored side at v .25, which on this model is the other flank: swap the flanks
         gltf.scene.traverse((o) => { if (o.isMesh && o.material && o.material.name === 'paint' && o.geometry.attributes.uv && !o.geometry.userData.flanked) { const a = o.geometry.attributes.uv; for (let i = 0; i < a.count; i++) a.setY(i, 1 - a.getY(i)); a.needsUpdate = true; o.geometry.userData.flanked = true; } });
         M.hubs = (gltf.asset && gltf.asset.extras && gltf.asset.extras.hubs) || null;
@@ -143,8 +164,9 @@ float cfWeave() { vec3 n = abs(normalize(vCfNrm)); n /= (n.x + n.y + n.z); vec3 
       const copy = node.clone(true);
       copy.position.set(0, 0, 0); // the group's origin is placed by the caller
       copy.traverse((o) => { if (o.isMesh) { o.material = matFor(o.material.name) || o.material; o.castShadow = !!shadow && level === 0; o.receiveShadow = false; } });
-      lod.addLevel(copy, level ? LOD_FAR : 0);
+      lod.addLevel(copy, lodDist()[level]);
     });
+    lod.userData.base = lod.levels.map((l) => l.distance); LODS.add(lod);
     return lod;
   };
 

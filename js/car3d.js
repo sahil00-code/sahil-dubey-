@@ -149,10 +149,10 @@
     const tyre = (w) => {
       const r0 = 0.235, r1 = 0.36, pts = [];
       pts.push(new T.Vector2(r0, -w / 2));
-      for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI / 2; pts.push(new T.Vector2(r1 - 0.06 + Math.sin(a) * 0.06, -w / 2 + 0.06 - Math.cos(a) * 0.06)); }
-      for (let i = 0; i <= 8; i++) { const a = (i / 8) * Math.PI / 2; pts.push(new T.Vector2(r1 - 0.06 + Math.cos(a) * 0.06, w / 2 - 0.06 + Math.sin(a) * 0.06)); }
+      for (let i = 0; i <= 5; i++) { const a = (i / 5) * Math.PI / 2; pts.push(new T.Vector2(r1 - 0.06 + Math.sin(a) * 0.06, -w / 2 + 0.06 - Math.cos(a) * 0.06)); }
+      for (let i = 0; i <= 5; i++) { const a = (i / 5) * Math.PI / 2; pts.push(new T.Vector2(r1 - 0.06 + Math.cos(a) * 0.06, w / 2 - 0.06 + Math.sin(a) * 0.06)); }
       pts.push(new T.Vector2(r0, w / 2));
-      const g = new T.LatheGeometry(pts, 48);
+      const g = new T.LatheGeometry(pts, 40); // 80 tyres on the grid: about 1,100 triangles each
       g.rotateX(Math.PI / 2);
       return g;
     };
