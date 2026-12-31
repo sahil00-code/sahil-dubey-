@@ -59,7 +59,12 @@
     if (SN.loading) return SN.loading;
     const one = (n) => fetch('sounds/' + n + '.mp3').then((r) => (r.ok && /audio|mpeg|octet/.test(r.headers.get('content-type') || 'audio') ? r.arrayBuffer() : Promise.reject(0)))
       .then(decode).catch(() => fromPack().then((p) => (p && p[n] ? decode(b64(p[n])) : null))).then((b) => { if (b) SN.buf[n] = b; }).catch(() => {});
-    SN.loading = Promise.all(NAMES.map(one)).then(() => { for (const n in SN.buf) if (/^c[ntwl]_/.test(n)) SN.edge[n] = edges(SN.buf[n]); }).then(() => { SN.ready = true; SN.syncMusic(); });
+    // one clip at a time, with a short pause between, so decoding never freezes the game; on a phone the
+    // three extra menu tracks are skipped (decoded music is large: about 8 MB of memory each)
+    const phone = matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820;
+    const order = NAMES.filter((n) => !(phone && /^menu_music_\d/.test(n))).sort((a, b) => (/music/.test(a) ? 1 : 0) - (/music/.test(b) ? 1 : 0));
+    const queue = order.reduce((pr, n) => pr.then(() => one(n)).then(() => new Promise((r) => setTimeout(r, phone ? 30 : 4))), Promise.resolve());
+    SN.loading = queue.then(() => { for (const n in SN.buf) if (/^c[ntwl]_/.test(n)) SN.edge[n] = edges(SN.buf[n]); }).then(() => { SN.ready = true; SN.syncMusic(); });
     return SN.loading;
   };
 

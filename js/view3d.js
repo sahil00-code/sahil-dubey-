@@ -97,6 +97,9 @@
     if (Q.maxPx && c && c.clientWidth && c.clientHeight) pr = Math.min(pr, Math.sqrt(Q.maxPx / (c.clientWidth * c.clientHeight)));
     return Math.max(0.5, pr);
   };
+  // lowest dynamic resolution: phones are held back by the processor, not by pixels, so going below 75% only
+  // made the picture blocky there without making it faster
+  V.resFloor = () => (matchMedia('(pointer: coarse)').matches && Math.min(screen.width, screen.height) < 820 ? 0.75 : 0.5);
   V.applyQuality = function (q) {
     const Q = QUALITY[q] || QUALITY.high, r = V.renderer;
     V.quality = QUALITY[q] ? q : 'high'; V.Q = Q;
@@ -1556,13 +1559,13 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       // before trying to step back up: 6 s, 12, 18, then 24. That stops a laptop hovering near 50 fps from
       // bouncing up and down and hitching every few seconds
       const upWait = 6 * (1 + Math.min(3, V.resDowns || 0));
-      const want = V.slowT > 0.8 ? Math.max(0.5, +(V.resScale - (V.ftAvg > 1 / 30 ? 0.2 : 0.1)).toFixed(2)) : V.fastT > upWait ? Math.min(1, +(V.resScale + 0.1).toFixed(2)) : V.resScale;
+      const want = V.slowT > 0.8 ? Math.max(V.resFloor(), +(V.resScale - (V.ftAvg > 1 / 30 ? 0.2 : 0.1)).toFixed(2)) : V.fastT > upWait ? Math.min(1, +(V.resScale + 0.1).toFixed(2)) : V.resScale;
       if (want < V.resScale) V.resDowns = (V.resDowns || 0) + 1;
       if (want !== V.resScale) {
         V.resScale = want; V.slowT = V.fastT = 0; V.ftAvg = 1 / 52;
         V.renderer.setPixelRatio(V.basePr() * want); V.resize();
       }
-      V.lowT = V.resScale <= 0.5 && V.ftAvg > 1 / 40 ? (V.lowT || 0) + dtReal : 0;
+      V.lowT = V.resScale <= V.resFloor() && V.ftAvg > 1 / 40 ? (V.lowT || 0) + dtReal : 0;
       if (V.lowT > 6 && V.quality !== 'low') {
         const down = { ultra: 'high', high: 'medium', medium: 'low' }[V.quality] || 'low';
         V.applyQuality(down); V.ftAvg = 1 / 52;
@@ -1654,6 +1657,8 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
       const dCam = camP.distanceTo(m.root.position);
       const near = dCam < detailD;
       if (m.near !== near) { m.near = near; m.detail.visible = near; if (m.drv) m.drv.visible = near; for (const wh of m.wheels) wh.fine.visible = near; }
+      const far = V.quality === 'low' && !near && m.real && dCam > 35; // Smooth: one still mesh for a far car's tyres and halo
+      if (m.far !== far && PW.CarModel && PW.CarModel.farKit) { m.far = far; PW.CarModel.farKit(m, far); }
       const inside = V.activeCam === 'cockpit' && c.id === V.focusId;
       m.helm.visible = !inside; if (m.visor) m.visor.visible = !inside;
 

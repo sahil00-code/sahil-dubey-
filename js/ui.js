@@ -29,6 +29,10 @@
       if (!PW.View3D.ok) { $('trackwrap').classList.add('map-mode', 'webgl-missing'); $('view3d').classList.add('hidden'); $('trackCanvas').classList.remove('hidden'); }
       let last = performance.now();
       const loop = (ts) => {
+        // frame limit (perfpick.js): skip a screen refresh when the next frame isn't due yet. A phone held at a
+        // steady 30 stays cooler and doesn't throttle itself into stutter the way it does running flat out
+        const cap = this.fpsCap || 0;
+        if (cap && ts - last < 1000 / cap - 4) { requestAnimationFrame(loop); return; }
         const dt = Math.min(0.1, (ts - last) / 1000);
         last = ts;
         this.frame(dt, ts);

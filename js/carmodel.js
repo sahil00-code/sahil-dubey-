@@ -53,12 +53,13 @@
       const fromScript = () => {
         const sc = document.createElement('script'); sc.src = 'models/f1car.glb.js';
         sc.onload = () => {
-          try {
-            const bin = atob(window.PW_CARMODEL_B64 || ''), buf = new Uint8Array(bin.length);
+          // the browser's own decoder turns the base64 into bytes (much faster than a loop, on a phone especially)
+          const b64 = window.PW_CARMODEL_B64 || ''; window.PW_CARMODEL_B64 = null;
+          fetch('data:application/octet-stream;base64,' + b64).then((r) => r.arrayBuffer()).catch(() => {
+            const bin = atob(b64), buf = new Uint8Array(bin.length);
             for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
-            window.PW_CARMODEL_B64 = null;
-            new T.GLTFLoader().parse(buf.buffer, '', done, fail);
-          } catch (e) { fail(); }
+            return buf.buffer;
+          }).then((ab) => { try { new T.GLTFLoader().parse(ab, '', done, fail); } catch (e) { fail(); } }, fail);
         };
         sc.onerror = fail; document.head.appendChild(sc);
       };
@@ -374,7 +375,7 @@ float cfWeave() { vec3 n = abs(normalize(vCfNrm)); n /= (n.x + n.y + n.z); vec3 
       wheels.push({ pivot, w, tyre, rings, fine, front: !rear });
     }
     return {
-      root, body, detail, flap, fflap: null, era: '2026', fw, rw, aero: 0, wheels, discs, lightM, tyreKey: 'M', helm, visor, sw, drv, real: true, tyreWear: tyreM.userData.uWear,
+      root, body, detail, flap, fflap: null, era: '2026', fw, rw, aero: 0, wheels, discs, lightM, tyreKey: 'M', helm, visor, sw, drv, halo, real: true, tyreWear: tyreM.userData.uWear,
       setCompound(c) { if (this.tyreKey !== c && S.tyre[c]) { this.tyreKey = c; for (const wh of wheels) wh.rings.forEach((r) => (r.material = S.tyre[c])); } },
     };
   };
@@ -390,6 +391,22 @@ float cfWeave() { vec3 n = abs(normalize(vCfNrm)); n /= (n.x + n.y + n.z); vec3 
 
   // start loading straight away; rebuild the garage cars once it's in
   M.load();
+  // Smooth: a far car's four tyres and halo as one still mesh (one draw command in place of five). They're
+  // shared by every car: the hubs are the same on all of them, and spinning can't be seen at that distance
+  let KIT = null;
+  const kit = () => KIT || (KIT = (() => {
+    const G = C3.parts.geoms('2024'), list = [];
+    for (const key of ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR']) { const h = M.hubs[key]; if (h) list.push([key[6] === 'R' ? G.tyreR : G.tyreF, new T.Matrix4().makeTranslation(h.x, h.y, h.z)]); }
+    list.push([haloGeo(), null]);
+    return { geo: merge(list), mat: new T.MeshLambertMaterial({ color: new T.Color(0x1b1c1f).convertSRGBToLinear() }) };
+  })());
+  M.farKit = function (m, on) {
+    if (!m || !m.real || !m.wheels) return;
+    if (on && !m.kit) { const k = kit(); m.kit = new T.Mesh(k.geo, k.mat); m.kit.visible = false; m.root.add(m.kit); }
+    if (m.kit) m.kit.visible = on;
+    for (const wh of m.wheels) wh.w.visible = !on;
+    if (m.halo) m.halo.visible = !on;
+  };
   M.onReady = () => {
     const SR = PW.Showroom;
     if (SR && SR.built && SR.team) { const t = SR.team; SR.team = null; try { SR.setTeam(t); } catch (e) { console.error(e); } }
