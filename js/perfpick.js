@@ -8,7 +8,7 @@
   if (!V || !UI) return;
   const PP = (PW.PerfPick = {});
   const OPTS = [
-    { q: 'low', name: 'Smooth', tag: 'Best for laptops and phones', info: 'Simpler trees and far cars, no shadows or screen effects. Highest frame rate.' },
+    { q: 'low', name: 'Smooth', tag: 'Best for laptops and phones', info: 'Simple lighting, no shadows, screen effects or edge smoothing, and fewer pixels on big screens. Highest frame rate.' },
     { q: 'medium', name: 'Balanced', tag: 'Most laptops', info: 'Shadows and screen effects on, lighter trees and cars in the distance.' },
     { q: 'high', name: 'Sharp', tag: 'Gaming laptops and PCs', info: 'Soft shadows, smooth edges and full detail up close.' },
     { q: 'ultra', name: 'Ultra', tag: 'Strong graphics cards only', info: 'Double resolution and the biggest shadows.', small: true },
@@ -47,6 +47,9 @@
     if (PW.CarModel && PW.CarModel.retune) PW.CarModel.retune(); // far cars switch to lighter models at once
     if (V.setStartLights && UI.startSeq) V.setStartLights(UI.startSeq.lit || 0);
     UI.syncQuality(); slowT = 0;
+    // Smooth's lighting swap happens when a race is built, and edge smoothing can only be dropped when the
+    // game starts: say so, so a first try mid-race isn't judged on half the saving
+    if (q === 'low' && UI.flashDrive) UI.flashDrive(V.renderer.getContextAttributes().antialias ? 'SMOOTH · reload the game once for the full speed-up' : 'SMOOTH · full speed-up from the next race', 'info', 4200);
   };
 
   let box = null, wasPaused = false;
@@ -62,7 +65,7 @@
     box = document.createElement('div'); box.className = 'perf-pick';
     box.innerHTML = `<div class="pp-card"><div class="pp-head"><b>Graphics</b><span>Now: <em id="ppFps">${fps || '–'}</em> FPS</span><button class="pp-x" aria-label="Close">✕</button></div>
       ${why ? `<p class="pp-why">${why}</p>` : ''}${OPTS.map((o) => `<button class="pp-opt${o.small ? ' small' : ''}${o.q === V.quality ? ' on' : ''}" data-q="${o.q}"><span class="pp-name">${o.name}</span><span class="pp-tag">${o.tag}</span><span class="pp-info">${o.info}</span></button>`).join('')}
-      <p class="pp-note">Trees switch to the new detail from the next race. Aim for 50 FPS or more for smooth driving. Press Q any time to open this.</p></div>`;
+      <p class="pp-note">Trees and lighting switch from the next race; Smooth's full speed-up comes after you reload the game once. Aim for 50 FPS or more for smooth driving. Press Q any time to open this.</p></div>`;
     document.body.appendChild(box);
     box.addEventListener('click', (e) => {
       const b = e.target.closest('.pp-opt');

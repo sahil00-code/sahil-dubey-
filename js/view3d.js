@@ -47,7 +47,7 @@
     sakura: { grass: ['#6c9b47', '#4a7b33'], trees: 'cherry', leaf: [0xf2a7c3, 0xf7c4d6, 0xe98fb3, 0x4f8a3a], sea: false, city: false, hills: 0x6e8a78, snow: false, torii: true },
   };
   const QUALITY = {
-    low:   { post: false, pr: 1, shadows: false, msaa: 0, detail: 35, particles: 0.4, clouds: false },
+    low:   { post: false, pr: 1, shadows: false, msaa: 0, detail: 35, particles: 0.4, clouds: false, maxPx: 1.0e6 }, // Smooth: at most ~1 million pixels a frame (1333x750)
     // laptops / integrated graphics: post-processing kept, but no MSAA, no mirror, small hard-edged shadows
     medium: { post: true, pr: 1, shadows: 1024, msaa: 0, detail: 55, particles: 0.7, clouds: true, cheap: true },
     high:  { post: true, pr: 1.25, shadows: 2048, msaa: 4, detail: 90, particles: 1, clouds: true },
@@ -63,7 +63,7 @@
     if (!QUALITY[q]) q = 'high';
     // with post-processing on, the scene is drawn (and antialiased) off-screen, so the screen buffer
     // itself needs no MSAA: on a laptop GPU that's a full-size 4x buffer saved every frame
-    const r = (V.renderer = new T.WebGLRenderer({ canvas, antialias: !QUALITY[q].post, powerPreference: 'high-performance' }));
+    const r = (V.renderer = new T.WebGLRenderer({ canvas, antialias: !QUALITY[q].post && q !== 'low', powerPreference: 'high-performance' })); // Smooth: no 4x multisampling, the costliest thing it had on a laptop chip
     r.shadowMap.type = T.PCFSoftShadowMap;
     V.camera = new T.PerspectiveCamera(55, 1, 0.08, 12000);
     V.canvas = canvas;
@@ -89,12 +89,20 @@
     return 'high';
   };
 
+  // pixel ratio for the current quality: the screen's own, capped by the quality's pr and, on Smooth, by a
+  // pixel budget, so a big laptop screen doesn't cost more than about 1333x750 (the browser scales it up)
+  V.basePr = function () {
+    const Q = V.Q || QUALITY.high, c = V.canvas, dpr = window.devicePixelRatio || 1;
+    let pr = Math.min(Q.pr, dpr);
+    if (Q.maxPx && c && c.clientWidth && c.clientHeight) pr = Math.min(pr, Math.sqrt(Q.maxPx / (c.clientWidth * c.clientHeight)));
+    return Math.max(0.5, pr);
+  };
   V.applyQuality = function (q) {
     const Q = QUALITY[q] || QUALITY.high, r = V.renderer;
     V.quality = QUALITY[q] ? q : 'high'; V.Q = Q;
     try { localStorage.setItem('pitwall.quality', V.quality); } catch (e) { /* storage blocked */ }
-    V.resScale = 1; V.slowT = V.fastT = V.lowT = 0;
-    r.setPixelRatio(Math.min(Q.pr, window.devicePixelRatio || 1));
+    V.resScale = 1; V.slowT = V.fastT = V.lowT = 0; V.resDowns = 0;
+    r.setPixelRatio(V.basePr());
     if (V.post) { V.post.dispose(); V.post = null; }
     if (Q.post) {
       try { V.post = new Gx.Post(r, Q.msaa); } catch (e) { V.post = null; }
@@ -133,6 +141,7 @@
     if (!V.renderer) return;
     const c = V.canvas, w = c.clientWidth, h = c.clientHeight;
     if (!w || !h) return;
+    if (V.Q && V.Q.maxPx) { const pr = V.basePr() * (V.resScale || 1); if (Math.abs(pr - V.renderer.getPixelRatio()) > 0.01) V.renderer.setPixelRatio(pr); } // the budget follows the window size
     V.renderer.setSize(w, h, false);
     V.camera.aspect = w / h; V.camera.updateProjectionMatrix();
     const pr = V.renderer.getPixelRatio();
@@ -1543,10 +1552,15 @@ float lfN(vec3 p) { vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f)
     if (!paused && dtReal > 0 && dtReal < 0.25) {
       V.ftAvg = (V.ftAvg || 1 / 60) * 0.92 + dtReal * 0.08;
       if (V.ftAvg > 1 / 48) { V.slowT += dtReal; V.fastT = 0; } else if (V.ftAvg < 1 / 57) { V.fastT += dtReal; V.slowT = 0; } else V.slowT = V.fastT = 0;
-      const want = V.slowT > 0.8 ? Math.max(0.5, +(V.resScale - (V.ftAvg > 1 / 30 ? 0.2 : 0.1)).toFixed(2)) : V.fastT > 6 ? Math.min(1, +(V.resScale + 0.1).toFixed(2)) : V.resScale;
+      // each step resizes the drawing surface (a small hitch), so after every step down it waits longer
+      // before trying to step back up: 6 s, 12, 18, then 24. That stops a laptop hovering near 50 fps from
+      // bouncing up and down and hitching every few seconds
+      const upWait = 6 * (1 + Math.min(3, V.resDowns || 0));
+      const want = V.slowT > 0.8 ? Math.max(0.5, +(V.resScale - (V.ftAvg > 1 / 30 ? 0.2 : 0.1)).toFixed(2)) : V.fastT > upWait ? Math.min(1, +(V.resScale + 0.1).toFixed(2)) : V.resScale;
+      if (want < V.resScale) V.resDowns = (V.resDowns || 0) + 1;
       if (want !== V.resScale) {
         V.resScale = want; V.slowT = V.fastT = 0; V.ftAvg = 1 / 52;
-        V.renderer.setPixelRatio(Math.min(V.Q.pr, window.devicePixelRatio || 1) * want); V.resize();
+        V.renderer.setPixelRatio(V.basePr() * want); V.resize();
       }
       V.lowT = V.resScale <= 0.5 && V.ftAvg > 1 / 40 ? (V.lowT || 0) + dtReal : 0;
       if (V.lowT > 6 && V.quality !== 'low') {
