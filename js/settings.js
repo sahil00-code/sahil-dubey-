@@ -3,7 +3,7 @@
   const KEY = 'pitwall.settings.v1', PKEY = 'pitwall.profile.v1';
   const DEFAULTS = {
     assist: 'medium', aiLevel: 'normal', autoReplay: true, oracleAuto: true, quali: 'lap', penalties: true, tyreTemp: true, dirtyAir: true, trackEvo: true, brakeTemp: true, engineTemp: true, wheelspin: true, graining: true, wind: true, teamOrders: true, aiDefend: true, fuelUse: true, damage: 'full', era: '2026', practice: false, formation: false, mirror: true, tiltSens: 22,
-    control: 'auto', steer: 100, accel: 50, brake: 50,
+    control: 'auto', autoGas: false, steer: 100, accel: 50, brake: 50,
     quality: 'high', carModel: 'real', menuBg: '3d', driveCam: 'helmet', fov: 56, motionBlur: true, lensRain: true, shake: true, racingLine: true, sparks: true, carMarker: true, cinematic: true, cleanLook: true, sunRays: true, sharpen: true,
     master: 80, engine: 80, fx: 80, music: 60, voice: 90, comm: 85, engineerVoice: true, driverRadio: true, commentary: true, muted: false,
     units: 'kmh', hudScale: 100, minimap: true, tower: true, radioBubbles: true,
@@ -79,6 +79,7 @@
     controls: [
       { k: 'control', label: 'Control mode', type: 'icons', opts: [['auto', '✨', 'Automatic'], ['keys', '⌨️', 'Keyboard'], ['touch', '📱', 'Touch buttons'], ['tilt', '📲', 'Tilt'], ['pad', '🎮', 'Gamepad']] },
       sl('tiltSens', 'Tilt angle for full lock', 10, 40, 'How far you tilt the phone to steer fully. Smaller is more sensitive.', '°'),
+      tog('autoGas', 'Auto throttle', 'Driver mode: after one press of GAS the car accelerates by itself, so you only steer and brake. Press GAS again at lights out and after a pit stop.'),
       sl('steer', 'Steer sensitivity', 50, 150, 'How quickly and how far the wheel turns.'),
       sl('accel', 'Accelerator pressure', 20, 100, 'How quickly the throttle reaches full power.'),
       sl('brake', 'Brake pressure', 20, 100, 'How hard and how fast the brakes bite. 50 is full pressure.'),

@@ -30,6 +30,10 @@
     if (!chip) { chip = document.createElement('button'); chip.id = 'fpsChip'; chip.className = 'fps-chip'; chip.onclick = (e) => { e.stopPropagation(); PP.open(); }; document.body.appendChild(chip); }
     const on = document.body.classList.contains('drive') && !!(UI.race && !UI.inMenu);
     chip.classList.toggle('on', on);
+    if (on) { // just under the mini-map (top centre clashes with the session banners); top right if the map is off
+      const mm = $('minimap'), r = mm && mm.offsetParent ? mm.getBoundingClientRect() : null;
+      chip.style.top = r && r.height ? Math.round(r.bottom + 6) + 'px' : ''; chip.style.left = r && r.height ? Math.round(r.right) + 'px' : '';
+      chip.classList.toggle('free', !(r && r.height)); }
     if (on) { chip.textContent = fps + ' FPS'; chip.classList.toggle('fps-low', fps < 25); chip.classList.toggle('fps-mid', fps >= 25 && fps < 40); }
   };
 

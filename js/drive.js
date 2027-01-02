@@ -11,6 +11,7 @@
 
   window.addEventListener('keydown', (e) => {
     D.keys[e.code] = true;
+    if (e.code === 'ArrowUp' || e.code === 'KeyW') D.gasTap = true; // auto throttle: a tap shorter than a frame still counts
     if (D.active && /^Arrow/.test(e.code) && e.target.tagName !== 'INPUT') e.preventDefault();
   });
   window.addEventListener('keyup', (e) => { D.keys[e.code] = false; });
@@ -43,6 +44,15 @@
         if ((gp.buttons[2] && gp.buttons[2].pressed) || (gp.buttons[5] && gp.buttons[5].pressed)) boost = 1;
       }
     } catch (e) { /* gamepad API unavailable */ }
+    // auto throttle (setting): one press of GAS latches it, and from then the car drives flat out unless
+    // you brake. The start lights and a pit stop unlatch it, so launches stay yours to time
+    if (PW.Settings && PW.Settings.get('autoGas') && D.active) {
+      if (PW.UI.startSeq) D.autoLatch = false;
+      else if (thr > 0.5 || D.gasTap) D.autoLatch = true;
+      if (D.autoLatch) thr = brk > 0.5 ? 0 : 1;
+    } else D.autoLatch = false;
+    D.gasTap = false;
+    if (D.autoLatch !== D.autoShown) { D.autoShown = D.autoLatch; const g = document.querySelector('#touchpad .gas'); if (g) { g.classList.toggle('auto', !!D.autoLatch); g.textContent = D.autoLatch ? 'AUTO' : 'GAS'; } }
     const tu = D.tune || { steer: 1, accel: 1, brake: 1 };
     I.thr += (thr - I.thr) * Math.min(1, dt * 10 * tu.accel);
     I.brk += (brk * Math.min(1, tu.brake) - I.brk) * Math.min(1, dt * 14 * tu.brake);

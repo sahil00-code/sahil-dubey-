@@ -746,6 +746,7 @@
         b.addEventListener('pointerdown', (e) => {
           e.preventDefault(); try { b.releasePointerCapture(e.pointerId); } catch (err) {}
           fingers.set(e.pointerId, b.dataset.t); tpSync();
+          if (b.dataset.t === 'gas') PW.Drive.gasTap = true; // a quick tap latches auto throttle (drive.js)
           if (navigator.vibrate && e.pointerType === 'touch') try { navigator.vibrate(8); } catch (err) {}
         });
         b.addEventListener('contextmenu', (e) => e.preventDefault());

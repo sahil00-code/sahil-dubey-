@@ -111,6 +111,7 @@
       setGo('wait');
       flash('PIT STOP · launch when the lollipop turns GREEN', 'info', 1800);
     }
+    if (p.stopT > 0.1) PW.Drive.autoLatch = false; // auto throttle waits for your launch
     PW.Drive.readInput(dt);
     const thr = PW.Drive.input.thr > 0.5;
     if (PW.Drive.input.thr < 0.2) L.armed = true; // a throttle held all the way down the pit lane doesn't count
